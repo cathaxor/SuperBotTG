@@ -1,15 +1,13 @@
 {
-  "version": "3.4.1",
+  "version": "4.0.0",
   "channel": "stable",
-  "news": "SuperBotTG v3.4.1 Stability Hotfix: Fixes Node.js 20+/24+ EFATAL: AggregateError / getMe failed on Pterodactyl/Docker containers by forcing IPv4-first DNS + disabling Happy Eyeballs autoSelectFamily + adding Telegram agent family:4 & getMe auto-retry, plus proper semver update checks!",
+  "news": "SuperBotTG v4.0.0 Final Production Release: Crisp White & Royal Blue zero-lag SaaS UI with smooth GPU micro-animations, Pterodactyl-style Full Live Console (stdout/stderr ANSI stream, live web traffic, CPU/RAM/Uptime telemetry & interactive command bar), Zero-Config Live Command Auto-Loader & Error Diagnostics, Bulletproof Mobile Dual Auth (Cookie + Bearer + Change Password), Live-Verified Multi-Engine Downloaders (YouTube v5, FB, TikTok, Spotify) with 5m timeouts, and Node 24 IPv4 Stability!",
   "repoUrl": "https://github.com/CATHAXOR/SuperBotTG",
   "changedFiles": [
     "package.json",
     "version.json",
-    "index.js",
-    "core/botManager.js",
-    "security/gban.js",
-    "core/updater.js",
+    "dashboard/public/index.html",
+    "dashboard/public/style.css",
     "README.bn.md"
   ]
 }
