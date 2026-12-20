@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css?v=4.0.0" />
-  <script data-cfasync="false" src="/icons.js?v=4.0.0"></script>
+  <link rel="stylesheet" href="/style.css?v=4.0.1" />
+  <script data-cfasync="false" src="/icons.js?v=4.0.1"></script>
 </head>
 <body>
   <div class="bg-mesh" aria-hidden="true">
@@ -245,7 +245,17 @@
             <span>New</span>
           </button>
         </div>
-        <select id="botSelector" class="select-input"></select>
+        <div id="botDropdown" class="bot-dropdown">
+          <button type="button" id="botDropdownBtn" class="bot-dd-trigger" aria-haspopup="listbox" aria-expanded="false">
+            <span id="botDdDot" class="bot-dd-dot stopped"></span>
+            <span class="bot-dd-text min-w-0">
+              <span id="botDdName" class="bot-dd-name truncate">No bots deployed</span>
+              <span id="botDdSub" class="bot-dd-sub truncate">Click + New to launch</span>
+            </span>
+            <span class="bot-dd-chevron"><span data-icon="chevron-down" data-ic-class="ic-sm"></span></span>
+          </button>
+          <div id="botDropdownMenu" class="bot-dd-menu hidden" role="listbox"></div>
+        </div>
       </div>
 
       <nav class="nav-list">
@@ -930,6 +940,6 @@
   <!-- Toast Container -->
   <div id="toastStack" class="toast-stack"></div>
 
-  <script data-cfasync="false" src="/app.js?v=4.0.0"></script>
+  <script data-cfasync="false" src="/app.js?v=4.0.1"></script>
 </body>
 </html>

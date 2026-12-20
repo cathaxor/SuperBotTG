@@ -405,48 +405,99 @@
   });
 
   // ==========================================
-  // 🤖 BOTS LIST & SELECTION
+  // 🤖 BOTS LIST & CUSTOM WORKSPACE SWITCHER
   // ==========================================
+  function closeBotDropdown() {
+    $('botDropdown')?.classList.remove('open');
+    $('botDropdownMenu')?.classList.add('hidden');
+    $('botDropdownBtn')?.setAttribute('aria-expanded', 'false');
+  }
+
+  function renderBotDropdown() {
+    const menu = $('botDropdownMenu');
+    if (!menu) return;
+    menu.innerHTML = '';
+
+    const active = getActiveBot();
+    if (!active) {
+      $('botDdDot').className = 'bot-dd-dot stopped';
+      $('botDdName').textContent = 'No bots deployed';
+      $('botDdSub').textContent = 'Click + New to launch';
+      menu.innerHTML = '<div class="muted-sm" style="padding:10px;text-align:center;">No bots yet</div>';
+      return;
+    }
+
+    $('botDdDot').className = `bot-dd-dot ${active.status || 'stopped'}`;
+    $('botDdName').textContent = active.settings?.botName || active.botFirstName || `@${active.botUsername}`;
+    $('botDdSub').textContent = `@${active.botUsername}${active.isSubBot ? '' : ' • HOST'}`;
+
+    state.bots.forEach(b => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const isSelected = b.id === state.activeBotId;
+      btn.className = `bot-dd-item${isSelected ? ' active' : ''}`;
+      btn.setAttribute('role', 'option');
+      btn.setAttribute('aria-selected', String(isSelected));
+      const label = b.settings?.botName || b.botFirstName || `@${b.botUsername}`;
+      btn.innerHTML = `
+        <span class="bot-dd-dot ${esc(b.status || 'stopped')}"></span>
+        <span class="bot-dd-text min-w-0">
+          <span class="bot-dd-name truncate">${esc(label)}</span>
+          <span class="bot-dd-sub truncate">@${esc(b.botUsername)}</span>
+        </span>
+        ${b.isSubBot ? '' : '<span class="bot-dd-tag">HOST</span>'}
+        ${isSelected ? `<span class="bot-dd-check">${ic('check', 'ic-xs')}</span>` : ''}
+      `;
+      btn.addEventListener('click', () => {
+        state.activeBotId = b.id;
+        closeBotDropdown();
+        renderBotDropdown();
+        updateActiveBotUI();
+        loadActivePanelData();
+      });
+      menu.appendChild(btn);
+    });
+  }
+
+  $('botDropdownBtn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const dd = $('botDropdown');
+    const menu = $('botDropdownMenu');
+    const willOpen = menu.classList.contains('hidden');
+    dd.classList.toggle('open', willOpen);
+    menu.classList.toggle('hidden', !willOpen);
+    $('botDropdownBtn').setAttribute('aria-expanded', String(willOpen));
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!$('botDropdown')?.contains(e.target)) closeBotDropdown();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeBotDropdown();
+  });
+
   async function refreshBots(preferredId = null) {
     const data = await api('/api/bots');
     state.bots = data.bots || [];
 
-    const sel = $('botSelector');
-    sel.innerHTML = '';
-
     if (state.bots.length === 0) {
       state.activeBotId = null;
-      const opt = document.createElement('option');
-      opt.textContent = 'No bots deployed yet';
-      sel.appendChild(opt);
+      renderBotDropdown();
       updateActiveBotUI();
       return;
     }
 
-    state.bots.forEach(b => {
-      const opt = document.createElement('option');
-      opt.value = b.id;
-      const tag = b.status === 'running' ? '[ON]' : (b.status === 'error' ? '[ERR]' : '[OFF]');
-      opt.textContent = `${tag} ${b.settings?.botName || b.botFirstName} (@${b.botUsername})${b.isSubBot ? '' : ' • HOST'}`;
-      sel.appendChild(opt);
-    });
-
     if (preferredId && state.bots.some(b => b.id === preferredId)) state.activeBotId = preferredId;
     else if (!state.activeBotId || !state.bots.some(b => b.id === state.activeBotId)) state.activeBotId = state.bots[0].id;
 
-    sel.value = state.activeBotId;
+    renderBotDropdown();
     updateActiveBotUI();
   }
 
   function getActiveBot() {
     return state.bots.find(b => b.id === state.activeBotId) || null;
   }
-
-  $('botSelector').addEventListener('change', () => {
-    state.activeBotId = $('botSelector').value;
-    updateActiveBotUI();
-    loadActivePanelData();
-  });
 
   function setStatusBadge(status, label) {
     const badge = $('botStatusBadge');
