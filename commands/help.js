@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const config = require('../config');
+const pkg = require('../package.json');
 
 const OWNER_ID = Number(config.ownerId);
 
@@ -8,155 +9,148 @@ const OWNER_ID = Number(config.ownerId);
 // 📚 CATEGORY DEFINITIONS
 // =====================================
 const CATEGORIES = [
-    { id: 'dl', title: 'DOWNLOADERS & MEDIA', icon: '📥', level: 0 },
-    { id: 'group', title: 'GROUP MANAGEMENT', icon: '👥', level: 0 },
-    { id: 'ai', title: 'AI & GENERATORS', icon: '🤖', level: 0 },
-    { id: 'store', title: 'FILE STORE & SOCIAL', icon: '🗄️', level: 0 },
-    { id: 'util', title: 'UTILITIES & TOOLS', icon: '🛠️', level: 0 },
-    { id: 'recon', title: 'RECON & LOOKUP', icon: '🔍', level: 0 },
-    { id: 'other', title: 'CUSTOM / AUTO-DETECTED', icon: '🧩', level: 0 },
-    { id: 'admin', title: 'ADMIN CONTROLS', icon: '🔴', level: 2 },
-    { id: 'owner', title: 'OWNER CORE', icon: '⚡', level: 3 }
+    { id: 'dl',    short: 'Media & DL',  title: 'DOWNLOADERS & MEDIA',   icon: '📥', level: 0 },
+    { id: 'group', short: 'Group Mod',   title: 'GROUP AUTO-MODERATION', icon: '👥', level: 0 },
+    { id: 'ai',    short: 'AI Studio',   title: 'AI & GENERATORS',       icon: '🤖', level: 0 },
+    { id: 'store', short: 'File Store',  title: 'FILE STORE & SOCIAL',   icon: '🗄️', level: 0 },
+    { id: 'util',  short: 'Utilities',   title: 'SMART UTILITIES',       icon: '🛠️', level: 0 },
+    { id: 'recon', short: 'Recon',       title: 'RECON & LOOKUP',        icon: '🔍', level: 0 },
+    { id: 'other', short: 'Custom',      title: 'CUSTOM & AUTO-LOADED',  icon: '🧩', level: 0 },
+    { id: 'admin', short: 'Admin',       title: 'ADMIN CONTROLS',        icon: '🛡️', level: 2 },
+    { id: 'owner', short: 'Owner',       title: 'OWNER CORE',            icon: '⚡', level: 3 }
 ];
 
 // =====================================
-// 📖 BEGINNER-FRIENDLY COMMAND METADATA
-// (Any new command NOT listed here is STILL auto-detected from bot.registeredCommands!)
+// 📖 COMMAND METADATA (Auto-Discovery covers any unlisted new command too!)
 // =====================================
 const COMMAND_META = {
-    // --- Core / Help ---
-    start:      { cat: 'util',  level: 0, usage: '/start', desc: 'Open the welcome menu & command guide.', example: '/start' },
-    help:       { cat: 'util',  level: 0, usage: '/help [command]', desc: 'Browse all bot commands or get help on a specific command.', example: '/help yt' },
-    myid:       { cat: 'util',  level: 0, usage: '/myid', desc: 'View your Telegram Name, Username, UID & Premium status.', example: '/myid' },
-    id:         { cat: 'util',  level: 0, usage: '/id [reply]', desc: 'Quickly get Your UID, Chat ID & Replied User ID.', example: '/id' },
-    stats:      { cat: 'util',  level: 0, usage: '/stats', desc: 'Check live server CPU, RAM, uptime & bot performance.', example: '/stats' },
-    ping:       { cat: 'util',  level: 0, usage: '/ping', desc: 'Check live Telegram API latency and bot uptime.', example: '/ping' },
-    poll:       { cat: 'util',  level: 0, usage: '/poll Question | Opt1 | Opt2', desc: 'Create an interactive Telegram poll in seconds.', example: '/poll Best OS? | Linux | Windows' },
-    remind:     { cat: 'util',  level: 0, usage: '/remind <10m|2h> <text>', desc: 'Set a timed reminder (5s up to 12h).', example: '/remind 15m Check server logs' },
-    calc:       { cat: 'util',  level: 0, usage: '/calc <math_expr>', desc: 'Fast safe math calculator supporting + - * / % ^ ().', example: '/calc (12 * 8) + 4' },
-    pass:       { cat: 'util',  level: 0, usage: '/pass [length]', desc: 'Generate a strong cryptographic random password.', example: '/pass 20' },
+    // --- Utilities & Core ---
+    start:      { cat: 'util',  level: 0, usage: '/start', desc: 'Open the interactive welcome & command menu.', example: '/start' },
+    help:       { cat: 'util',  level: 0, usage: '/help [command]', desc: 'Browse categories or inspect any command in detail.', example: '/help yt' },
+    myid:       { cat: 'util',  level: 0, usage: '/myid', desc: 'View your Telegram profile, UID, role & tier.', example: '/myid' },
+    id:         { cat: 'util',  level: 0, usage: '/id [reply]', desc: 'Get Your UID, Chat ID & replied user ID.', example: '/id' },
+    stats:      { cat: 'util',  level: 0, usage: '/stats', desc: 'Check live server RAM, CPU, uptime & bot metrics.', example: '/stats' },
+    ping:       { cat: 'util',  level: 0, usage: '/ping', desc: 'Check Telegram API latency & bot uptime.', example: '/ping' },
+    poll:       { cat: 'util',  level: 0, usage: '/poll Q | Opt1 | Opt2', desc: 'Create an interactive Telegram poll.', example: '/poll Best OS? | Linux | Windows' },
+    remind:     { cat: 'util',  level: 0, usage: '/remind <10m|2h> <text>', desc: 'Set a timed reminder (5s up to 12h).', example: '/remind 15m Check server' },
+    calc:       { cat: 'util',  level: 0, usage: '/calc <expr>', desc: 'Safe math calculator supporting + - * / % ^ ().', example: '/calc (12 * 8) + 4' },
+    pass:       { cat: 'util',  level: 0, usage: '/pass [length]', desc: 'Generate a strong cryptographic password.', example: '/pass 20' },
     base64:     { cat: 'util',  level: 0, usage: '/base64 <enc|dec> <text>', desc: 'Encode or decode Base64 text instantly.', example: '/base64 enc Hello' },
-    hash:       { cat: 'util',  level: 0, usage: '/hash <md5|sha256> <text>', desc: 'Generate MD5, SHA256 or SHA512 hash of text.', example: '/hash sha256 secret' },
-    wiki:       { cat: 'util',  level: 0, usage: '/wiki <topic>', desc: 'Fetch instant Wikipedia summary for any topic.', example: '/wiki Telegram' },
+    hash:       { cat: 'util',  level: 0, usage: '/hash <md5|sha256> <text>', desc: 'Generate MD5, SHA256 or SHA512 hash.', example: '/hash sha256 secret' },
+    wiki:       { cat: 'util',  level: 0, usage: '/wiki <topic>', desc: 'Fetch instant Wikipedia summary.', example: '/wiki Node.js' },
     quote:      { cat: 'util',  level: 0, usage: '/quote', desc: 'Get a random tech or motivational quote.', example: '/quote' },
     choose:     { cat: 'util',  level: 0, usage: '/choose A | B | C', desc: 'Randomly pick one option from your list.', example: '/choose Coffee | Tea' },
     coin:       { cat: 'util',  level: 0, usage: '/coin', desc: 'Flip a virtual coin (Heads or Tails).', example: '/coin' },
     dice:       { cat: 'util',  level: 0, usage: '/dice', desc: 'Roll an animated Telegram dice.', example: '/dice' },
+    qr:         { cat: 'util',  level: 0, usage: '/qr <text_or_link>', desc: 'Generate an HD QR code image.', example: '/qr https://cathaxor.com' },
+    short:      { cat: 'util',  level: 0, usage: '/short <url>', desc: 'Shorten long URLs via TinyURL.', example: '/short https://example.com/long' },
+    ip:         { cat: 'util',  level: 0, usage: '/ip <address>', desc: 'Lookup country, city & ISP for any IP.', example: '/ip 8.8.8.8' },
+    tr:         { cat: 'util',  level: 0, usage: '/tr <lang> <text>', desc: 'Translate text into any language (ISO code).', example: '/tr bn Good morning' },
+    dict:       { cat: 'util',  level: 0, usage: '/dict <word>', desc: 'English dictionary meaning, phonetic & example.', example: '/dict resilient' },
+    weather:    { cat: 'util',  level: 0, usage: '/weather <city>', desc: 'Check live temperature & weather forecast.', example: '/weather Dhaka' },
+    encode:     { cat: 'util',  level: 0, usage: '/encode', desc: 'Obfuscate an uploaded .js JavaScript file.', example: '/encode (then send .js)' },
+    obfuscate:  { cat: 'util',  level: 0, usage: '/obfuscate <code>', desc: 'Obfuscate inline/replied JS code.', example: '/obfuscate console.log("hi")' },
 
     // --- Group Management & Auto-Mod ---
-    welcome:    { cat: 'group', level: 0, usage: '/welcome [on|off|text]', desc: 'Enable, disable, or set a custom group welcome message.', example: '/welcome Hello {name}, welcome to {group}!' },
-    goodbye:    { cat: 'group', level: 0, usage: '/goodbye [on|off|text]', desc: 'Send an automatic farewell message when members leave.', example: '/goodbye on' },
-    antilink:   { cat: 'group', level: 0, usage: '/antilink [on|off]', desc: 'Auto-delete links from non-admins and issue strikes.', example: '/antilink on' },
-    autokick:   { cat: 'group', level: 0, usage: '/autokick [on|off|limit]', desc: 'Auto-kick repeat offenders when they hit the warning limit.', example: '/autokick 3' },
-    antiflood:  { cat: 'group', level: 0, usage: '/antiflood [on|off|limit]', desc: 'Auto-detect & block rapid spam flooding in groups.', example: '/antiflood 6' },
-    addword:    { cat: 'group', level: 0, usage: '/addword <word>', desc: 'Add a toxic/banned word to the auto-delete filter.', example: '/addword spamword' },
-    delword:    { cat: 'group', level: 0, usage: '/delword <word>', desc: 'Remove a word from the group badword filter.', example: '/delword spamword' },
-    wordlist:   { cat: 'group', level: 0, usage: '/wordlist', desc: 'List all blocked words in the current group.', example: '/wordlist' },
-    save:       { cat: 'group', level: 0, usage: '/save <name> <text>', desc: 'Save a reusable note in the chat (fetch with #name).', example: '/save links https://cathaxor.com' },
-    note:       { cat: 'group', level: 0, usage: '/note <name>', desc: 'Retrieve a saved note (or just type #name).', example: '/note links' },
+    welcome:    { cat: 'group', level: 0, usage: '/welcome [on|off|text]', desc: 'Enable, disable, or customize group welcome.', example: '/welcome Welcome {name}!' },
+    goodbye:    { cat: 'group', level: 0, usage: '/goodbye [on|off|text]', desc: 'Send auto farewell when a member leaves.', example: '/goodbye on' },
+    antilink:   { cat: 'group', level: 0, usage: '/antilink [on|off]', desc: 'Auto-delete links posted by non-admins.', example: '/antilink on' },
+    autokick:   { cat: 'group', level: 0, usage: '/autokick [on|off|limit]', desc: 'Auto-kick repeat offenders at warning limit.', example: '/autokick 3' },
+    antiflood:  { cat: 'group', level: 0, usage: '/antiflood [on|off|limit]', desc: 'Block rapid spam flooding automatically.', example: '/antiflood 6' },
+    addword:    { cat: 'group', level: 0, usage: '/addword <word>', desc: 'Add a word to the group auto-delete filter.', example: '/addword spamword' },
+    delword:    { cat: 'group', level: 0, usage: '/delword <word>', desc: 'Remove a word from the badword filter.', example: '/delword spamword' },
+    wordlist:   { cat: 'group', level: 0, usage: '/wordlist', desc: 'List all blocked words in this group.', example: '/wordlist' },
+    save:       { cat: 'group', level: 0, usage: '/save <name> <text>', desc: 'Save a chat note (retrieve via #name).', example: '/save site https://cathaxor.com' },
+    note:       { cat: 'group', level: 0, usage: '/note <name>', desc: 'Fetch a saved note (or type #name).', example: '/note site' },
     notes:      { cat: 'group', level: 0, usage: '/notes', desc: 'List all saved notes in this chat.', example: '/notes' },
-    delnote:    { cat: 'group', level: 0, usage: '/delnote <name>', desc: 'Delete a saved note from this chat.', example: '/delnote links' },
-    filter:     { cat: 'group', level: 0, usage: '/filter keyword | reply', desc: 'Auto-reply whenever someone types a keyword.', example: '/filter help | Type /help!' },
-    filters:    { cat: 'group', level: 0, usage: '/filters', desc: 'List all active auto-reply keyword filters.', example: '/filters' },
+    delnote:    { cat: 'group', level: 0, usage: '/delnote <name>', desc: 'Delete a saved note.', example: '/delnote site' },
+    filter:     { cat: 'group', level: 0, usage: '/filter keyword | reply', desc: 'Auto-reply whenever someone says a keyword.', example: '/filter help | Type /help!' },
+    filters:    { cat: 'group', level: 0, usage: '/filters', desc: 'List all active auto-reply filters.', example: '/filters' },
     delfilter:  { cat: 'group', level: 0, usage: '/delfilter <keyword>', desc: 'Delete an auto-reply keyword filter.', example: '/delfilter help' },
-    kick:       { cat: 'group', level: 0, usage: '/kick [reply/uid]', desc: 'Kick a member out of the group (they can rejoin).', example: 'Reply to a user with /kick' },
-    kickme:     { cat: 'group', level: 0, usage: '/kickme', desc: 'Kick yourself out of the group (non-admins).', example: '/kickme' },
-    ban:        { cat: 'group', level: 0, usage: '/ban [reply/uid]', desc: 'Permanently ban a member from the group.', example: 'Reply to a user with /ban' },
+    kick:       { cat: 'group', level: 0, usage: '/kick [reply/uid]', desc: 'Kick a member from the group.', example: 'Reply with /kick' },
+    kickme:     { cat: 'group', level: 0, usage: '/kickme', desc: 'Kick yourself out of the group.', example: '/kickme' },
+    ban:        { cat: 'group', level: 0, usage: '/ban [reply/uid]', desc: 'Permanently ban a member from the group.', example: 'Reply with /ban' },
     unban:      { cat: 'group', level: 0, usage: '/unban <uid>', desc: 'Unban a previously banned user ID.', example: '/unban 123456789' },
-    mute:       { cat: 'group', level: 0, usage: '/mute [minutes] (reply)', desc: 'Mute a member permanently or for N minutes.', example: 'Reply with /mute 15' },
-    unmute:     { cat: 'group', level: 0, usage: '/unmute [reply/uid]', desc: 'Restore full messaging permissions to a muted user.', example: 'Reply with /unmute' },
-    warn:       { cat: 'group', level: 0, usage: '/warn [reason] (reply)', desc: 'Issue a warning (hits limit -> Auto-Kick or Auto-Mute).', example: 'Reply with /warn Spamming' },
-    unwarn:     { cat: 'group', level: 0, usage: '/unwarn (reply)', desc: 'Remove 1 warning from a replied member.', example: 'Reply with /unwarn' },
-    warns:      { cat: 'group', level: 0, usage: '/warns [reply]', desc: 'Check warning count for yourself or a replied user.', example: '/warns' },
+    mute:       { cat: 'group', level: 0, usage: '/mute [min] (reply)', desc: 'Mute a member permanently or for N minutes.', example: 'Reply with /mute 15' },
+    unmute:     { cat: 'group', level: 0, usage: '/unmute [reply/uid]', desc: 'Restore messaging permissions to a user.', example: 'Reply with /unmute' },
+    warn:       { cat: 'group', level: 0, usage: '/warn [reason] (reply)', desc: 'Warn a member (auto-kick/mute at limit).', example: 'Reply with /warn Spam' },
+    unwarn:     { cat: 'group', level: 0, usage: '/unwarn (reply)', desc: 'Remove 1 warning from a member.', example: 'Reply with /unwarn' },
+    warns:      { cat: 'group', level: 0, usage: '/warns [reply]', desc: 'Check warning count for a user.', example: '/warns' },
     pin:        { cat: 'group', level: 0, usage: '/pin (reply)', desc: 'Pin the replied message in the group.', example: 'Reply with /pin' },
     unpin:      { cat: 'group', level: 0, usage: '/unpin [reply]', desc: 'Unpin the replied or latest pinned message.', example: '/unpin' },
     del:        { cat: 'group', level: 0, usage: '/del (reply)', desc: 'Delete the replied message immediately.', example: 'Reply with /del' },
-    purge:      { cat: 'group', level: 0, usage: '/purge [count|reply]', desc: 'Bulk delete recent messages in the group (up to 100).', example: '/purge 15' },
-    promote:    { cat: 'group', level: 0, usage: '/promote (reply)', desc: 'Promote a replied user to Group Admin.', example: 'Reply with /promote' },
-    demote:     { cat: 'group', level: 0, usage: '/demote (reply)', desc: 'Demote a replied Group Admin back to member.', example: 'Reply with /demote' },
-    lock:       { cat: 'group', level: 0, usage: '/lock <links|media|stickers|all>', desc: 'Lock links, media, stickers, or all non-admin messages.', example: '/lock stickers' },
-    unlock:     { cat: 'group', level: 0, usage: '/unlock <links|media|stickers|all>', desc: 'Unlock a previously locked chat restriction.', example: '/unlock stickers' },
-    rules:      { cat: 'group', level: 0, usage: '/rules [set <text>]', desc: 'View group rules or set new rules (Admins).', example: '/rules set Be respectful!' },
-    groupinfo:  { cat: 'group', level: 0, usage: '/groupinfo', desc: 'Show group ID, members, Auto-Kick, Anti-Flood & locks.', example: '/groupinfo' },
-    userinfo:   { cat: 'group', level: 0, usage: '/userinfo [reply]', desc: 'Inspect a user\'s UID, role, username & warning count.', example: 'Reply with /userinfo' },
-    admins:     { cat: 'group', level: 0, usage: '/admins', desc: 'List all human administrators in the group.', example: '/admins' },
+    purge:      { cat: 'group', level: 0, usage: '/purge [count|reply]', desc: 'Bulk delete recent messages (up to 100).', example: '/purge 15' },
+    promote:    { cat: 'group', level: 0, usage: '/promote (reply)', desc: 'Promote a member to Group Admin.', example: 'Reply with /promote' },
+    demote:     { cat: 'group', level: 0, usage: '/demote (reply)', desc: 'Demote a Group Admin back to member.', example: 'Reply with /demote' },
+    lock:       { cat: 'group', level: 0, usage: '/lock <links|media|stickers|all>', desc: 'Lock links, media, stickers, or all chat.', example: '/lock stickers' },
+    unlock:     { cat: 'group', level: 0, usage: '/unlock <links|media|stickers|all>', desc: 'Unlock a chat restriction.', example: '/unlock stickers' },
+    rules:      { cat: 'group', level: 0, usage: '/rules [set <text>]', desc: 'View or update group rules.', example: '/rules set Be respectful!' },
+    groupinfo:  { cat: 'group', level: 0, usage: '/groupinfo', desc: 'Show group ID, members, locks & automod.', example: '/groupinfo' },
+    userinfo:   { cat: 'group', level: 0, usage: '/userinfo [reply]', desc: 'Inspect user UID, role & warnings.', example: 'Reply with /userinfo' },
+    admins:     { cat: 'group', level: 0, usage: '/admins', desc: 'List all human admins in the group.', example: '/admins' },
 
     // --- Downloaders & Media ---
-    yt:         { cat: 'dl',    level: 0, usage: '/yt <youtube_url>', desc: 'Download YouTube videos & Shorts (also auto-detects any YT link sent in chat!).', example: '/yt https://youtube.com/shorts/abc123' },
-    yta:        { cat: 'dl',    level: 0, usage: '/yta <youtube_url>', desc: 'Extract and download Audio only from a YouTube video/Short.', example: '/yta https://youtu.be/dQw4w9WgXcQ' },
-    dl:         { cat: 'dl',    level: 0, usage: '/dl <link>', desc: 'All-in-one media downloader for supported social links.', example: '/dl https://...' },
-    fbdl:       { cat: 'dl',    level: 0, usage: '/fbdl <fb_url>', desc: 'Download Facebook videos and reels in HD/SD.', example: '/fbdl https://fb.watch/...' },
+    yt:         { cat: 'dl',    level: 0, usage: '/yt <youtube_url>', desc: 'Download YouTube videos & Shorts (auto-detects links in chat too!).', example: '/yt https://youtube.com/shorts/abc123' },
+    yta:        { cat: 'dl',    level: 0, usage: '/yta <youtube_url>', desc: 'Extract high-quality M4A audio from YouTube.', example: '/yta https://youtu.be/dQw4w9WgXcQ' },
+    dl:         { cat: 'dl',    level: 0, usage: '/dl <video_url>', desc: 'All-in-one downloader (YouTube, FB, TikTok & more).', example: '/dl https://...' },
+    fbdl:       { cat: 'dl',    level: 0, usage: '/fbdl <fb_url>', desc: 'Download Facebook videos & reels in HD/SD.', example: '/fbdl https://fb.watch/...' },
     tikdl:      { cat: 'dl',    level: 0, usage: '/tikdl <tiktok_url>', desc: 'Download TikTok videos without watermark.', example: '/tikdl https://vt.tiktok.com/...' },
-    spo:        { cat: 'dl',    level: 0, usage: '/spo <spotify_url>', desc: 'Download Spotify songs directly as audio.', example: '/spo https://open.spotify.com/track/...' },
-    img:        { cat: 'dl',    level: 0, usage: '/img (reply to photo)', desc: 'AI upscale, remove background, or edit a replied photo.', example: 'Reply to a photo with /img' },
-    upload:     { cat: 'dl',    level: 0, usage: '/upload (reply to image)', desc: 'Upload any photo to ImgBB and get direct/HTML/BBCode links.', example: 'Reply to a photo with /upload' },
-    tts:        { cat: 'dl',    level: 0, usage: '/tts <text>', desc: 'Convert text into spoken AI voice audio.', example: '/tts Hello welcome to the bot' },
-    text2voice: { cat: 'dl',    level: 0, usage: '/text2voice [lang] (reply .txt)', desc: 'Convert an uploaded text file into a voice audio file.', example: 'Reply to a .txt file with /text2voice bn' },
+    spo:        { cat: 'dl',    level: 0, usage: '/spo <spotify_url>', desc: 'Download Spotify track directly as audio.', example: '/spo https://open.spotify.com/track/...' },
+    img:        { cat: 'dl',    level: 0, usage: '/img (reply photo)', desc: '7-in-1 VIP AI Image Studio (Upscale, Enhance, OCR, Remove BG).', example: 'Reply to photo with /img' },
+    upload:     { cat: 'dl',    level: 0, usage: '/upload (reply photo)', desc: 'Upload photo to ImgBB for direct/HTML/BBCode links.', example: 'Reply to photo with /upload' },
+    tts:        { cat: 'dl',    level: 0, usage: '/tts <text>', desc: 'Convert Bengali/English text into a voice note.', example: '/tts Hello welcome!' },
+    text2voice: { cat: 'dl',    level: 0, usage: '/text2voice [lang] (reply .txt)', desc: 'Convert a .txt file into a full MP3 audio.', example: 'Reply .txt with /text2voice bn' },
 
     // --- AI & Generators ---
-    prp:        { cat: 'ai',    level: 0, usage: '/prp <question>', desc: 'Ask Perplexity AI for web-grounded answers (alias: /ask).', example: '/prp Latest Node.js LTS version' },
-    gem:        { cat: 'ai',    level: 0, usage: '/gem <question>', desc: 'Ask Gemini AI for answers and explanations.', example: '/gem Summarize REST vs GraphQL' },
-    gpt:        { cat: 'ai',    level: 0, usage: '/gpt <question>', desc: 'Ask ChatGPT for coding, writing, or general help.', example: '/gpt Write an email template' },
-    flux:       { cat: 'ai',    level: 0, usage: '/flux <prompt>', desc: 'Generate high-resolution AI images with Flux.', example: '/flux Cyberpunk cat in neon Dhaka' },
-    deepimg:    { cat: 'ai',    level: 0, usage: '/deepimg <prompt>', desc: 'Generate creative AI artwork with DeepImg.', example: '/deepimg Futuristic city at sunset' },
-    sora:       { cat: 'ai',    level: 0, usage: '/sora <prompt>', desc: 'Generate AI visuals using Sora generator (aliases: /imagine, /draw).', example: '/sora Astronaut riding a horse' },
+    prp:        { cat: 'ai',    level: 0, usage: '/prp <question>', desc: 'Ask Perplexity AI for researched answers.', example: '/prp Latest Node.js LTS' },
+    gem:        { cat: 'ai',    level: 0, usage: '/gem <question>', desc: 'Ask Gemini AI for answers & explanations.', example: '/gem Explain Docker' },
+    gpt:        { cat: 'ai',    level: 0, usage: '/gpt <question>', desc: 'Ask ChatGPT (VIP/Admin) for code & help.', example: '/gpt Write an Express route' },
+    flux:       { cat: 'ai',    level: 0, usage: '/flux <prompt>', desc: 'Generate HD AI images with FLUX.', example: '/flux Cyberpunk Dhaka night' },
+    deepimg:    { cat: 'ai',    level: 0, usage: '/deepimg <prompt>', desc: 'Generate AI artwork with DeepImg.', example: '/deepimg Futuristic city' },
+    sora:       { cat: 'ai',    level: 0, usage: '/sora <prompt>', desc: 'Generate AI visuals with Sora.', example: '/sora Astronaut riding a horse' },
 
     // --- File Store & Social ---
-    store:      { cat: 'store', level: 0, usage: '/store [note] (or reply to file)', desc: 'Save any Telegram file/media and get a permanent Hash ID & Share Link.', example: 'Reply to a PDF/video with /store My Notes' },
-    get:        { cat: 'store', level: 0, usage: '/get <hash>', desc: 'Retrieve any saved file from TG File Store using its Hash ID.', example: '/get 4A9F2C81B0E3' },
-    fileinfo:   { cat: 'store', level: 0, usage: '/fileinfo <hash>', desc: 'Check file name, size, uploader & download count for a hash.', example: '/fileinfo 4A9F2C81B0E3' },
-    myfiles:    { cat: 'store', level: 0, usage: '/myfiles', desc: 'View a list of all files you have uploaded to TG File Store.', example: '/myfiles' },
-    delfile:    { cat: 'store', level: 0, usage: '/delfile <hash>', desc: 'Delete a file you uploaded from TG File Store.', example: '/delfile 4A9F2C81B0E3' },
-    drop:       { cat: 'store', level: 0, usage: '/drop (reply to file)', desc: 'Quick-drop a file into Cloud Vault and get a 6-char code.', example: 'Reply to a file with /drop' },
-    pickup:     { cat: 'store', level: 0, usage: '/pickup <code>', desc: 'Retrieve a file dropped with /drop using its 6-char code.', example: '/pickup A7F2B9' },
-    chat:       { cat: 'store', level: 0, usage: '/chat', desc: 'Start a random anonymous 1-on-1 chat with another user.', example: '/chat' },
-    skip:       { cat: 'store', level: 0, usage: '/skip', desc: 'Skip your current anonymous chat partner and find a new one.', example: '/skip' },
-    stop:       { cat: 'store', level: 0, usage: '/stop', desc: 'End your current anonymous chat session.', example: '/stop' },
-    tempmail:   { cat: 'store', level: 0, usage: '/tempmail', desc: 'Generate a free disposable email address for signups.', example: '/tempmail' },
-    inbox:      { cat: 'store', level: 0, usage: '/inbox <email>', desc: 'Check received messages in your temp mail inbox.', example: '/inbox user@example.com' },
-    read:       { cat: 'store', level: 0, usage: '/read <email> <msg_id>', desc: 'Read the full content of a temp mail message.', example: '/read user@example.com 65abc...' },
-    secret:     { cat: 'store', level: 0, usage: '/secret', desc: 'Access VIP-only tools and exclusive content.', example: '/secret' },
-
-    // --- Utilities & Tools ---
-    qr:         { cat: 'util',  level: 0, usage: '/qr <text_or_link>', desc: 'Generate a high-resolution QR code image for any link or text.', example: '/qr https://google.com' },
-    short:      { cat: 'util',  level: 0, usage: '/short <url>', desc: 'Shorten long URLs using TinyURL.', example: '/short https://example.com/very/long/url' },
-    ip:         { cat: 'util',  level: 0, usage: '/ip <ip_address>', desc: 'Lookup country, city & ISP details of an IP address.', example: '/ip 8.8.8.8' },
-    tr:         { cat: 'util',  level: 0, usage: '/tr <lang> <text>', desc: 'Translate text into any language using 2-letter ISO code.', example: '/tr bn Good morning' },
-    dict:       { cat: 'util',  level: 0, usage: '/dict <word>', desc: 'Get English dictionary definition, phonetic & example.', example: '/dict resilient' },
-    weather:    { cat: 'util',  level: 0, usage: '/weather <city>', desc: 'Check live temperature and weather forecast for any city.', example: '/weather Dhaka' },
-    encode:     { cat: 'util',  level: 0, usage: '/encode', desc: 'Obfuscate and protect an uploaded .js JavaScript file.', example: '/encode (then send a .js file)' },
-    obfuscate:  { cat: 'util',  level: 0, usage: '/obfuscate <js_code>', desc: 'Obfuscate inline or replied JavaScript code (alias: /obf).', example: '/obfuscate console.log("hi")' },
+    store:      { cat: 'store', level: 0, usage: '/store [note] (reply file)', desc: 'Save any file & get permanent SHA-256 Hash + Share Link.', example: 'Reply to file with /store Notes' },
+    get:        { cat: 'store', level: 0, usage: '/get <hash>', desc: 'Download a saved file using its Hash ID.', example: '/get 4A9F2C81B0E3' },
+    fileinfo:   { cat: 'store', level: 0, usage: '/fileinfo <hash>', desc: 'Check file name, size & download count.', example: '/fileinfo 4A9F2C81B0E3' },
+    myfiles:    { cat: 'store', level: 0, usage: '/myfiles', desc: 'List all files you uploaded to File Store.', example: '/myfiles' },
+    delfile:    { cat: 'store', level: 0, usage: '/delfile <hash>', desc: 'Delete your uploaded file from File Store.', example: '/delfile 4A9F2C81B0E3' },
+    drop:       { cat: 'store', level: 0, usage: '/drop (reply file)', desc: 'Drop a secret file into Vault & get a 6-char code.', example: 'Reply to file with /drop' },
+    pickup:     { cat: 'store', level: 0, usage: '/pickup <code>', desc: 'Retrieve a secret Vault drop by code.', example: '/pickup A7F2B9' },
+    chat:       { cat: 'store', level: 0, usage: '/chat', desc: 'Start a random anonymous 1-on-1 chat.', example: '/chat' },
+    skip:       { cat: 'store', level: 0, usage: '/skip', desc: 'Skip current anonymous chat partner.', example: '/skip' },
+    stop:       { cat: 'store', level: 0, usage: '/stop', desc: 'End your anonymous chat session.', example: '/stop' },
+    tempmail:   { cat: 'store', level: 0, usage: '/tempmail', desc: 'Generate a disposable temporary email.', example: '/tempmail' },
+    inbox:      { cat: 'store', level: 0, usage: '/inbox <email>', desc: 'Check messages in your temp mail inbox.', example: '/inbox user@mail.tm' },
+    read:       { cat: 'store', level: 0, usage: '/read <email> <id>', desc: 'Read a specific temp mail message.', example: '/read user@mail.tm 65abc...' },
+    secret:     { cat: 'store', level: 0, usage: '/secret', desc: 'Verify VIP access & exclusive perks.', example: '/secret' },
 
     // --- Recon & Lookup ---
-    igstalk:    { cat: 'recon', level: 0, usage: '/igstalk <username>', desc: 'View public Instagram profile info & follower stats.', example: '/igstalk instagram' },
-    ttstalk:    { cat: 'recon', level: 0, usage: '/ttstalk <username>', desc: 'View public TikTok profile info & statistics.', example: '/ttstalk tiktok' },
-    site:       { cat: 'recon', level: 0, usage: '/site <url>', desc: 'Scan a website for headers, status & tech recon info.', example: '/site https://example.com' },
-    bin:        { cat: 'recon', level: 0, usage: '/bin <6-8 digits>', desc: 'Lookup Bank Identification Number (BIN) card metadata.', example: '/bin 457173' },
-    gen:        { cat: 'recon', level: 0, usage: '/gen <bin>', desc: 'Generate Luhn-valid test card numbers for dev/testing.', example: '/gen 457173' },
-    namso:      { cat: 'recon', level: 0, usage: '/namso <format>', desc: 'Advanced pattern-based test card generator.', example: '/namso 457173xxxxxxxxxx' },
-    fake:       { cat: 'recon', level: 0, usage: '/fake [country_code]', desc: 'Generate a random fake identity/address for QA testing.', example: '/fake US' },
-    toolx:      { cat: 'recon', level: 0, usage: '/toolx', desc: 'Browse categorized cybersecurity & pentesting tool references.', example: '/toolx' },
+    igstalk:    { cat: 'recon', level: 0, usage: '/igstalk <username>', desc: 'View public Instagram profile stats.', example: '/igstalk abdullah_trzz' },
+    ttstalk:    { cat: 'recon', level: 0, usage: '/ttstalk <username>', desc: 'View public TikTok profile stats.', example: '/ttstalk tiktok' },
+    site:       { cat: 'recon', level: 0, usage: '/site <domain>', desc: 'Scan website IP, geo, latency & security headers.', example: '/site cathaxor.com' },
+    bin:        { cat: 'recon', level: 0, usage: '/bin <6-8 digits>', desc: 'Lookup Bank Identification Number (BIN) info.', example: '/bin 457173' },
+    gen:        { cat: 'recon', level: 0, usage: '/gen <bin>', desc: 'Generate Luhn-valid test card numbers.', example: '/gen 457173' },
+    namso:      { cat: 'recon', level: 0, usage: '/namso <pattern>', desc: 'Pattern-based test card generator.', example: '/namso 457173xxxxxxxxxx' },
+    fake:       { cat: 'recon', level: 0, usage: '/fake [country]', desc: 'Generate random QA test identity & address.', example: '/fake US' },
+    toolx:      { cat: 'recon', level: 0, usage: '/toolx', desc: 'Browse cybersecurity & recon references.', example: '/toolx' },
 
     // --- Admin Commands (Level 2) ---
-    broadcast:  { cat: 'admin', level: 2, usage: '/broadcast', desc: 'Broadcast any message/media to all registered users & groups.', example: '/broadcast' },
-    userlist:   { cat: 'admin', level: 2, usage: '/userlist', desc: 'View total registered users and groups in the bot database.', example: '/userlist' },
-    addvip:     { cat: 'admin', level: 2, usage: '/addvip <user_id>', desc: 'Grant VIP membership to a user ID.', example: '/addvip 123456789' },
-    delvip:     { cat: 'admin', level: 2, usage: '/delvip <user_id>', desc: 'Revoke VIP membership from a user ID.', example: '/delvip 123456789' },
-    viplist:    { cat: 'admin', level: 2, usage: '/viplist', desc: 'List all current VIP user IDs.', example: '/viplist' },
-    genkey:     { cat: 'admin', level: 2, usage: '/genkey <Client>-<Bot>', desc: 'Generate a new remote license key in GitHub database.', example: '/genkey Rahim-@MyBot' },
-    keylist:    { cat: 'admin', level: 2, usage: '/keylist', desc: 'List all remote license keys, bound IPs & statuses.', example: '/keylist' },
-    setip:      { cat: 'admin', level: 2, usage: '/setip <Key> <IP>', desc: 'Manually bind a license key to a server IP address.', example: '/setip CATHAXOR-XXXX 1.2.3.4' },
-    banlicense: { cat: 'admin', level: 2, usage: '/banlicense <Key>', desc: 'Revoke and ban a client license key remotely.', example: '/banlicense CATHAXOR-XXXX' },
+    broadcast:  { cat: 'admin', level: 2, usage: '/broadcast', desc: 'Broadcast message/media to all users & groups.', example: '/broadcast' },
+    userlist:   { cat: 'admin', level: 2, usage: '/userlist', desc: 'View registered users & groups count.', example: '/userlist' },
+    addvip:     { cat: 'admin', level: 2, usage: '/addvip <uid>', desc: 'Grant VIP access to a user ID.', example: '/addvip 123456789' },
+    delvip:     { cat: 'admin', level: 2, usage: '/delvip <uid>', desc: 'Revoke VIP access from a user ID.', example: '/delvip 123456789' },
+    viplist:    { cat: 'admin', level: 2, usage: '/viplist', desc: 'List all VIP user IDs.', example: '/viplist' },
 
     // --- Owner Commands (Level 3) ---
-    addadmin:   { cat: 'owner', level: 3, usage: '/addadmin <user_id>', desc: 'Promote a user ID to Bot Admin.', example: '/addadmin 123456789' },
-    deladmin:   { cat: 'owner', level: 3, usage: '/deladmin <user_id>', desc: 'Demote an Admin user ID back to regular user.', example: '/deladmin 123456789' },
-    adminlist:  { cat: 'owner', level: 3, usage: '/adminlist', desc: 'View all configured Bot Admin IDs.', example: '/adminlist' },
-    run:        { cat: 'owner', level: 3, usage: '/run <js|php|py> <code>', desc: 'Execute code directly on the server (Owner only).', example: '/run js console.log(1+1)' },
-    addcmd:     { cat: 'owner', level: 3, usage: '/addcmd', desc: 'Upload and inject a new .js command module directly via Telegram.', example: '/addcmd (then upload .js file)' },
-    backup:     { cat: 'owner', level: 3, usage: '/backup', desc: 'Create and send a full source ZIP backup (excludes .env & node_modules).', example: '/backup' },
-    autoreset:  { cat: 'owner', level: 3, usage: '/autoreset [on|off]', desc: 'Toggle automatic 2-hour scheduled bot restarts.', example: '/autoreset on' },
-    restart:    { cat: 'owner', level: 3, usage: '/restart', desc: 'Reboot the bot process immediately (alias: /reboot).', example: '/restart' }
+    addadmin:   { cat: 'owner', level: 3, usage: '/addadmin <uid>', desc: 'Promote a user ID to Bot Admin.', example: '/addadmin 123456789' },
+    deladmin:   { cat: 'owner', level: 3, usage: '/deladmin <uid>', desc: 'Demote an Admin back to regular user.', example: '/deladmin 123456789' },
+    adminlist:  { cat: 'owner', level: 3, usage: '/adminlist', desc: 'List all configured Bot Admins.', example: '/adminlist' },
+    run:        { cat: 'owner', level: 3, usage: '/run <lang> <code>', desc: 'Execute script on host server (Host Owner).', example: '/run js console.log(1+1)' },
+    addcmd:     { cat: 'owner', level: 3, usage: '/addcmd', desc: 'Upload a .js file to hot-load live (Host Owner).', example: '/addcmd' },
+    backup:     { cat: 'owner', level: 3, usage: '/backup', desc: 'Create and download isolated ZIP backup.', example: '/backup' },
+    autoreset:  { cat: 'owner', level: 3, usage: '/autoreset [on|off]', desc: 'Toggle automatic scheduled restarts.', example: '/autoreset on' },
+    restart:    { cat: 'owner', level: 3, usage: '/restart', desc: 'Restart the bot instance immediately.', example: '/restart' }
 };
 
 const escapeHtml = (str = '') =>
@@ -165,7 +159,7 @@ const escapeHtml = (str = '') =>
 const getUserRole = (bot, userId) => {
     const uid = Number(userId);
     const isOwner = typeof bot.isOwner === 'function' ? bot.isOwner(uid) : uid === OWNER_ID;
-    if (isOwner) return { level: 3, name: 'OWNER' };
+    if (isOwner) return { level: 3, name: 'OWNER', badge: '👑 OWNER' };
 
     let isAdmin = typeof bot.isAdmin === 'function' ? bot.isAdmin(uid) : false;
     if (!isAdmin && typeof bot.isAdmin !== 'function') {
@@ -177,11 +171,15 @@ const getUserRole = (bot, userId) => {
             }
         } catch {}
     }
-    if (isAdmin) return { level: 2, name: 'ADMIN' };
-    return { level: 0, name: 'USER' };
+    if (isAdmin) return { level: 2, name: 'ADMIN', badge: '🛡️ ADMIN' };
+
+    const isVip = typeof bot.isVipOrAdmin === 'function' ? bot.isVipOrAdmin(uid) : false;
+    if (isVip) return { level: 1, name: 'VIP', badge: '💎 VIP' };
+
+    return { level: 0, name: 'USER', badge: '👤 USER' };
 };
 
-// Automatically read all enabled registered commands + custom commands for THIS bot
+// Automatically discover every enabled command + Web Dashboard custom commands for THIS bot
 const getLiveCommands = (bot, userLevel) => {
     const entries = [];
     const registered = bot.registeredCommands instanceof Map ? bot.registeredCommands : new Map();
@@ -204,12 +202,12 @@ const getLiveCommands = (bot, userLevel) => {
             usage: meta ? meta.usage : `/${cmd}`,
             desc: meta
                 ? meta.desc
-                : `Auto-detected command from module "${info.moduleName}". Send /${cmd} to try it.`,
+                : `Auto-loaded command from "${info.moduleName}.js". Send /${cmd} to try it.`,
             example: meta ? meta.example : `/${cmd}`
         });
     }
 
-    // Also include custom commands created from the Web Dashboard!
+    // Include custom commands created from the Web Dashboard
     const customCmds = typeof bot.getCustomCommands === 'function' ? bot.getCustomCommands() : [];
     for (const c of customCmds) {
         if (c.enabled === false || !c.trigger) continue;
@@ -222,7 +220,7 @@ const getLiveCommands = (bot, userLevel) => {
             cat: 'other',
             level: 0,
             usage: `/${trigger}`,
-            desc: c.description || 'Custom command configured by the Bot Owner.',
+            desc: c.description || 'Custom command configured from Web Dashboard.',
             example: `/${trigger}`
         });
     }
@@ -235,10 +233,13 @@ const findCommandByQuery = (commands, query) => {
     return commands.find(c => c.cmd === q || c.aliases.includes(q));
 };
 
+// =====================================
+// 🎨 MODERN INTERACTIVE HELP VIEWS
+// =====================================
 const buildHomeView = (bot, userName, role, commands) => {
     const settings = typeof bot.getSettings === 'function' ? bot.getSettings() : {};
-    const botTitle = escapeHtml((settings.botName || 'CATHAXOR TERMINAL').toUpperCase());
-    const footer = escapeHtml(settings.brandFooter || '⚡ Auto-Synced Help System');
+    const botTitle = escapeHtml(settings.botName || 'SuperBotTG');
+    const footer = escapeHtml(settings.brandFooter || '⚡ Powered by SuperBotTG');
 
     const grouped = new Map();
     commands.forEach(c => {
@@ -247,94 +248,187 @@ const buildHomeView = (bot, userName, role, commands) => {
     });
 
     const activeCats = CATEGORIES.filter(cat => role.level >= cat.level && (grouped.get(cat.id)?.length || 0) > 0);
+    const catSummary = activeCats
+        .map((cat, idx) => {
+            const branch = idx === activeCats.length - 1 ? '└' : '├';
+            return `${branch} ${cat.icon} <b>${cat.short}</b> · <code>${grouped.get(cat.id).length}</code>`;
+        })
+        .join('\n');
 
-    let text = `❖ <b>${botTitle}</b> ❖\n`;
-    text += `👤 <b>${escapeHtml(userName)}</b> ╎ 🛡️ <b>${role.name}</b>\n`;
-    text += `📦 <b>Live Commands Detected:</b> <code>${commands.length}</code>\n`;
-    text += `━━━━━━━━━━━━━━━━━━━━━━\n`;
-    text += `👋 <b>New here?</b> Choose a category below to see every command with clear descriptions &amp; examples!\n\n`;
+    const text =
+        `⚡ <b>${botTitle}</b>  ·  <code>v${escapeHtml(pkg.version)}</code>\n\n` +
+        `<blockquote>👋 <b>Welcome, ${escapeHtml(userName)}!</b>\n` +
+        `${role.badge}  |  📦 <b>${commands.length}</b> Active Commands</blockquote>\n\n` +
+        `<b>📂 Command Categories</b>\n` +
+        `${catSummary}\n\n` +
+        `<blockquote>💡 <b>Quick Tips</b>\n` +
+        `• Tap any button below to explore commands\n` +
+        `• Send <code>/help yt</code> or <code>/help store</code> for usage\n` +
+        `• Paste any YouTube, Shorts, FB or TikTok link directly for auto-download!</blockquote>\n` +
+        `<i>${footer}</i>`;
 
-    activeCats.forEach(cat => {
-        const count = grouped.get(cat.id).length;
-        text += `${cat.icon} <b>${cat.title}</b> — <code>${count} cmds</code>\n`;
-    });
-
-    text += `\n💡 <b>Quick Tip:</b>\n`;
-    text += `› Type <code>/help yt</code> or <code>/help store</code> for step-by-step usage.\n`;
-    text += `› Send any YouTube, Shorts, FB, IG, or TikTok link directly for auto-download.\n`;
-    text += `<i>${footer}</i>`;
-
-    // Build 2-column category keyboard
+    // Crisp 2-column category keyboard
     const keyboard = [];
     for (let i = 0; i < activeCats.length; i += 2) {
         const row = [];
         const c1 = activeCats[i];
-        row.push({ text: `${c1.icon} ${c1.title.split(' ')[0]} (${grouped.get(c1.id).length})`, callback_data: `hlp_cat_${c1.id}` });
+        row.push({ text: `${c1.icon} ${c1.short} (${grouped.get(c1.id).length})`, callback_data: `hlp_cat_${c1.id}_0` });
         if (activeCats[i + 1]) {
             const c2 = activeCats[i + 1];
-            row.push({ text: `${c2.icon} ${c2.title.split(' ')[0]} (${grouped.get(c2.id).length})`, callback_data: `hlp_cat_${c2.id}` });
+            row.push({ text: `${c2.icon} ${c2.short} (${grouped.get(c2.id).length})`, callback_data: `hlp_cat_${c2.id}_0` });
         }
         keyboard.push(row);
     }
-    keyboard.push([{ text: `📋 View All Commands (${commands.length})`, callback_data: 'hlp_all_0' }]);
+
+    keyboard.push([
+        { text: `📋 All Commands (${commands.length})`, callback_data: 'hlp_all_0' },
+        { text: '🚀 Quick Guide', callback_data: 'hlp_guide' }
+    ]);
+    keyboard.push([
+        { text: '👤 My Profile', callback_data: 'hlp_profile' },
+        { text: '✖️ Close', callback_data: 'hlp_close' }
+    ]);
 
     return { text, reply_markup: { inline_keyboard: keyboard } };
 };
 
-const buildCategoryView = (catId, commands) => {
-    const cat = CATEGORIES.find(c => c.id === catId) || { icon: '🧩', title: 'COMMANDS' };
+const buildCategoryView = (bot, catId, commands, page = 0) => {
+    const PAGE_SIZE = 10;
+    const cat = CATEGORIES.find(c => c.id === catId) || { icon: '🧩', title: 'COMMANDS', short: 'Commands' };
     const list = commands.filter(c => c.cat === catId);
+    const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+    const safePage = Math.max(0, Math.min(page, totalPages - 1));
+    const slice = list.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
 
-    let text = `${cat.icon} <b>${cat.title}</b> (${list.length})\n`;
-    text += `━━━━━━━━━━━━━━━━━━━━━━\n\n`;
+    const settings = typeof bot.getSettings === 'function' ? bot.getSettings() : {};
+    const footer = escapeHtml(settings.brandFooter || '⚡ Powered by SuperBotTG');
 
-    list.forEach(item => {
-        const aliasStr = item.aliases.length > 0 ? ` <i>(${item.aliases.map(a => '/' + a).join(', ')})</i>` : '';
-        text += `▸ <code>${escapeHtml(item.usage)}</code>${aliasStr}\n`;
-        text += `   <i>${escapeHtml(item.desc)}</i>\n\n`;
-    });
+    const body = slice.map(item => {
+        const aliasStr = item.aliases.length > 0
+            ? ` <i>(${item.aliases.slice(0, 2).map(a => '/' + a).join(', ')})</i>`
+            : '';
+        return `▸ <code>${escapeHtml(item.usage)}</code>${aliasStr}\n   <i>${escapeHtml(item.desc)}</i>`;
+    }).join('\n\n');
 
-    text += `💡 <i>Type <code>/help &lt;cmd&gt;</code> for an example.</i>`;
+    const pageBadge = totalPages > 1 ? `  ·  <code>Page ${safePage + 1}/${totalPages}</code>` : '';
+    const text =
+        `${cat.icon} <b>${cat.title}</b> (${list.length})${pageBadge}\n\n` +
+        `<blockquote>${body || '<i>No commands in this category.</i>'}</blockquote>\n\n` +
+        `💡 <i>Tip: Type <code>/help &lt;command&gt;</code> for an example.</i>\n` +
+        `<i>${footer}</i>`;
+
+    const keyboard = [];
+    if (totalPages > 1) {
+        const nav = [];
+        if (safePage > 0) nav.push({ text: '◀ Prev', callback_data: `hlp_cat_${catId}_${safePage - 1}` });
+        nav.push({ text: `${safePage + 1} / ${totalPages}`, callback_data: 'hlp_noop' });
+        if (safePage < totalPages - 1) nav.push({ text: 'Next ▶', callback_data: `hlp_cat_${catId}_${safePage + 1}` });
+        keyboard.push(nav);
+    }
+
+    keyboard.push([
+        { text: '🏠 Home', callback_data: 'hlp_home' },
+        { text: '📋 All', callback_data: 'hlp_all_0' },
+        { text: '✖️ Close', callback_data: 'hlp_close' }
+    ]);
+
+    return { text, reply_markup: { inline_keyboard: keyboard } };
+};
+
+const buildAllCommandsPage = (bot, commands, page = 0) => {
+    const PAGE_SIZE = 12;
+    const totalPages = Math.max(1, Math.ceil(commands.length / PAGE_SIZE));
+    const safePage = Math.max(0, Math.min(page, totalPages - 1));
+    const slice = commands.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
+
+    const rows = slice.map((item, i) => {
+        const num = safePage * PAGE_SIZE + i + 1;
+        return `<b>${num}.</b> <code>${escapeHtml(item.usage)}</code>\n   <i>${escapeHtml(item.desc)}</i>`;
+    }).join('\n');
+
+    const text =
+        `📋 <b>ALL LIVE COMMANDS</b>  ·  <code>Page ${safePage + 1}/${totalPages}</code>\n\n` +
+        `<blockquote>${rows}</blockquote>\n\n` +
+        `💡 <i>Type <code>/help &lt;cmd&gt;</code> for full details &amp; example.</i>`;
+
+    const navRow = [];
+    if (safePage > 0) navRow.push({ text: '◀ Prev', callback_data: `hlp_all_${safePage - 1}` });
+    navRow.push({ text: `${safePage + 1} / ${totalPages}`, callback_data: 'hlp_noop' });
+    if (safePage < totalPages - 1) navRow.push({ text: 'Next ▶', callback_data: `hlp_all_${safePage + 1}` });
 
     return {
         text,
         reply_markup: {
             inline_keyboard: [
+                navRow,
                 [
-                    { text: '⬅️ Back to Menu', callback_data: 'hlp_home' },
-                    { text: '📋 All Commands', callback_data: 'hlp_all_0' }
+                    { text: '🏠 Home Menu', callback_data: 'hlp_home' },
+                    { text: '✖️ Close', callback_data: 'hlp_close' }
                 ]
             ]
         }
     };
 };
 
-const buildAllCommandsPage = (commands, page = 0) => {
-    const PAGE_SIZE = 15;
-    const totalPages = Math.max(1, Math.ceil(commands.length / PAGE_SIZE));
-    const safePage = Math.max(0, Math.min(page, totalPages - 1));
-    const slice = commands.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
-
-    let text = `📋 <b>ALL LIVE COMMANDS</b> — Page ${safePage + 1}/${totalPages}\n`;
-    text += `━━━━━━━━━━━━━━━━━━━━━━\n\n`;
-
-    slice.forEach((item, i) => {
-        const num = safePage * PAGE_SIZE + i + 1;
-        text += `${num}. <code>${escapeHtml(item.usage)}</code>\n`;
-        text += `   └ <i>${escapeHtml(item.desc)}</i>\n`;
-    });
-
-    text += `\n💡 <i>Type <code>/help &lt;cmd&gt;</code> for full details &amp; example.</i>`;
-
-    const navRow = [];
-    if (safePage > 0) navRow.push({ text: '◀️ Prev', callback_data: `hlp_all_${safePage - 1}` });
-    navRow.push({ text: '🏠 Menu', callback_data: 'hlp_home' });
-    if (safePage < totalPages - 1) navRow.push({ text: 'Next ▶️', callback_data: `hlp_all_${safePage + 1}` });
+const buildQuickGuideView = (bot) => {
+    const settings = typeof bot.getSettings === 'function' ? bot.getSettings() : {};
+    const botTitle = escapeHtml(settings.botName || 'SuperBotTG');
+    const text =
+        `🚀 <b>${botTitle} — QUICK START GUIDE</b>\n\n` +
+        `<blockquote><b>1. Auto Media Downloader</b>\n` +
+        `Just paste any YouTube, Shorts, Facebook or TikTok URL directly in chat — or use <code>/yt</code>, <code>/yta</code>, <code>/fbdl</code>, <code>/tikdl</code>, <code>/spo</code>.</blockquote>\n\n` +
+        `<blockquote><b>2. Group Auto-Protection</b>\n` +
+        `Add me as Group Admin and enable:\n` +
+        `• <code>/welcome on</code> · <code>/antilink on</code>\n` +
+        `• <code>/autokick 3</code> · <code>/antiflood 6</code>\n` +
+        `• <code>/save rules Be nice!</code> · <code>/filter hi | Hello!</code></blockquote>\n\n` +
+        `<blockquote><b>3. Telegram File Store</b>\n` +
+        `Reply to any file with <code>/store</code> to get a permanent 12-char Hash ID &amp; share link, then retrieve anytime with <code>/get &lt;hash&gt;</code>.</blockquote>\n\n` +
+        `<blockquote><b>4. AI, Voice &amp; Daily Tools</b>\n` +
+        `Try <code>/flux</code>, <code>/gem</code>, <code>/prp</code>, <code>/tts</code>, <code>/tr bn Hello</code>, <code>/weather Dhaka</code>, <code>/qr</code>, <code>/wiki</code> &amp; <code>/tempmail</code>!</blockquote>`;
 
     return {
         text,
-        reply_markup: { inline_keyboard: [navRow] }
+        reply_markup: {
+            inline_keyboard: [
+                [
+                    { text: '📥 Media', callback_data: 'hlp_cat_dl_0' },
+                    { text: '👥 Group', callback_data: 'hlp_cat_group_0' },
+                    { text: '🤖 AI', callback_data: 'hlp_cat_ai_0' }
+                ],
+                [
+                    { text: '🏠 Home Menu', callback_data: 'hlp_home' },
+                    { text: '✖️ Close', callback_data: 'hlp_close' }
+                ]
+            ]
+        }
     };
+};
+
+const buildProfileView = (bot, fromUser, includeBackBtn = false) => {
+    const firstName = escapeHtml(fromUser?.first_name || 'User');
+    const username = fromUser?.username ? `@${escapeHtml(fromUser.username)}` : 'None';
+    const isPremium = fromUser?.is_premium ? 'Telegram Premium ⭐' : 'Standard';
+    const role = getUserRole(bot, fromUser?.id);
+
+    const text =
+        `👤 <b>USER PROFILE CARD</b>\n\n` +
+        `<blockquote><b>Name:</b> ${firstName}\n` +
+        `<b>Username:</b> ${username}\n` +
+        `<b>User ID:</b> <code>${fromUser?.id}</code>\n` +
+        `<b>Bot Role:</b> <b>${role.badge}</b>\n` +
+        `<b>Account:</b> ${isPremium}</blockquote>`;
+
+    const opts = { parse_mode: 'HTML' };
+    if (includeBackBtn) {
+        opts.reply_markup = {
+            inline_keyboard: [[
+                { text: '🏠 Home Menu', callback_data: 'hlp_home' },
+                { text: '✖️ Close', callback_data: 'hlp_close' }
+            ]]
+        };
+    }
+    return { text, ...opts };
 };
 
 module.exports = (bot) => {
@@ -348,7 +442,7 @@ module.exports = (bot) => {
         const userName = msg.from.first_name || 'User';
         const arg = match[2] ? match[2].trim() : null;
 
-        // Ignore TG File Store deep links (/start file_<hash>) so filestore.js handles them cleanly
+        // Ignore TG File Store deep links (/start file_<hash>) so filestore.js handles them
         if (match[1].toLowerCase() === 'start' && arg && /^file_/i.test(arg)) {
             return;
         }
@@ -356,46 +450,52 @@ module.exports = (bot) => {
         const role = getUserRole(bot, userId);
         const commands = getLiveCommands(bot, role.level);
 
-        // 🔍 Detailed Single-Command Lookup: /help <command>
+        // 🔍 Single-Command Inspector: /help <command>
         if (arg) {
             const found = findCommandByQuery(commands, arg);
             if (!found) {
                 return bot.sendMessage(
                     chatId,
-                    `❌ <b>Command Not Found!</b>\nNo active command matches <code>/${escapeHtml(arg.replace(/^\//, ''))}</code> (or it requires higher permission).\n\nType <code>/help</code> to see all available commands.`,
-                    { parse_mode: 'HTML' }
+                    `❌ <b>Command Not Found</b>\nNo active command matches <code>/${escapeHtml(arg.replace(/^\//, ''))}</code>.\n\n<i>Tap below or type <code>/help</code> to browse all commands.</i>`,
+                    {
+                        parse_mode: 'HTML',
+                        reply_to_message_id: msg.message_id,
+                        reply_markup: { inline_keyboard: [[{ text: '🏠 Open Menu', callback_data: 'hlp_home' }]] }
+                    }
                 );
             }
 
             const cat = CATEGORIES.find(c => c.id === found.cat) || { icon: '🧩', title: 'OTHER' };
             const aliasLine = found.aliases.length > 0
-                ? `› <b>Aliases:</b> ${found.aliases.map(a => `<code>/${a}</code>`).join(', ')}\n`
+                ? `<b>Aliases:</b> ${found.aliases.map(a => `<code>/${a}</code>`).join(', ')}\n`
                 : '';
 
             const detailMsg =
-                `❖ <b>COMMAND GUIDE</b>\n` +
-                `━━━━━━━━━━━━━━━━━━━━━━\n` +
-                `› <b>Command:</b> <code>/${found.cmd}</code>\n` +
-                aliasLine +
-                `› <b>Category:</b> ${cat.icon} ${cat.title}\n` +
-                `› <b>Module:</b> <code>${escapeHtml(found.moduleName)}.js</code>\n` +
-                `› <b>What it does:</b> <i>${escapeHtml(found.desc)}</i>\n\n` +
+                `📖 <b>COMMAND INSPECTOR</b>  ·  <code>/${found.cmd}</code>\n\n` +
+                `<blockquote>${aliasLine}` +
+                `<b>Category:</b> ${cat.icon} ${cat.title}\n` +
+                `<b>Module:</b> <code>${escapeHtml(found.moduleName)}.js</code>\n` +
+                `<b>Description:</b> <i>${escapeHtml(found.desc)}</i></blockquote>\n\n` +
                 `📌 <b>Usage:</b>\n<code>${escapeHtml(found.usage)}</code>\n\n` +
                 `💡 <b>Example:</b>\n<code>${escapeHtml(found.example)}</code>`;
 
             return bot.sendMessage(chatId, detailMsg, {
                 parse_mode: 'HTML',
+                reply_to_message_id: msg.message_id,
                 reply_markup: {
-                    inline_keyboard: [[{ text: '🏠 Open Full Menu', callback_data: 'hlp_home' }]]
+                    inline_keyboard: [[
+                        { text: `${cat.icon} Back to ${cat.short || 'Category'}`, callback_data: `hlp_cat_${found.cat}_0` },
+                        { text: '🏠 Home', callback_data: 'hlp_home' }
+                    ]]
                 }
             });
         }
 
-        // 📜 Interactive Category Home Menu
         const home = buildHomeView(bot, userName, role, commands);
         return bot.sendMessage(chatId, home.text, {
             parse_mode: 'HTML',
             disable_web_page_preview: true,
+            reply_to_message_id: msg.message_id,
             reply_markup: home.reply_markup
         });
     });
@@ -407,10 +507,21 @@ module.exports = (bot) => {
         const data = query.data || '';
         if (!data.startsWith('hlp_')) return;
 
-        bot.answerCallbackQuery(query.id).catch(() => {});
+        if (data === 'hlp_noop') {
+            return bot.answerCallbackQuery(query.id).catch(() => {});
+        }
 
         const msg = query.message;
+        if (!msg) return bot.answerCallbackQuery(query.id).catch(() => {});
         const chatId = msg.chat.id;
+
+        if (data === 'hlp_close') {
+            bot.answerCallbackQuery(query.id, { text: 'Menu closed' }).catch(() => {});
+            return bot.deleteMessage(chatId, msg.message_id).catch(() => {});
+        }
+
+        bot.answerCallbackQuery(query.id).catch(() => {});
+
         const userId = query.from.id;
         const userName = query.from.first_name || 'User';
         const role = getUserRole(bot, userId);
@@ -419,12 +530,18 @@ module.exports = (bot) => {
         let view;
         if (data === 'hlp_home') {
             view = buildHomeView(bot, userName, role, commands);
+        } else if (data === 'hlp_guide') {
+            view = buildQuickGuideView(bot);
+        } else if (data === 'hlp_profile') {
+            view = buildProfileView(bot, query.from, true);
         } else if (data.startsWith('hlp_cat_')) {
-            const catId = data.replace('hlp_cat_', '');
-            view = buildCategoryView(catId, commands);
+            const parts = data.slice('hlp_cat_'.length).split('_');
+            const page = parts.length > 1 ? (parseInt(parts[parts.length - 1], 10) || 0) : 0;
+            const catId = parts.length > 1 ? parts.slice(0, -1).join('_') : parts[0];
+            view = buildCategoryView(bot, catId, commands, page);
         } else if (data.startsWith('hlp_all_')) {
             const page = parseInt(data.replace('hlp_all_', ''), 10) || 0;
-            view = buildAllCommandsPage(commands, page);
+            view = buildAllCommandsPage(bot, commands, page);
         } else {
             return;
         }
@@ -439,26 +556,13 @@ module.exports = (bot) => {
     });
 
     // =====================================
-    // 🆔 MYID COMMAND
+    // 🆔 /myid PROFILE COMMAND
     // =====================================
     bot.onText(/^\/myid$/i, (msg) => {
-        const chatId = msg.chat.id;
-        const userId = msg.from.id;
-        const firstName = escapeHtml(msg.from.first_name || 'Unknown');
-        const username = msg.from.username ? `@${msg.from.username}` : 'N/A';
-        const isPremium = msg.from.is_premium ? 'PRO ⭐' : 'Standard';
-        const role = getUserRole(bot, userId);
-
-        const text =
-            `❖ <b>DIGITAL PROFILE</b>\n` +
-            `──────────────────────\n` +
-            `› <b>Name:</b> ${firstName}\n` +
-            `› <b>Alias:</b> ${username}\n` +
-            `› <b>UID:</b> <code>${userId}</code>\n` +
-            `› <b>Role:</b> <b>${role.name}</b>\n` +
-            `› <b>Tier:</b> ${isPremium}\n` +
-            `──────────────────────`;
-
-        bot.sendMessage(chatId, text, { parse_mode: 'HTML' });
+        const view = buildProfileView(bot, msg.from, false);
+        bot.sendMessage(msg.chat.id, view.text, {
+            parse_mode: 'HTML',
+            reply_to_message_id: msg.message_id
+        });
     });
 };
