@@ -1,17 +1,12 @@
 {
-  "version": "3.0.0-beta.2",
-  "channel": "beta",
-  "news": "SuperBotTG v3.0.0-beta.2: Auto-Detect YouTube/Shorts Downloader, Full 20+ Group Moderation Suite (/kick, /ban, /mute, /warn, /antilink, /welcome, /lock, /purge, /pin, /rules, /ping), and Redesigned Lucide SVG Mobile-Optimized Web UI!",
+  "version": "3.0.0",
+  "channel": "stable",
+  "news": "SuperBotTG v3.0.0 Official Public Release! Includes Multi-Bot Web Dashboard (Lucide SVG Mobile-First UI), Unlimited Sub-Bots, 20+ Group Moderation Commands, Auto-Detect YouTube/Shorts Downloader, TG File Store & Pterodactyl ZIP Updater.",
   "repoUrl": "https://github.com/CATHAXOR/SuperBotTG",
   "changedFiles": [
     "package.json",
     "version.json",
-    "commands/yt.js",
-    "commands/group.js",
-    "commands/stats.js",
-    "commands/help.js",
-    "dashboard/public/index.html",
-    "dashboard/public/style.css",
-    "dashboard/public/app.js"
+    "README.md",
+    "README.bn.md"
   ]
 }

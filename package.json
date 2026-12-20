@@ -1,7 +1,7 @@
 {
   "name": "superbottg",
-  "version": "3.0.0-beta.2",
-  "description": "SuperBotTG (Beta) — Modular Telegram Multi-Bot Platform with Web Dashboard, Unlimited Sub-Bots, TG File Store, YTDL & GitHub ZIP Updater",
+  "version": "3.0.0",
+  "description": "SuperBotTG — Modular Telegram Multi-Bot Platform with Web Dashboard, Unlimited Sub-Bots, TG File Store, YTDL & GitHub ZIP Updater",
   "main": "index.js",
   "repository": {
     "type": "git",
