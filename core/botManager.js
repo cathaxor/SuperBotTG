@@ -416,8 +416,12 @@ async function validateTelegramToken(botToken) {
         }
         return { ok: false, error: 'Telegram rejected this Bot Token.' };
     } catch (err) {
-        const desc = err.response?.data?.description || 'Could not verify token with Telegram API.';
-        return { ok: false, error: desc };
+        const status = err.response?.status;
+        const desc = err.response?.data?.description || '';
+        if (status === 401 || status === 404 || /unauthorized|not found/i.test(desc)) {
+            return { ok: false, error: 'Invalid or revoked Bot Token (Telegram rejected it). Copy an active token from @BotFather.' };
+        }
+        return { ok: false, error: desc || 'Could not verify token with Telegram API. Please try again.' };
     }
 }
 
