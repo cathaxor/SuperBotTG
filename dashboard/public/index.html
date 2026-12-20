@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css?v=4.1.0" />
-  <script data-cfasync="false" src="/icons.js?v=4.1.0"></script>
+  <link rel="stylesheet" href="/style.css?v=4.1.1" />
+  <script data-cfasync="false" src="/icons.js?v=4.1.1"></script>
 </head>
 <body>
   <div class="bg-mesh" aria-hidden="true">
@@ -757,6 +757,22 @@
         </div>
 
         <div class="card glass mt-16">
+          <div class="card-header-flex">
+            <div class="card-title-row">
+              <span data-icon="inbox" data-ic-class="ic-md text-cyan"></span>
+              <h3>Custom Command Requests Inbox</h3>
+              <span id="admPendingReqBadge" class="mk-cat featured">0 pending</span>
+            </div>
+            <button type="button" id="admRefreshReqsBtn" class="btn btn-ghost btn-xs">
+              <span data-icon="refresh" data-ic-class="ic-xs"></span>
+              <span>Refresh</span>
+            </button>
+          </div>
+          <p class="muted-sm mt-6">User requests sent from the Marketplace also arrive instantly on your Admin Telegram ID. Reply, update status, or open directly in Web Code Studio.</p>
+          <div id="admRequestsList" class="market-grid mt-12"></div>
+        </div>
+
+        <div class="card glass mt-16">
           <div class="card-title-row">
             <span data-icon="server" data-ic-class="ic-md text-cyan"></span>
             <h3>All Hosted Bots Monitor</h3>
@@ -830,6 +846,10 @@
               <p class="muted-sm mt-6">1-click install live-verified plugins into your bot, publish community command packs, or showcase your hosted Telegram bot!</p>
             </div>
             <div class="btn-row">
+              <button type="button" id="openRequestCmdBtn" class="btn btn-ghost btn-sm">
+                <span data-icon="send" data-ic-class="ic-xs"></span>
+                <span>Request Command</span>
+              </button>
               <button type="button" id="openPublishPackBtn" class="btn btn-ghost btn-sm">
                 <span data-icon="plus" data-ic-class="ic-xs"></span>
                 <span>Publish Command</span>
@@ -854,6 +874,10 @@
               <button type="button" class="ptero-tab" data-market-tab="bots">
                 <span data-icon="bot" data-ic-class="ic-xs"></span>
                 <span>Bot Directory (<span id="mkBotsCount">0</span>)</span>
+              </button>
+              <button type="button" class="ptero-tab" data-market-tab="requests">
+                <span data-icon="inbox" data-ic-class="ic-xs"></span>
+                <span>Requests (<span id="mkRequestsCount">0</span>)</span>
               </button>
             </div>
             <div class="input-icon-wrap search-box">
@@ -1127,9 +1151,101 @@
     </div>
   </div>
 
+  <!-- ================= CUSTOM COMMAND REQUEST MODAL ================= -->
+  <div id="requestCmdModal" class="modal-backdrop hidden">
+    <div class="modal-card glass fade-up">
+      <div class="modal-header">
+        <div class="card-title-row">
+          <span data-icon="send" data-ic-class="ic-md text-cyan"></span>
+          <h3>Request Custom Command</h3>
+        </div>
+        <button id="closeRequestCmdModal" class="icon-btn" aria-label="Close"><span data-icon="x" data-ic-class="ic-sm"></span></button>
+      </div>
+      <form id="requestCmdForm" class="stack-form mt-16">
+        <div class="field">
+          <label for="rcTitle">Command / Feature Title</label>
+          <input type="text" id="rcTitle" placeholder="e.g. Auto Movie Info &amp; Poster Finder" maxlength="80" required />
+        </div>
+        <div class="field-inline">
+          <div class="field" style="flex:1">
+            <label for="rcCommand">Desired Trigger (no /)</label>
+            <input type="text" id="rcCommand" placeholder="e.g. movie" autocapitalize="none" maxlength="24" />
+          </div>
+          <div class="field" style="flex:1">
+            <label for="rcCategory">Category</label>
+            <select id="rcCategory" class="select-input">
+              <option value="Utility">Utility &amp; Tools</option>
+              <option value="Downloader">Downloader &amp; Media</option>
+              <option value="Group Mod">Group Moderation</option>
+              <option value="AI &amp; Media">AI &amp; Generators</option>
+              <option value="Business">Business / Shop</option>
+              <option value="Fun">Fun &amp; Games</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="rcDescription">Describe Exactly What You Need</label>
+          <textarea id="rcDescription" rows="4" placeholder="Explain how the command should work, what input users send, what output/buttons it should reply with..." maxlength="1500" required></textarea>
+        </div>
+        <div class="field-inline">
+          <div class="field" style="flex:1">
+            <label for="rcContact">Your Telegram @username or UID (optional)</label>
+            <input type="text" id="rcContact" placeholder="@username or 123456789" maxlength="64" />
+          </div>
+          <div class="field" style="flex:1">
+            <label for="rcRefUrl">API / Reference Link (optional)</label>
+            <input type="url" id="rcRefUrl" placeholder="https://..." maxlength="300" />
+          </div>
+        </div>
+        <div class="agreement-box">
+          <span class="muted-sm">Your request is delivered immediately to the <b>Admin Telegram ID</b> &amp; Admin Inbox. You can track live status &amp; Admin replies under <b>Marketplace → Requests</b>.</span>
+        </div>
+        <button type="submit" id="rcSubmitBtn" class="btn btn-primary btn-full btn-lg">
+          <span data-icon="send" data-ic-class="ic-sm"></span>
+          <span>Send Request to Admin</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= SUPERADMIN REPLY / STATUS MODAL ================= -->
+  <div id="replyRequestModal" class="modal-backdrop hidden">
+    <div class="modal-card glass fade-up">
+      <div class="modal-header">
+        <div class="card-title-row">
+          <span data-icon="inbox" data-ic-class="ic-md text-cyan"></span>
+          <h3>Manage Request <code id="rrIdLabel"></code></h3>
+        </div>
+        <button id="closeReplyRequestModal" class="icon-btn" aria-label="Close"><span data-icon="x" data-ic-class="ic-sm"></span></button>
+      </div>
+      <div id="rrSummaryBox" class="agreement-box mt-12"></div>
+      <form id="replyRequestForm" class="stack-form mt-16">
+        <input type="hidden" id="rrReqId" />
+        <div class="field">
+          <label for="rrStatus">Request Status</label>
+          <select id="rrStatus" class="select-input">
+            <option value="pending">Pending</option>
+            <option value="in_progress">In Progress (Building)</option>
+            <option value="completed">Completed (Live)</option>
+            <option value="rejected">Rejected</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="rrAdminNote">Admin Reply / Note (shown to user &amp; sent to their Telegram)</label>
+          <textarea id="rrAdminNote" rows="3" placeholder="e.g. Done! Installed in Official Marketplace — try /movie now!" maxlength="600"></textarea>
+        </div>
+        <button type="submit" id="rrSubmitBtn" class="btn btn-primary btn-full btn-lg">
+          <span data-icon="check-circle" data-ic-class="ic-sm"></span>
+          <span>Save Update &amp; Notify User</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div id="toastStack" class="toast-stack"></div>
 
-  <script data-cfasync="false" src="/app.js?v=4.1.0"></script>
+  <script data-cfasync="false" src="/app.js?v=4.1.1"></script>
 </body>
 </html>

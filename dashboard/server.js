@@ -628,6 +628,39 @@ function createDashboardApp() {
         res.json(result);
     });
 
+    // --- Custom Command Requests (Direct Admin Telegram Alert + Web Inbox) ---
+    const getRequestDashboardUrl = (req) => {
+        const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+        const host = req.get('host');
+        return host ? `${proto}://${host}` : '';
+    };
+
+    app.get('/api/marketplace/requests', requireAuth, (req, res) => {
+        res.json(marketplace.listCommandRequests(req.user));
+    });
+
+    app.post('/api/marketplace/requests', requireAuth, async (req, res) => {
+        const result = await marketplace.submitCommandRequest(req.user, req.body || {}, {
+            dashboardUrl: getRequestDashboardUrl(req)
+        });
+        if (!result.ok) return res.status(400).json(result);
+        res.json(result);
+    });
+
+    app.patch('/api/marketplace/requests/:reqId', requireAuth, requireSuperadmin, async (req, res) => {
+        const result = await marketplace.updateCommandRequest(req.params.reqId, req.body || {}, {
+            dashboardUrl: getRequestDashboardUrl(req)
+        });
+        if (!result.ok) return res.status(400).json(result);
+        res.json(result);
+    });
+
+    app.delete('/api/marketplace/requests/:reqId', requireAuth, (req, res) => {
+        const result = marketplace.deleteCommandRequest(req.params.reqId, req.user);
+        if (!result.ok) return res.status(400).json(result);
+        res.json(result);
+    });
+
     // ==========================================
     // 💻 WEB CODE STUDIO (SUPERADMIN ONLY — LIVE HOT-RELOAD)
     // ==========================================

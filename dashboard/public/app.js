@@ -13,7 +13,7 @@
     cmdHistory: [],
     cmdHistoryIdx: -1,
     marketTab: 'official',
-    marketData: { official: [], community: [], botsDirectory: [] },
+    marketData: { official: [], community: [], botsDirectory: [], requests: [], pendingRequestsCount: 0 },
     studioFiles: [],
     studioActiveFile: null,
     allowRegistration: true,
@@ -1337,7 +1337,35 @@
         }
         at.appendChild(tr);
       });
+
+      // Also load Custom Command Requests Inbox inside Superadmin Panel
+      await loadAdminRequests();
     } catch (err) { toast(err.message, 'err'); }
+  }
+
+  async function loadAdminRequests() {
+    const wrap = $('admRequestsList');
+    if (!wrap) return;
+    try {
+      const data = await api('/api/marketplace/requests');
+      const list = data.requests || [];
+      const pending = data.pendingCount || 0;
+      if ($('admPendingReqBadge')) {
+        $('admPendingReqBadge').textContent = `${pending} pending`;
+      }
+      if ($('mkRequestsCount')) {
+        $('mkRequestsCount').textContent = list.length;
+      }
+      state.marketData.requests = list;
+      state.marketData.pendingRequestsCount = pending;
+      renderRequestCards(wrap, list, true);
+    } catch (err) {
+      wrap.innerHTML = `<div class="muted-sm">${esc(err.message)}</div>`;
+    }
+  }
+
+  if ($('admRefreshReqsBtn')) {
+    $('admRefreshReqsBtn').addEventListener('click', loadAdminRequests);
   }
 
   $('siteNoticeForm').addEventListener('submit', async (e) => {
@@ -1404,13 +1432,140 @@
       state.marketData = {
         official: data.official || [],
         community: data.community || [],
-        botsDirectory: data.botsDirectory || []
+        botsDirectory: data.botsDirectory || [],
+        requests: data.requests || [],
+        pendingRequestsCount: data.pendingRequestsCount || 0
       };
       $('mkOfficialCount').textContent = state.marketData.official.length;
       $('mkCommunityCount').textContent = state.marketData.community.length;
       $('mkBotsCount').textContent = state.marketData.botsDirectory.length;
+      if ($('mkRequestsCount')) $('mkRequestsCount').textContent = state.marketData.requests.length;
       renderMarketplaceGrid();
     } catch (err) { toast(err.message, 'err'); }
+  }
+
+  const REQ_STATUS_LABELS = {
+    pending: 'Pending',
+    in_progress: 'In Progress',
+    completed: 'Completed',
+    rejected: 'Rejected'
+  };
+
+  function openRequestInStudio(reqItem) {
+    const slug = (reqItem.commandName || 'customcmd').replace(/[^a-z0-9_]/gi, '').toLowerCase() || 'customcmd';
+    const safeTitle = String(reqItem.title || '').replace(/\*\//g, '');
+    const safeDesc = String(reqItem.description || '').replace(/\*\//g, '').replace(/\n/g, '\n * ');
+    switchPanel('studio');
+    state.studioActiveFile = null;
+    showInlineAlert('studioAlert', 'studioAlertText', '');
+    $('studioFileName').value = slug;
+    $('studioDeleteBtn').classList.add('hidden');
+    $('studioCodeEditor').value =
+`/*
+ * Custom Command Request: #${reqItem.id}
+ * Title: ${safeTitle}
+ * Requested by: ${reqItem.requesterUsername}
+ * Requirement: ${safeDesc}
+ */
+const { escapeHtml, getFooter } = require('../core/cmdHelper');
+
+module.exports = (bot) => {
+    bot.onText(/^\\/${slug}(?:\\s+([\\s\\S]+))?$/i, async (msg, match) => {
+        const arg = match[1] ? match[1].trim() : '';
+        await bot.sendMessage(
+            msg.chat.id,
+            \`⚡ <b>${esc(reqItem.title).replace(/[`\\$]/g, '')}</b>\\n\${arg ? escapeHtml(arg) : 'Ready!'} \\n\\n<i>\${getFooter(bot)}</i>\`,
+            { parse_mode: 'HTML', reply_to_message_id: msg.message_id }
+        );
+    });
+};
+`;
+    toast(`Loaded starter template for commands/${slug}.js in Code Studio!`);
+  }
+
+  function openReplyRequestModal(reqItem) {
+    $('rrReqId').value = reqItem.id;
+    $('rrIdLabel').textContent = `#${reqItem.id}`;
+    $('rrStatus').value = reqItem.status || 'pending';
+    $('rrAdminNote').value = reqItem.adminNote || '';
+    $('rrSummaryBox').innerHTML = `
+      <div><b>${esc(reqItem.title)}</b> <code>/${esc(reqItem.commandName)}</code></div>
+      <div class="muted-sm mt-6">From <b>${esc(reqItem.requesterUsername)}</b>${reqItem.contactTelegram ? ` (${esc(reqItem.contactTelegram)})` : ''}${reqItem.targetBotUsername ? ` · @${esc(reqItem.targetBotUsername)}` : ''}</div>
+      <div class="muted-sm mt-6">${esc(reqItem.description)}</div>
+    `;
+    $('replyRequestModal').classList.remove('hidden');
+  }
+
+  function renderRequestCards(container, list, isAdminView = false) {
+    container.innerHTML = '';
+    const isSuper = state.user?.role === 'superadmin';
+    if (!list.length) {
+      container.innerHTML = isAdminView
+        ? '<div class="muted-sm">No custom command requests received yet. When users submit a request, it appears here &amp; on your Admin Telegram ID immediately!</div>'
+        : '<div class="card glass muted-sm">No custom command requests yet. Click <b>Request Command</b> above to tell the Admin what command you need!</div>';
+      return;
+    }
+
+    list.forEach(item => {
+      const card = document.createElement('div');
+      card.className = `market-card${item.status === 'pending' ? ' featured' : ''}`;
+      const st = item.status || 'pending';
+      const created = item.createdAt ? new Date(item.createdAt).toLocaleString() : '';
+      const contactInfo = item.contactTelegram ? ` · ${esc(item.contactTelegram)}` : '';
+      const botInfo = item.targetBotUsername ? ` · @${esc(item.targetBotUsername)}` : '';
+      const canCancel = isSuper || (item.requesterAccountId === state.user?.id && st === 'pending');
+
+      card.innerHTML = `
+        <div class="mk-head">
+          <div class="mk-title-wrap">
+            <span class="mk-icon">${ic('inbox', 'ic-md')}</span>
+            <div class="min-w-0">
+              <div class="mk-title truncate">${esc(item.title)}</div>
+              <div class="mk-author"><code>#${esc(item.id)}</code> · by ${esc(item.requesterUsername)}${contactInfo}</div>
+            </div>
+          </div>
+          <span class="req-status ${esc(st)}">${esc(REQ_STATUS_LABELS[st] || st)}</span>
+        </div>
+        <div class="mk-cmds">
+          <code>/${esc(item.commandName)}</code>
+          <span class="mk-cat">${esc(item.category)}</span>
+          ${item.targetBotUsername ? `<span class="mk-cat">@${esc(item.targetBotUsername)}</span>` : ''}
+          ${item.notifiedAdminTelegram ? `<span class="req-tg-badge">${ic('check-circle', 'ic-xs')}<span>Sent to Admin TG</span></span>` : ''}
+        </div>
+        <div class="mk-desc">${esc(item.description)}</div>
+        ${item.referenceUrl ? `<div class="req-meta-row"><a href="${esc(item.referenceUrl)}" target="_blank" rel="noopener" style="color:var(--blue);font-weight:600;word-break:break-all">${esc(item.referenceUrl)}</a></div>` : ''}
+        ${item.adminNote ? `<div class="req-admin-note"><strong>Admin Reply</strong>${esc(item.adminNote)}</div>` : ''}
+        <div class="mk-foot">
+          <span class="mk-stat">${esc(created)}${botInfo && !item.targetBotUsername ? botInfo : ''}</span>
+          <div class="btn-row">
+            ${isSuper ? `<button type="button" class="btn btn-primary btn-xs" data-req-reply>${ic('messages', 'ic-xs')}<span>Reply / Status</span></button>` : ''}
+            ${isSuper ? `<button type="button" class="btn btn-ghost btn-xs" data-req-studio title="Open starter file in Web Code Studio">${ic('code', 'ic-xs')}<span>Code</span></button>` : ''}
+            ${canCancel ? `<button type="button" class="btn btn-danger btn-xs" data-req-del title="Delete Request">${ic('trash', 'ic-xs')}</button>` : ''}
+          </div>
+        </div>
+      `;
+
+      const replyBtn = card.querySelector('[data-req-reply]');
+      if (replyBtn) replyBtn.addEventListener('click', () => openReplyRequestModal(item));
+
+      const studioBtn = card.querySelector('[data-req-studio]');
+      if (studioBtn) studioBtn.addEventListener('click', () => openRequestInStudio(item));
+
+      const delBtn = card.querySelector('[data-req-del]');
+      if (delBtn) {
+        delBtn.addEventListener('click', async () => {
+          if (!confirm(`Delete request #${item.id} ("${item.title}")?`)) return;
+          try {
+            await api(`/api/marketplace/requests/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
+            toast(`Request #${item.id} deleted.`);
+            if (state.activePanel === 'admin') await loadAdminRequests();
+            if (state.activePanel === 'marketplace') await loadMarketplace();
+          } catch (err) { toast(err.message, 'err'); }
+        });
+      }
+
+      container.appendChild(card);
+    });
   }
 
   function renderMarketplaceGrid() {
@@ -1549,6 +1704,14 @@
         }
         grid.appendChild(card);
       });
+      return;
+    }
+
+    if (state.marketTab === 'requests') {
+      const list = (state.marketData.requests || []).filter(r =>
+        !q || r.title.toLowerCase().includes(q) || r.description.toLowerCase().includes(q) || r.commandName.toLowerCase().includes(q) || r.requesterUsername.toLowerCase().includes(q)
+      );
+      renderRequestCards(grid, list, false);
       return;
     }
 
@@ -1702,6 +1865,70 @@
       state.marketTab = 'bots';
       document.querySelectorAll('[data-market-tab]').forEach(b => b.classList.toggle('active', b.dataset.marketTab === 'bots'));
       await loadMarketplace();
+    } catch (err) { toast(err.message, 'err'); }
+    finally { btn.disabled = false; }
+  });
+
+  // Custom Command Request Modal (User -> Admin Telegram ID + Inbox)
+  const openRequestCmdModal = () => {
+    $('requestCmdForm').reset();
+    $('requestCmdModal').classList.remove('hidden');
+    $('rcTitle').focus();
+  };
+  const closeRequestCmdModal = () => $('requestCmdModal').classList.add('hidden');
+  $('openRequestCmdBtn').addEventListener('click', openRequestCmdModal);
+  $('closeRequestCmdModal').addEventListener('click', closeRequestCmdModal);
+  $('requestCmdModal').addEventListener('click', (e) => { if (e.target === $('requestCmdModal')) closeRequestCmdModal(); });
+
+  $('requestCmdForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('rcSubmitBtn');
+    btn.disabled = true;
+    try {
+      const bot = getActiveBot();
+      const res = await api('/api/marketplace/requests', {
+        method: 'POST',
+        body: {
+          title: $('rcTitle').value,
+          commandName: $('rcCommand').value,
+          category: $('rcCategory').value,
+          description: $('rcDescription').value,
+          contactTelegram: $('rcContact').value,
+          referenceUrl: $('rcRefUrl').value,
+          botId: bot ? bot.id : ''
+        }
+      });
+      toast(res.message || 'Custom command request sent to Admin!');
+      closeRequestCmdModal();
+      state.marketTab = 'requests';
+      document.querySelectorAll('[data-market-tab]').forEach(b => b.classList.toggle('active', b.dataset.marketTab === 'requests'));
+      await loadMarketplace();
+    } catch (err) { toast(err.message, 'err'); }
+    finally { btn.disabled = false; }
+  });
+
+  // Superadmin Reply / Update Request Modal
+  const closeReplyRequestModal = () => $('replyRequestModal').classList.add('hidden');
+  $('closeReplyRequestModal').addEventListener('click', closeReplyRequestModal);
+  $('replyRequestModal').addEventListener('click', (e) => { if (e.target === $('replyRequestModal')) closeReplyRequestModal(); });
+
+  $('replyRequestForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const reqId = $('rrReqId').value;
+    const btn = $('rrSubmitBtn');
+    btn.disabled = true;
+    try {
+      const res = await api(`/api/marketplace/requests/${encodeURIComponent(reqId)}`, {
+        method: 'PATCH',
+        body: {
+          status: $('rrStatus').value,
+          adminNote: $('rrAdminNote').value
+        }
+      });
+      toast(res.message || 'Request updated!');
+      closeReplyRequestModal();
+      if (state.activePanel === 'admin') await loadAdminRequests();
+      if (state.activePanel === 'marketplace') await loadMarketplace();
     } catch (err) { toast(err.message, 'err'); }
     finally { btn.disabled = false; }
   });

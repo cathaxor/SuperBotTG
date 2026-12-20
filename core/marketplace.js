@@ -1,21 +1,26 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const config = require('../config');
 const storage = require('./storage');
 const botManager = require('./botManager');
+const { http, escapeHtml } = require('./cmdHelper');
 
 const COMMANDS_DIR = path.join(__dirname, '../commands');
 const MARKET_FILE = path.join(storage.DATA_DIR, 'marketplace.json');
 
 // Protected core modules that cannot be deleted via Code Studio
 const PROTECTED_MODULES = new Set(['help', 'admin', 'vip', 'restart', 'addcmd']);
+const VALID_REQ_STATUSES = new Set(['pending', 'in_progress', 'completed', 'rejected']);
+const requestCooldowns = new Map();
 
 function readMarketDb() {
     const db = storage.readJsonFile(MARKET_FILE, {});
     return {
         installCounts: db.installCounts && typeof db.installCounts === 'object' ? db.installCounts : {},
         communityPacks: Array.isArray(db.communityPacks) ? db.communityPacks : [],
-        listedBots: Array.isArray(db.listedBots) ? db.listedBots : []
+        listedBots: Array.isArray(db.listedBots) ? db.listedBots : [],
+        commandRequests: Array.isArray(db.commandRequests) ? db.commandRequests : []
     };
 }
 
@@ -569,7 +574,20 @@ function getCatalogForBot(botId, account) {
         .filter(Boolean)
         .sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
 
-    return { official, community, botsDirectory };
+    const visibleRequests = account
+        ? (account.role === 'superadmin'
+            ? db.commandRequests
+            : db.commandRequests.filter(r => r.requesterAccountId === account.id))
+        : [];
+    const pendingRequestsCount = visibleRequests.filter(r => r.status === 'pending').length;
+
+    return {
+        official,
+        community,
+        botsDirectory,
+        requests: visibleRequests,
+        pendingRequestsCount
+    };
 }
 
 function installOfficialPlugin(pluginId, botId) {
@@ -850,6 +868,246 @@ function deleteStudioFile(modName) {
     return { ok: true, message: `Deleted commands/${clean}.js and unloaded live.` };
 }
 
+// ==========================================
+// 📩 CUSTOM COMMAND REQUESTS (DIRECT TO ADMIN TELEGRAM ID + WEB INBOX)
+// ==========================================
+async function sendTelegramAlert(chatId, html, replyMarkup = null) {
+    const targetId = Number(chatId);
+    if (!targetId || Number.isNaN(targetId)) return { ok: false, reason: 'Invalid chatId' };
+
+    const opts = {
+        parse_mode: 'HTML',
+        disable_web_page_preview: true
+    };
+    if (replyMarkup) opts.reply_markup = replyMarkup;
+
+    // 1. Prefer live Main Bot instance
+    try {
+        const mainRt = botManager.getRuntime('main');
+        if (mainRt && mainRt.bot && typeof mainRt.bot.sendMessage === 'function') {
+            await mainRt.bot.sendMessage(targetId, html, opts);
+            return { ok: true, via: 'mainBot' };
+        }
+    } catch (err) {
+        console.warn(`\x1b[33m[CMD-REQ]\x1b[0m Main Bot sendMessage fallback: ${err.message}`);
+    }
+
+    // 2. Direct Telegram API fallback using BOT_TOKEN (works even if polling is paused)
+    if (config.botToken) {
+        try {
+            const payload = {
+                chat_id: targetId,
+                text: html,
+                parse_mode: 'HTML',
+                disable_web_page_preview: true
+            };
+            if (replyMarkup) payload.reply_markup = replyMarkup;
+            const res = await http.post(`https://api.telegram.org/bot${config.botToken}/sendMessage`, payload, { timeout: 15000 });
+            if (res.data?.ok) return { ok: true, via: 'directApi' };
+        } catch (err) {
+            return { ok: false, reason: err.message };
+        }
+    }
+    return { ok: false, reason: 'Main bot not running' };
+}
+
+function buildPublicDashButton(dashboardUrl, label = 'Open Web Dashboard') {
+    if (!dashboardUrl || !/^https?:\/\//i.test(dashboardUrl)) return null;
+    // Telegram rejects localhost / private IPs in inline URL buttons
+    if (/localhost|127\.0\.0\.1|0\.0\.0\.0|192\.168\.|10\./i.test(dashboardUrl)) return null;
+    return {
+        inline_keyboard: [[{ text: `🌐 ${label}`, url: dashboardUrl }]]
+    };
+}
+
+function listCommandRequests(account) {
+    const db = readMarketDb();
+    const list = account.role === 'superadmin'
+        ? db.commandRequests
+        : db.commandRequests.filter(r => r.requesterAccountId === account.id);
+    const pendingCount = list.filter(r => r.status === 'pending').length;
+    return { ok: true, requests: list, pendingCount };
+}
+
+async function submitCommandRequest(account, payload = {}, meta = {}) {
+    const now = Date.now();
+    if (account.role !== 'superadmin') {
+        const last = requestCooldowns.get(account.id) || 0;
+        if (now - last < 60000) {
+            const waitSec = Math.ceil((60000 - (now - last)) / 1000);
+            return { ok: false, error: `Please wait ${waitSec}s before sending another command request.` };
+        }
+    }
+
+    const title = String(payload.title || '').trim().slice(0, 80);
+    const rawCmd = String(payload.commandName || '').replace(/^\//, '').trim().toLowerCase();
+    const commandName = rawCmd.replace(/[^a-z0-9_]/g, '').slice(0, 24);
+    const category = String(payload.category || 'Utility').trim().slice(0, 30);
+    const description = String(payload.description || '').trim().slice(0, 1500);
+    const contactTelegram = String(payload.contactTelegram || '').trim().slice(0, 64);
+    const refRaw = String(payload.referenceUrl || '').trim();
+    const referenceUrl = /^https?:\/\//i.test(refRaw) ? refRaw.slice(0, 300) : '';
+    const botId = String(payload.botId || '').trim();
+
+    if (title.length < 3) {
+        return { ok: false, error: 'Please enter a short request title (at least 3 characters).' };
+    }
+    if (description.length < 10) {
+        return { ok: false, error: 'Please describe what you want the command to do (at least 10 characters).' };
+    }
+
+    // Resolve requester's bot & Telegram UID (so Admin knows who sent it & can ping back)
+    let targetBotUsername = '';
+    let requesterTelegramUid = null;
+
+    if (botId) {
+        const summary = botManager.getBotSummary(botId);
+        if (summary && (account.role === 'superadmin' || summary.ownerAccountId === account.id)) {
+            targetBotUsername = summary.botUsername || '';
+            if (summary.ownerTelegramId) requesterTelegramUid = Number(summary.ownerTelegramId);
+        }
+    }
+    if (!requesterTelegramUid) {
+        const userBots = botManager.getBotsForAccount(account.id) || [];
+        const withUid = userBots.find(b => b.ownerTelegramId);
+        if (withUid) requesterTelegramUid = Number(withUid.ownerTelegramId);
+    }
+    if (!requesterTelegramUid && /^\d{5,15}$/.test(contactTelegram)) {
+        requesterTelegramUid = Number(contactTelegram);
+    }
+
+    const reqId = 'REQ-' + crypto.randomBytes(3).toString('hex').toUpperCase();
+    const record = {
+        id: reqId,
+        title,
+        commandName: commandName || 'custom',
+        category,
+        description,
+        referenceUrl,
+        contactTelegram,
+        targetBotId: botId || '',
+        targetBotUsername,
+        requesterAccountId: account.id,
+        requesterUsername: account.displayName || account.username,
+        requesterTelegramUid: requesterTelegramUid || null,
+        status: 'pending',
+        adminNote: '',
+        notifiedAdminTelegram: false,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+    };
+
+    // Instant Telegram DM to Superadmin OWNER_ID!
+    const adminUid = Number(config.ownerId);
+    if (adminUid && !meta.skipTelegram) {
+        const contactParts = [];
+        if (contactTelegram) contactParts.push(escapeHtml(contactTelegram));
+        if (requesterTelegramUid && String(requesterTelegramUid) !== contactTelegram) {
+            contactParts.push(`UID: <code>${requesterTelegramUid}</code>`);
+        }
+        const contactLine = contactParts.length ? contactParts.join(' · ') : 'Not provided';
+        const botLine = targetBotUsername ? `@${escapeHtml(targetBotUsername)}` : 'Not specified';
+
+        const alertHtml =
+            `📩 <b>NEW CUSTOM COMMAND REQUEST</b>  <code>#${reqId}</code>\n\n` +
+            `<blockquote>⚡ <b>Title:</b> ${escapeHtml(title)}\n` +
+            `🔧 <b>Command:</b> <code>/${escapeHtml(record.commandName)}</code>  ·  <b>Category:</b> ${escapeHtml(category)}\n` +
+            `👤 <b>Requester:</b> ${escapeHtml(record.requesterUsername)} (${contactLine})\n` +
+            `🤖 <b>Bot:</b> ${botLine}` +
+            (referenceUrl ? `\n🔗 <b>Ref:</b> ${escapeHtml(referenceUrl)}` : '') +
+            `</blockquote>\n\n` +
+            `📝 <b>Requirement Details:</b>\n` +
+            `<i>${escapeHtml(description)}</i>\n\n` +
+            `🛠️ <i>Review, reply, or code it live in Web Dashboard → Admin Panel / Marketplace → Requests.</i>`;
+
+        const markup = buildPublicDashButton(meta.dashboardUrl, 'Open Admin Requests');
+        const sent = await sendTelegramAlert(adminUid, alertHtml, markup);
+        record.notifiedAdminTelegram = Boolean(sent.ok);
+    }
+
+    const db = readMarketDb();
+    db.commandRequests.unshift(record);
+    saveMarketDb(db);
+    requestCooldowns.set(account.id, now);
+
+    console.log(
+        `\x1b[36m[CMD-REQ]\x1b[0m New request #${reqId} (/${record.commandName}) from ${record.requesterUsername}` +
+        (record.notifiedAdminTelegram ? ` \x1b[32m→ Admin TG UID ${adminUid} notified!\x1b[0m` : ' (saved to Admin Inbox)')
+    );
+
+    return {
+        ok: true,
+        request: record,
+        message: record.notifiedAdminTelegram
+            ? `Request #${reqId} sent directly to Admin Telegram & Dashboard!`
+            : `Request #${reqId} submitted to Admin Inbox!`
+    };
+}
+
+async function updateCommandRequest(reqId, payload = {}, meta = {}) {
+    const db = readMarketDb();
+    const record = db.commandRequests.find(r => r.id === reqId);
+    if (!record) return { ok: false, error: 'Command request not found.' };
+
+    const status = String(payload.status || record.status).trim().toLowerCase();
+    if (!VALID_REQ_STATUSES.has(status)) {
+        return { ok: false, error: 'Invalid status. Use pending, in_progress, completed, or rejected.' };
+    }
+
+    const adminNote = payload.adminNote !== undefined
+        ? String(payload.adminNote || '').trim().slice(0, 600)
+        : record.adminNote;
+
+    record.status = status;
+    record.adminNote = adminNote;
+    record.updatedAt = new Date().toISOString();
+    saveMarketDb(db);
+
+    // Best-effort Telegram status update back to requester if we have their numeric UID (and they aren't the admin testing)
+    let notifiedUser = false;
+    if (record.requesterTelegramUid && !meta.skipTelegram) {
+        const badgeMap = {
+            pending: '🕒 PENDING',
+            in_progress: '⚙️ IN PROGRESS',
+            completed: '✅ COMPLETED',
+            rejected: '❌ REJECTED'
+        };
+        const userHtml =
+            `🔔 <b>COMMAND REQUEST UPDATE</b>  <code>#${record.id}</code>\n\n` +
+            `<blockquote>⚡ <b>Title:</b> ${escapeHtml(record.title)}\n` +
+            `🔧 <b>Command:</b> <code>/${escapeHtml(record.commandName)}</code>\n` +
+            `📌 <b>Status:</b> <b>${badgeMap[status] || status.toUpperCase()}</b>` +
+            (adminNote ? `\n💬 <b>Admin Reply:</b> ${escapeHtml(adminNote)}` : '') +
+            `</blockquote>\n\n` +
+            `<i>Check your Web Dashboard → Marketplace → Requests for details.</i>`;
+        const markup = buildPublicDashButton(meta.dashboardUrl, 'Open Marketplace');
+        const sent = await sendTelegramAlert(record.requesterTelegramUid, userHtml, markup);
+        notifiedUser = Boolean(sent.ok);
+    }
+
+    return {
+        ok: true,
+        request: record,
+        notifiedUser,
+        message: `Request #${record.id} updated to ${status.replace('_', ' ').toUpperCase()}${notifiedUser ? ' & user notified on Telegram!' : '!'}`
+    };
+}
+
+function deleteCommandRequest(reqId, account) {
+    const db = readMarketDb();
+    const record = db.commandRequests.find(r => r.id === reqId);
+    if (!record) return { ok: false, error: 'Command request not found.' };
+
+    const isSuper = account.role === 'superadmin';
+    if (!isSuper && (record.requesterAccountId !== account.id || record.status !== 'pending')) {
+        return { ok: false, error: 'You can only cancel your own pending requests.' };
+    }
+
+    db.commandRequests = db.commandRequests.filter(r => r.id !== reqId);
+    saveMarketDb(db);
+    return { ok: true, message: `Request #${reqId} removed.` };
+}
+
 module.exports = {
     OFFICIAL_PLUGINS,
     getCatalogForBot,
@@ -864,5 +1122,9 @@ module.exports = {
     listStudioFiles,
     readStudioFile,
     saveStudioFile,
-    deleteStudioFile
+    deleteStudioFile,
+    listCommandRequests,
+    submitCommandRequest,
+    updateCommandRequest,
+    deleteCommandRequest
 };

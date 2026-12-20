@@ -4,7 +4,7 @@
 
 **Modular Telegram Multi-Bot Platform, Web Dashboard & Zero-Config Auto-Command Engine**
 
-[![Version](https://img.shields.io/badge/Version-v4.1.0%20Marketplace-2563eb?style=for-the-badge)](https://github.com/CATHAXOR/SuperBotTG/releases/tag/v4.1.0)
+[![Version](https://img.shields.io/badge/Version-v4.1.1%20Marketplace-2563eb?style=for-the-badge)](https://github.com/CATHAXOR/SuperBotTG/releases/tag/v4.1.1)
 [![Node.js](https://img.shields.io/badge/Node.js-18%2B%20%7C%2024%20Ready-34d399?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org)
 [![License](https://img.shields.io/badge/License-MIT-818cf8?style=for-the-badge)](./LICENSE)
 

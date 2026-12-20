@@ -1,14 +1,12 @@
 {
-  "version": "4.1.0",
+  "version": "4.1.1",
   "channel": "stable",
-  "news": "SuperBotTG v4.1.0 Marketplace & Code Studio Release: 1-Click Official Plugin Marketplace (8 live-verified plugins: BD Prayer Times, Live Crypto USD/BDT, Currency FX, HackerNews, Giveaway, Stylish Fonts, Fun Pack, World Clocks), Community Command Packs (publish & install), Community Bot Directory (list, feature & launch hosted Telegram bots), Superadmin Web Code Studio (browser IDE with vm.Script syntax diagnostics & live hot-reload), upgraded Telegram /help UI, and zero-error NAT polling stability!",
+  "news": "SuperBotTG v4.1.1: Added Custom Command Request System! Users can now submit custom command requests directly from Marketplace, triggering an instant Telegram alert to the Admin OWNER_ID + live Superadmin Request Inbox with status updates, Admin replies (auto-notifies requester on Telegram), and 1-click Open in Web Code Studio.",
   "repoUrl": "https://github.com/CATHAXOR/SuperBotTG",
   "changedFiles": [
     "package.json",
     "version.json",
-    "core/botManager.js",
     "core/marketplace.js",
-    "commands/help.js",
     "dashboard/server.js",
     "dashboard/public/icons.js",
     "dashboard/public/index.html",
