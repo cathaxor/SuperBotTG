@@ -9,15 +9,20 @@
 
   const $ = (id) => document.getElementById(id);
 
-  // ==========================================
-  // 🔔 HELPERS & API CLIENT
-  // ==========================================
+  function renderIcons() {
+    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+      window.lucide.createIcons();
+    }
+  }
+
   function toast(msg, type = 'ok') {
     const el = document.createElement('div');
     el.className = `toast ${type}`;
-    el.textContent = msg;
+    const iconName = type === 'err' ? 'alert-circle' : 'check-circle-2';
+    el.innerHTML = `<i data-lucide="${iconName}" class="ic-sm"></i><span>${esc(msg)}</span>`;
     $('toastStack').appendChild(el);
-    setTimeout(() => el.remove(), 3600);
+    renderIcons();
+    setTimeout(() => el.remove(), 3500);
   }
 
   async function api(url, opts = {}) {
@@ -53,8 +58,8 @@
     try {
       const data = await api('/api/site');
       const site = data.site;
-      $('authSiteTitle').textContent = site.siteTitle || 'CatHaxor Bot Cloud';
-      $('navSiteTitle').textContent = site.siteTitle || 'CatHaxor Cloud';
+      $('authSiteTitle').textContent = site.siteTitle || 'SuperBotTG Cloud';
+      $('navSiteTitle').textContent = site.siteTitle || 'SuperBotTG';
       $('publicOnlineCount').textContent = `${data.publicStats.onlineBots} / ${data.publicStats.totalBots} Bots Online`;
       if (site.noticeEnabled && site.noticeText) {
         $('globalNoticeText').textContent = site.noticeText;
@@ -62,16 +67,17 @@
       } else {
         $('globalNotice').classList.add('hidden');
       }
+      renderIcons();
     } catch {}
   }
 
   async function checkSession() {
+    renderIcons();
     await loadSiteInfo();
     try {
       const data = await api('/api/auth/me');
-      if (data.user) {
-        enterDashboard(data.user);
-      } else {
+      if (data.user) enterDashboard(data.user);
+      else {
         $('authView').classList.remove('hidden');
         $('appView').classList.add('hidden');
       }
@@ -86,18 +92,13 @@
     $('authView').classList.add('hidden');
     $('appView').classList.remove('hidden');
     $('navUserBadge').textContent = `${user.displayName} • ${user.role.toUpperCase()}`;
-
-    if (user.role === 'superadmin') {
-      $('adminNavGroup').classList.remove('hidden');
-    } else {
-      $('adminNavGroup').classList.add('hidden');
-    }
+    $('adminNavGroup').classList.toggle('hidden', user.role !== 'superadmin');
 
     await refreshBots();
     switchPanel('overview');
+    renderIcons();
   }
 
-  // Auth Tabs
   document.querySelectorAll('[data-auth-tab]').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('[data-auth-tab]').forEach(b => b.classList.remove('active'));
@@ -117,9 +118,7 @@
       });
       toast('Welcome back!');
       enterDashboard(data.user);
-    } catch (err) {
-      toast(err.message, 'err');
-    }
+    } catch (err) { toast(err.message, 'err'); }
   });
 
   $('registerForm').addEventListener('submit', async (e) => {
@@ -135,13 +134,12 @@
       });
       toast('Account created successfully!');
       enterDashboard(data.user);
-    } catch (err) {
-      toast(err.message, 'err');
-    }
+    } catch (err) { toast(err.message, 'err'); }
   });
 
   $('logoutBtn').addEventListener('click', async () => {
     closeLogStream();
+    closeSidebar();
     await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
     state.user = null;
     state.bots = [];
@@ -173,16 +171,14 @@
     state.bots.forEach(b => {
       const opt = document.createElement('option');
       opt.value = b.id;
-      const dot = b.status === 'running' ? '🟢' : (b.status === 'error' ? '🔴' : '⚪');
-      opt.textContent = `${dot} ${b.settings?.botName || b.botFirstName} (@${b.botUsername})${b.isSubBot ? '' : ' [HOST]'}`;
+      const tag = b.status === 'running' ? '[ON]' : (b.status === 'error' ? '[ERR]' : '[OFF]');
+      opt.textContent = `${tag} ${b.settings?.botName || b.botFirstName} (@${b.botUsername})${b.isSubBot ? '' : ' • HOST'}`;
       sel.appendChild(opt);
     });
 
-    if (preferredId && state.bots.some(b => b.id === preferredId)) {
-      state.activeBotId = preferredId;
-    } else if (!state.activeBotId || !state.bots.some(b => b.id === state.activeBotId)) {
-      state.activeBotId = state.bots[0].id;
-    }
+    if (preferredId && state.bots.some(b => b.id === preferredId)) state.activeBotId = preferredId;
+    else if (!state.activeBotId || !state.bots.some(b => b.id === state.activeBotId)) state.activeBotId = state.bots[0].id;
+
     sel.value = state.activeBotId;
     updateActiveBotUI();
   }
@@ -197,14 +193,19 @@
     loadActivePanelData();
   });
 
+  function setStatusBadge(status, label) {
+    const badge = $('botStatusBadge');
+    badge.className = `status-pill ${status}`;
+    badge.querySelector('.status-text').textContent = label;
+  }
+
   function updateActiveBotUI() {
     const bot = getActiveBot();
     const isAdminTab = state.activePanel === 'admin' || state.activePanel === 'updater';
 
     if (!bot) {
-      $('activeBotSubtitle').textContent = 'Deploy a personal Sub-Bot to get started';
-      $('botStatusBadge').textContent = '● NO BOT';
-      $('botStatusBadge').className = 'status-pill stopped';
+      $('activeBotSubtitle').textContent = 'Deploy a personal Sub-Bot to begin';
+      setStatusBadge('stopped', 'NO BOT');
       if (!isAdminTab) {
         document.querySelectorAll('.panel-section').forEach(s => s.classList.add('hidden'));
         $('emptyBotState').classList.remove('hidden');
@@ -213,11 +214,9 @@
     }
 
     $('emptyBotState').classList.add('hidden');
-    $('activeBotSubtitle').textContent = `@${bot.botUsername} • ID: ${bot.id} • Owner UID: ${bot.ownerTelegramId}`;
-    $('botStatusBadge').textContent = `● ${bot.status.toUpperCase()}`;
-    $('botStatusBadge').className = `status-pill ${bot.status}`;
+    $('activeBotSubtitle').textContent = `@${bot.botUsername} • UID: ${bot.ownerTelegramId}`;
+    setStatusBadge(bot.status, bot.status.toUpperCase());
 
-    // Overview stats
     $('statUsers').textContent = bot.stats.users;
     $('statGroups').textContent = bot.stats.groups;
     $('statCmds').textContent = `${bot.stats.activeCommands}/${bot.stats.totalCommands}`;
@@ -230,13 +229,12 @@
     $('subBotEditArea').classList.toggle('hidden', !bot.isSubBot);
 
     if (bot.lastError) {
-      $('botErrorBanner').textContent = `⚠️ Last Error: ${bot.lastError}`;
+      $('botErrorBanner').textContent = `Last Error: ${bot.lastError}`;
       $('botErrorBanner').classList.remove('hidden');
     } else {
       $('botErrorBanner').classList.add('hidden');
     }
 
-    // Branding form sync
     $('setBotName').value = bot.settings.botName || '';
     $('setBrandFooter').value = bot.settings.brandFooter || '';
     $('setWelcomeMsg').value = bot.settings.welcomeMessage || '';
@@ -247,7 +245,7 @@
   }
 
   // ==========================================
-  // 🧭 NAVIGATION
+  // 🧭 NAVIGATION & MOBILE DRAWER
   // ==========================================
   const PANEL_TITLES = {
     overview: 'Overview & Power',
@@ -262,16 +260,30 @@
     updater: 'GitHub ZIP Updater'
   };
 
+  function openSidebar() {
+    $('sidebar').classList.add('open');
+    $('sidebarBackdrop').classList.remove('hidden');
+  }
+  function closeSidebar() {
+    $('sidebar').classList.remove('open');
+    $('sidebarBackdrop').classList.add('hidden');
+  }
+
+  $('openSidebarBtn').addEventListener('click', openSidebar);
+  $('closeSidebarBtn').addEventListener('click', closeSidebar);
+  $('sidebarBackdrop').addEventListener('click', closeSidebar);
+  $('mbMoreBtn').addEventListener('click', openSidebar);
+
   function switchPanel(panel) {
     state.activePanel = panel;
     $('panelTitle').textContent = PANEL_TITLES[panel] || 'Dashboard';
 
-    document.querySelectorAll('.nav-item').forEach(btn => {
+    document.querySelectorAll('.nav-item, .mb-item[data-panel]').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.panel === panel);
     });
 
     document.querySelectorAll('.panel-section').forEach(sec => sec.classList.add('hidden'));
-    $('sidebar').classList.remove('open');
+    closeSidebar();
 
     const isAdminTab = panel === 'admin' || panel === 'updater';
     if (!getActiveBot() && !isAdminTab) {
@@ -288,6 +300,7 @@
     else closeLogStream();
 
     loadActivePanelData();
+    renderIcons();
   }
 
   async function loadActivePanelData() {
@@ -299,29 +312,27 @@
     if (state.activePanel === 'admin') await loadAdminOverview();
   }
 
-  document.querySelectorAll('.nav-item').forEach(btn => {
+  document.querySelectorAll('.nav-item, .mb-item[data-panel]').forEach(btn => {
     btn.addEventListener('click', () => switchPanel(btn.dataset.panel));
   });
-
-  $('openSidebarBtn').addEventListener('click', () => $('sidebar').classList.add('open'));
-  $('closeSidebarBtn').addEventListener('click', () => $('sidebar').classList.remove('open'));
 
   // ==========================================
   // 🚀 CREATE SUB-BOT MODAL
   // ==========================================
-  const openModal = () => $('newBotModal').classList.remove('hidden');
+  const openModal = () => { $('newBotModal').classList.remove('hidden'); renderIcons(); };
   const closeModal = () => $('newBotModal').classList.add('hidden');
 
   $('openNewBotModalBtn').addEventListener('click', openModal);
   $('topNewBotBtn').addEventListener('click', openModal);
   $('emptyCreateBotBtn').addEventListener('click', openModal);
   $('closeNewBotModal').addEventListener('click', closeModal);
+  $('newBotModal').addEventListener('click', (e) => { if (e.target === $('newBotModal')) closeModal(); });
 
   $('createBotForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = $('nbSubmitBtn');
     btn.disabled = true;
-    btn.textContent = '⏳ Verifying with Telegram...';
+    btn.innerHTML = '<span>Verifying with Telegram...</span>';
     try {
       const data = await api('/api/bots', {
         method: 'POST',
@@ -341,7 +352,8 @@
       toast(err.message, 'err');
     } finally {
       btn.disabled = false;
-      btn.textContent = '✨ Verify Token & Launch Bot';
+      btn.innerHTML = '<i data-lucide="check-circle-2" class="ic-sm"></i><span>Verify Token &amp; Launch Bot</span>';
+      renderIcons();
     }
   });
 
@@ -355,9 +367,7 @@
       await api(`/api/bots/${bot.id}/${action}`, { method: 'POST' });
       toast(`Bot ${action} completed!`);
       await refreshBots(bot.id);
-    } catch (err) {
-      toast(err.message, 'err');
-    }
+    } catch (err) { toast(err.message, 'err'); }
   }
 
   $('btnStartBot').addEventListener('click', () => botPower('start'));
@@ -378,11 +388,9 @@
         method: 'PATCH',
         body: { ownerTelegramId: $('editOwnerUid').value, botToken: $('editBotToken').value }
       });
-      toast('Bot credentials updated & encrypted!');
+      toast('Credentials updated and encrypted!');
       await refreshBots(bot.id);
-    } catch (err) {
-      toast(err.message, 'err');
-    }
+    } catch (err) { toast(err.message, 'err'); }
   });
 
   $('btnDeleteBot').addEventListener('click', async () => {
@@ -393,19 +401,14 @@
       toast('Sub-bot deleted permanently.');
       await refreshBots();
       switchPanel('overview');
-    } catch (err) {
-      toast(err.message, 'err');
-    }
+    } catch (err) { toast(err.message, 'err'); }
   });
 
   // ==========================================
   // 💻 LIVE CONSOLE (CLOUDFLARE SSE)
   // ==========================================
   function closeLogStream() {
-    if (state.eventSource) {
-      state.eventSource.close();
-      state.eventSource = null;
-    }
+    if (state.eventSource) { state.eventSource.close(); state.eventSource = null; }
   }
 
   function openLogStream() {
@@ -474,9 +477,7 @@
             bot.stats = data.bot.stats;
             updateActiveBotUI();
             toast(`/${c.cmd} ${toggle.checked ? 'enabled' : 'disabled'}`);
-          } catch (err) {
-            toast(err.message, 'err');
-          }
+          } catch (err) { toast(err.message, 'err'); }
         });
       }
       grid.appendChild(card);
@@ -510,7 +511,7 @@
           <div class="muted-sm">${esc(c.description)}</div>
           <div class="muted-sm mt-8">${esc(c.response.slice(0, 90))}${c.response.length > 90 ? '...' : ''}</div>
         </div>
-        <button class="btn btn-danger btn-xs">Delete</button>
+        <button class="btn btn-danger btn-xs"><i data-lucide="trash-2" class="ic-xs"></i><span>Delete</span></button>
       `;
       row.querySelector('button').addEventListener('click', async () => {
         await api(`/api/bots/${bot.id}/custom-commands/${c.trigger}`, { method: 'DELETE' });
@@ -519,6 +520,7 @@
       });
       wrap.appendChild(row);
     });
+    renderIcons();
   }
 
   $('customCmdForm').addEventListener('submit', async (e) => {
@@ -545,9 +547,7 @@
       toast('Custom command saved & live immediately!');
       $('customCmdForm').reset();
       loadCustomCommands();
-    } catch (err) {
-      toast(err.message, 'err');
-    }
+    } catch (err) { toast(err.message, 'err'); }
   });
 
   // ==========================================
@@ -570,9 +570,7 @@
       });
       toast('Bot branding & settings saved!');
       await refreshBots(bot.id);
-    } catch (err) {
-      toast(err.message, 'err');
-    }
+    } catch (err) { toast(err.message, 'err'); }
   });
 
   // ==========================================
@@ -584,19 +582,17 @@
     const data = await api(`/api/bots/${bot.id}/roles`);
     renderRoleChips('adminsList', data.admins, 'admin');
     renderRoleChips('vipsList', data.vips, 'vip');
+    renderIcons();
   }
 
   function renderRoleChips(elId, list, role) {
     const el = $(elId);
     el.innerHTML = '';
-    if (!list.length) {
-      el.innerHTML = `<div class="muted-sm">No ${role}s added yet.</div>`;
-      return;
-    }
+    if (!list.length) { el.innerHTML = `<div class="muted-sm">No ${role}s added yet.</div>`; return; }
     list.forEach(uid => {
       const chip = document.createElement('span');
       chip.className = 'uid-chip';
-      chip.innerHTML = `<span>${uid}</span><button title="Remove">✕</button>`;
+      chip.innerHTML = `<span>${uid}</span><button title="Remove"><i data-lucide="x" class="ic-xs"></i></button>`;
       chip.querySelector('button').addEventListener('click', async () => {
         const bot = getActiveBot();
         await api(`/api/bots/${bot.id}/roles`, { method: 'POST', body: { role, action: 'remove', uid } });
@@ -638,20 +634,20 @@
     if (!bot) return;
     const btn = $('bcSubmitBtn');
     btn.disabled = true;
-    btn.textContent = '⏳ Sending Broadcast...';
+    btn.innerHTML = '<span>Sending Broadcast...</span>';
     try {
       const data = await api(`/api/bots/${bot.id}/broadcast`, {
         method: 'POST',
         body: { text: $('bcText').value, photoUrl: $('bcPhoto').value }
       });
       $('bcResult').classList.remove('hidden');
-      $('bcResult').innerHTML = `✅ <b>Broadcast Complete:</b> Delivered to <b>${data.success}</b> / ${data.total} targets (Failed: ${data.failed})`;
+      $('bcResult').innerHTML = `<b>Broadcast Complete:</b> Delivered to <b>${data.success}</b> / ${data.total} targets (Failed: ${data.failed})`;
       toast('Broadcast delivered!');
-    } catch (err) {
-      toast(err.message, 'err');
-    } finally {
+    } catch (err) { toast(err.message, 'err'); }
+    finally {
       btn.disabled = false;
-      btn.textContent = '🚀 Send Broadcast Now';
+      btn.innerHTML = '<i data-lucide="send" class="ic-sm"></i><span>Send Broadcast Now</span>';
+      renderIcons();
     }
   });
 
@@ -665,7 +661,7 @@
     const tbody = $('filesTableBody');
     tbody.innerHTML = '';
     if (!data.files.length) {
-      tbody.innerHTML = '<tr><td colspan="6" class="muted-sm">No files stored yet. Reply to any file with /store in Telegram!</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6" class="muted-sm">No files stored yet. Reply to any file with /store in Telegram.</td></tr>';
       return;
     }
     data.files.forEach(f => {
@@ -676,7 +672,7 @@
         <td>${esc(f.fileType)}</td>
         <td>${formatBytes(f.fileSize)}</td>
         <td>${f.downloads || 0}</td>
-        <td><button class="btn btn-danger btn-xs">Delete</button></td>
+        <td><button class="btn btn-danger btn-xs"><i data-lucide="trash-2" class="ic-xs"></i><span>Delete</span></button></td>
       `;
       tr.querySelector('button').addEventListener('click', async () => {
         await api(`/api/bots/${bot.id}/files/${f.hash}`, { method: 'DELETE' });
@@ -685,6 +681,7 @@
       });
       tbody.appendChild(tr);
     });
+    renderIcons();
   }
   $('refreshFilesBtn').addEventListener('click', loadFileStore);
 
@@ -705,7 +702,6 @@
       $('admNoticeEnabled').checked = Boolean(data.site.noticeEnabled);
       $('admNoticeText').value = data.site.noticeText || '';
 
-      // All Bots Table
       const bt = $('admBotsTable');
       bt.innerHTML = '';
       data.bots.forEach(b => {
@@ -713,13 +709,13 @@
         tr.innerHTML = `
           <td><b>@${esc(b.botUsername)}</b><div class="muted-sm">${esc(b.id)}</div></td>
           <td>${esc(b.ownerUsername)}<div class="muted-sm">UID: ${b.ownerTelegramId}</div></td>
-          <td><span class="status-pill ${b.status}">● ${b.status.toUpperCase()}</span></td>
+          <td><span class="status-pill ${b.status}"><span class="dot"></span>${b.status.toUpperCase()}</span></td>
           <td>${b.stats.users}</td>
-          <td><span class="text-green">🔒 Encrypted</span></td>
+          <td><span class="inline-tag text-green"><i data-lucide="shield-check" class="ic-xs"></i> Encrypted</span></td>
           <td class="btn-row">
-            <button class="btn btn-success btn-xs" data-act="start">Start</button>
-            <button class="btn btn-warn btn-xs" data-act="stop">Stop</button>
-            ${b.isSubBot ? '<button class="btn btn-danger btn-xs" data-act="del">Delete</button>' : ''}
+            <button class="btn btn-success btn-xs" data-act="start"><i data-lucide="play" class="ic-xs"></i></button>
+            <button class="btn btn-warn btn-xs" data-act="stop"><i data-lucide="square" class="ic-xs"></i></button>
+            ${b.isSubBot ? '<button class="btn btn-danger btn-xs" data-act="del"><i data-lucide="trash-2" class="ic-xs"></i></button>' : ''}
           </td>
         `;
         tr.querySelectorAll('button').forEach(btn => {
@@ -739,7 +735,6 @@
         bt.appendChild(tr);
       });
 
-      // Accounts Table
       const at = $('admAccountsTable');
       at.innerHTML = '';
       data.accounts.forEach(a => {
@@ -747,7 +742,7 @@
         tr.innerHTML = `
           <td><b>${esc(a.displayName)}</b></td>
           <td><code>${esc(a.role)}</code></td>
-          <td>${a.agreedTerms ? '✅ Yes' : 'No'}</td>
+          <td>${a.agreedTerms ? '<span class="text-green">Agreed</span>' : 'No'}</td>
           <td>${a.banned ? '<span style="color:#f87171">Banned</span>' : '<span class="text-green">Active</span>'}</td>
           <td>${a.role !== 'superadmin' ? `<button class="btn ${a.banned ? 'btn-success' : 'btn-danger'} btn-xs">${a.banned ? 'Unban' : 'Ban'}</button>` : '—'}</td>
         `;
@@ -761,9 +756,8 @@
         }
         at.appendChild(tr);
       });
-    } catch (err) {
-      toast(err.message, 'err');
-    }
+      renderIcons();
+    } catch (err) { toast(err.message, 'err'); }
   }
 
   $('siteNoticeForm').addEventListener('submit', async (e) => {
@@ -786,41 +780,39 @@
   $('btnCheckUpdate').addEventListener('click', async () => {
     const box = $('updateStatusCard');
     box.classList.remove('hidden');
-    box.innerHTML = '⏳ Checking GitHub repository...';
+    box.innerHTML = 'Checking GitHub repository...';
     try {
       const data = await api('/api/admin/update/check');
       const filesHtml = (data.changedFiles || []).length
-        ? `<div class="mt-8"><b>📂 Changed Files:</b><br/>${data.changedFiles.map(f => `• <code>${esc(f)}</code>`).join('<br/>')}</div>`
+        ? `<div class="mt-8"><b>Changed Files:</b><br/>${data.changedFiles.map(f => `• <code>${esc(f)}</code>`).join('<br/>')}</div>`
         : '';
       box.innerHTML = `
         <div><b>Local Version:</b> <code>v${esc(data.localVersion)}</code> | <b>Remote Version:</b> <code>v${esc(data.remoteVersion)}</code></div>
-        <div class="mt-8">${data.updateAvailable ? '📢 <b style="color:#fbbf24">New Update Available!</b>' : '✅ <b class="text-green">You are on the latest version.</b>'}</div>
-        ${data.news ? `<div class="mt-8">📝 ${esc(data.news)}</div>` : ''}
+        <div class="mt-8">${data.updateAvailable ? '<b style="color:#fbbf24">New Update Available!</b>' : '<b class="text-green">You are on the latest version.</b>'}</div>
+        ${data.news ? `<div class="mt-8">${esc(data.news)}</div>` : ''}
         ${filesHtml}
-        <div class="mt-8">🔗 <a href="${esc(data.repoUrl)}" target="_blank" style="color:#22d3ee">${esc(data.repoUrl)}</a></div>
+        <div class="mt-8"><a href="${esc(data.repoUrl)}" target="_blank" style="color:#22d3ee">${esc(data.repoUrl)}</a></div>
       `;
       $('btnApplyUpdate').classList.remove('hidden');
-    } catch (err) {
-      box.innerHTML = `❌ ${esc(err.message)}`;
-    }
+    } catch (err) { box.innerHTML = esc(err.message); }
   });
 
   $('btnApplyUpdate').addEventListener('click', async () => {
     if (!confirm('Download latest code ZIP from GitHub and restart? (.env and data/ will NOT be touched)')) return;
     const btn = $('btnApplyUpdate');
     btn.disabled = true;
-    btn.textContent = '⏳ Downloading & Extracting ZIP...';
+    btn.innerHTML = '<span>Downloading &amp; Extracting ZIP...</span>';
     try {
       const data = await api('/api/admin/update/apply', { method: 'POST' });
       toast(data.message);
-      $('updateStatusCard').innerHTML = `✅ Updated <b>${data.updatedCount}</b> code files safely! Server restarting now...`;
+      $('updateStatusCard').innerHTML = `Updated <b>${data.updatedCount}</b> code files safely! Server restarting now...`;
     } catch (err) {
       toast(err.message, 'err');
       btn.disabled = false;
-      btn.textContent = '⚡ Download & Apply 1-Click ZIP Update';
+      btn.innerHTML = '<i data-lucide="download" class="ic-sm"></i><span>Download &amp; Apply ZIP Update</span>';
+      renderIcons();
     }
   });
 
-  // Boot UI
   checkSession();
 })();

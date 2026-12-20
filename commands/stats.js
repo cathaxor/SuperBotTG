@@ -23,6 +23,17 @@ const formatUptime = (seconds) => {
 
 module.exports = (bot) => {
 
+    // ⚡ QUICK PING COMMAND
+    bot.onText(/^\/ping$/i, async (msg) => {
+        const start = Date.now();
+        const sent = await bot.sendMessage(msg.chat.id, '⚡ <i>Pinging...</i>', { parse_mode: 'HTML', reply_to_message_id: msg.message_id });
+        const latency = Date.now() - start;
+        await bot.editMessageText(
+            `🏓 <b>Pong!</b>\n› <b>Latency:</b> <code>${latency}ms</code>\n› <b>Uptime:</b> <code>${formatUptime(process.uptime())}</code>`,
+            { chat_id: msg.chat.id, message_id: sent.message_id, parse_mode: 'HTML' }
+        ).catch(() => {});
+    });
+
     // ==========================================
     // 📊 ADVANCED STATS COMMAND
     // ==========================================

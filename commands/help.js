@@ -9,6 +9,7 @@ const OWNER_ID = Number(config.ownerId);
 // =====================================
 const CATEGORIES = [
     { id: 'dl', title: 'DOWNLOADERS & MEDIA', icon: '📥', level: 0 },
+    { id: 'group', title: 'GROUP MANAGEMENT', icon: '👥', level: 0 },
     { id: 'ai', title: 'AI & GENERATORS', icon: '🤖', level: 0 },
     { id: 'store', title: 'FILE STORE & SOCIAL', icon: '🗄️', level: 0 },
     { id: 'util', title: 'UTILITIES & TOOLS', icon: '🛠️', level: 0 },
@@ -28,9 +29,32 @@ const COMMAND_META = {
     help:       { cat: 'util',  level: 0, usage: '/help [command]', desc: 'Browse all bot commands or get help on a specific command.', example: '/help yt' },
     myid:       { cat: 'util',  level: 0, usage: '/myid', desc: 'View your Telegram Name, Username, UID & Premium status.', example: '/myid' },
     stats:      { cat: 'util',  level: 0, usage: '/stats', desc: 'Check live server CPU, RAM, uptime & bot performance.', example: '/stats' },
+    ping:       { cat: 'util',  level: 0, usage: '/ping', desc: 'Check live Telegram API latency and bot uptime.', example: '/ping' },
+
+    // --- Group Management ---
+    welcome:    { cat: 'group', level: 0, usage: '/welcome [on|off|text]', desc: 'Enable, disable, or set a custom group welcome message.', example: '/welcome Hello {name}, welcome!' },
+    antilink:   { cat: 'group', level: 0, usage: '/antilink [on|off]', desc: 'Toggle automatic link blocking for non-admins in a group.', example: '/antilink on' },
+    kick:       { cat: 'group', level: 0, usage: '/kick [reply/uid]', desc: 'Kick a member out of the group (they can rejoin).', example: 'Reply to a user with /kick' },
+    ban:        { cat: 'group', level: 0, usage: '/ban [reply/uid]', desc: 'Permanently ban a member from the group.', example: 'Reply to a user with /ban' },
+    unban:      { cat: 'group', level: 0, usage: '/unban <uid>', desc: 'Unban a previously banned user ID.', example: '/unban 123456789' },
+    mute:       { cat: 'group', level: 0, usage: '/mute [minutes] (reply)', desc: 'Mute a member permanently or for N minutes.', example: 'Reply with /mute 15' },
+    unmute:     { cat: 'group', level: 0, usage: '/unmute [reply/uid]', desc: 'Restore full messaging permissions to a muted user.', example: 'Reply with /unmute' },
+    warn:       { cat: 'group', level: 0, usage: '/warn [reason] (reply)', desc: 'Issue a warning (3/3 warnings auto-mutes for 1 hour).', example: 'Reply with /warn Spamming' },
+    unwarn:     { cat: 'group', level: 0, usage: '/unwarn (reply)', desc: 'Remove 1 warning from a replied member.', example: 'Reply with /unwarn' },
+    warns:      { cat: 'group', level: 0, usage: '/warns [reply]', desc: 'Check warning count for yourself or a replied user.', example: '/warns' },
+    pin:        { cat: 'group', level: 0, usage: '/pin (reply)', desc: 'Pin the replied message in the group.', example: 'Reply with /pin' },
+    unpin:      { cat: 'group', level: 0, usage: '/unpin [reply]', desc: 'Unpin the replied or latest pinned message.', example: '/unpin' },
+    del:        { cat: 'group', level: 0, usage: '/del (reply)', desc: 'Delete the replied message immediately.', example: 'Reply with /del' },
+    purge:      { cat: 'group', level: 0, usage: '/purge [count|reply]', desc: 'Bulk delete recent messages in the group (up to 100).', example: '/purge 15' },
+    promote:    { cat: 'group', level: 0, usage: '/promote (reply)', desc: 'Promote a replied user to Group Admin.', example: 'Reply with /promote' },
+    demote:     { cat: 'group', level: 0, usage: '/demote (reply)', desc: 'Demote a replied Group Admin back to member.', example: 'Reply with /demote' },
+    lock:       { cat: 'group', level: 0, usage: '/lock <links|media|stickers|all>', desc: 'Lock links, media, stickers, or all non-admin messages.', example: '/lock stickers' },
+    unlock:     { cat: 'group', level: 0, usage: '/unlock <links|media|stickers|all>', desc: 'Unlock a previously locked chat restriction.', example: '/unlock stickers' },
+    rules:      { cat: 'group', level: 0, usage: '/rules [set <text>]', desc: 'View group rules or set new rules (Admins).', example: '/rules set Be respectful!' },
+    groupinfo:  { cat: 'group', level: 0, usage: '/groupinfo', desc: 'Show group ID, member count, locks & protection status.', example: '/groupinfo' },
 
     // --- Downloaders & Media ---
-    yt:         { cat: 'dl',    level: 0, usage: '/yt <youtube_url>', desc: 'Download YouTube videos & YouTube Shorts (MP4) using ytdl.', example: '/yt https://youtube.com/shorts/abc123' },
+    yt:         { cat: 'dl',    level: 0, usage: '/yt <youtube_url>', desc: 'Download YouTube videos & Shorts (also auto-detects any YT link sent in chat!).', example: '/yt https://youtube.com/shorts/abc123' },
     yta:        { cat: 'dl',    level: 0, usage: '/yta <youtube_url>', desc: 'Extract and download Audio only from a YouTube video/Short.', example: '/yta https://youtu.be/dQw4w9WgXcQ' },
     dl:         { cat: 'dl',    level: 0, usage: '/dl <link>', desc: 'All-in-one media downloader for supported social links.', example: '/dl https://...' },
     fbdl:       { cat: 'dl',    level: 0, usage: '/fbdl <fb_url>', desc: 'Download Facebook videos and reels in HD/SD.', example: '/fbdl https://fb.watch/...' },
@@ -209,7 +233,7 @@ const buildHomeView = (bot, userName, role, commands) => {
 
     text += `\n💡 <b>Quick Tip:</b>\n`;
     text += `› Type <code>/help yt</code> or <code>/help store</code> for step-by-step usage.\n`;
-    text += `› Send any FB/IG/TikTok link directly for auto-download.\n`;
+    text += `› Send any YouTube, Shorts, FB, IG, or TikTok link directly for auto-download.\n`;
     text += `<i>${footer}</i>`;
 
     // Build 2-column category keyboard

@@ -1,23 +1,17 @@
 {
-  "version": "3.0.0-beta.1",
+  "version": "3.0.0-beta.2",
   "channel": "beta",
-  "news": "Initial Public Beta Release of SuperBotTG! Includes Multi-Bot Web Dashboard, Unlimited Sub-Bots, Superadmin Panel, TG File Store, YouTube/Shorts Downloader & Pterodactyl ZIP Updater.",
+  "news": "SuperBotTG v3.0.0-beta.2: Auto-Detect YouTube/Shorts Downloader, Full 20+ Group Moderation Suite (/kick, /ban, /mute, /warn, /antilink, /welcome, /lock, /purge, /pin, /rules, /ping), and Redesigned Lucide SVG Mobile-Optimized Web UI!",
   "repoUrl": "https://github.com/CATHAXOR/SuperBotTG",
   "changedFiles": [
-    "index.js",
-    "config.js",
-    "core/botManager.js",
-    "core/auth.js",
-    "core/cryptoUtil.js",
-    "core/storage.js",
-    "core/updater.js",
-    "dashboard/server.js",
+    "package.json",
+    "version.json",
+    "commands/yt.js",
+    "commands/group.js",
+    "commands/stats.js",
+    "commands/help.js",
     "dashboard/public/index.html",
     "dashboard/public/style.css",
-    "dashboard/public/app.js",
-    "commands/yt.js",
-    "commands/filestore.js",
-    "commands/help.js",
-    "security/gban.js"
+    "dashboard/public/app.js"
   ]
 }
