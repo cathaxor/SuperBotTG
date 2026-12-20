@@ -240,7 +240,7 @@ async function startBotInstance({ botId, token, ownerTelegramId, isSubBot, meta 
     }
 
     const bot = new TelegramBot(token, { polling: true });
-    bot.setMaxListeners(70);
+    if (typeof bot.setMaxListeners === 'function') bot.setMaxListeners(70);
 
     // Attach isolated per-bot context
     bot.botId = botId;
