@@ -1,4 +1,4 @@
-const { http, escapeHtml, getFooter, safeEdit, safeDelete } = require('../core/cmdHelper');
+const { http, escapeHtml, getFooter, safeEdit, safeDelete, sendPhotoSmart } = require('../core/cmdHelper');
 
 module.exports = (bot) => {
     bot.onText(/^\/(deepimg|deep)(?:\s+([\s\S]+))?$/i, async (msg, match) => {
@@ -18,10 +18,10 @@ module.exports = (bot) => {
         });
 
         try {
-            const res = await http.get(`https://api.giftedtech.co.ke/api/ai/deepimg?apikey=gifted&prompt=${encodeURIComponent(prompt)}`, { timeout: 35000 });
+            const res = await http.get(`https://api.giftedtech.co.ke/api/ai/deepimg?apikey=gifted&prompt=${encodeURIComponent(prompt)}`, { timeout: 120000 });
             if (!res.data?.success || !res.data?.result) throw new Error('API busy');
 
-            await bot.sendPhoto(chatId, res.data.result, {
+            await sendPhotoSmart(bot, chatId, res.data.result, {
                 caption: `🌌 <b>DEEP AI VISION</b>\n📝 <b>Prompt:</b> <code>${escapeHtml(prompt.slice(0, 300))}</code>\n\n<i>${getFooter(bot)}</i>`,
                 parse_mode: 'HTML',
                 reply_to_message_id: msg.message_id

@@ -138,7 +138,7 @@ if (!bot.isVipOrAdmin(userId)) {
 // ==========================================
 
 async function processAndSendImage(bot, chatId, url, key, caption, replyId) {
-    const config = { timeout: 60000, validateStatus: () => true }; 
+    const config = { timeout: 180000, validateStatus: () => true }; 
 
     try {
         bot.sendChatAction(chatId, 'upload_photo');
@@ -161,7 +161,8 @@ async function processAndSendImage(bot, chatId, url, key, caption, replyId) {
 
             // বাফার ডাউনলোড
             const imageResponse = await axios.get(imageUrl, {
-                responseType: 'arraybuffer'
+                responseType: 'arraybuffer',
+                timeout: 180000
             });
 
             const buffer = Buffer.from(imageResponse.data, 'binary');
@@ -191,7 +192,7 @@ async function processAndSendImage(bot, chatId, url, key, caption, replyId) {
 async function processOCR(bot, chatId, url, replyId) {
     try {
         bot.sendChatAction(chatId, 'typing');
-        const res = await axios.get(url, { timeout: 30000 });
+        const res = await axios.get(url, { timeout: 120000 });
         if (res.data && res.data.text) {
             await bot.sendMessage(chatId, `📄 **Extracted Text:**\n\n\`${res.data.text}\``, { parse_mode: "Markdown", reply_to_message_id: replyId });
         } else {

@@ -30,7 +30,7 @@ module.exports = (bot) => {
 
         try {
             const apiUrl = `https://api.giftedtech.co.ke/api/stalk/igstalk?apikey=gifted&username=${encodeURIComponent(cleanUsername)}`;
-            const response = await axios.get(apiUrl);
+            const response = await axios.get(apiUrl, { timeout: 90000 });
 
             // API রেসপন্স ভ্যালিডেশন
             if (!response.data || !response.data.success || !response.data.result) {

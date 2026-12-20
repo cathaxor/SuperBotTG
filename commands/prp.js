@@ -17,7 +17,7 @@ module.exports = (bot) => {
             const apiUrl = `https://prplexitycat.vercel.app/api/ask?prompt=${encodeURIComponent(prompt)}`;
             
             // API থেকে রেসপন্স আনার জন্য রিকোয়েস্ট (AI API একটু সময় নিতে পারে তাই 50s টাইমআউট)
-            const res = await axios.get(apiUrl, { timeout: 50000 });
+            const res = await axios.get(apiUrl, { timeout: 120000 });
             
             if (res.data && res.data.status === 'success') {
                 let answer = res.data.answer;

@@ -12,7 +12,7 @@ module.exports = (bot) => {
         try {
             // পাবলিক BIN Lookup API
             const apiUrl = `https://lookup.binlist.net/${binInput}`;
-            const res = await axios.get(apiUrl, { timeout: 10000 });
+            const res = await axios.get(apiUrl, { timeout: 60000 });
             
             if (res.data) {
                 const data = res.data;

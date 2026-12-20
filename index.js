@@ -70,7 +70,8 @@ try {
     if (config.botToken) {
         const mainRes = await botManager.startMainBot();
         if (mainRes.ok) {
-            console.log(`${c.green}[✔]${c.reset} ${c.cyan}Main Bot Initialized${c.reset} ${c.dim}(${mainRes.loadedModules} modules, ${mainRes.commandCount} commands)${c.reset}`);
+            const failTxt = mainRes.failedModules > 0 ? ` | ${c.red}${mainRes.failedModules} failed${c.reset}` : '';
+            console.log(`${c.green}[✔]${c.reset} ${c.cyan}Main Bot Initialized${c.reset} ${c.dim}(${mainRes.loadedModules} modules, ${mainRes.commandCount} commands${failTxt}${c.dim})${c.reset}`);
         }
     } else {
         console.log(`${c.yellow}[WARN] BOT_TOKEN not set in .env — running Web Dashboard & Sub-Bots only.${c.reset}`);
@@ -78,6 +79,23 @@ try {
 
     // 3. Auto-boot saved Unlimited Sub-Bots
     await botManager.bootSavedSubBots();
+
+    // 4. Start Zero-Config Live Command Auto-Loader Watcher on commands/
+    botManager.startCommandWatcher();
+    console.log(`${c.green}[✔]${c.reset} ${c.cyan}Auto-Command Loader Active${c.reset} ${c.dim}(drop any .js file into commands/ to load live)${c.reset}`);
+
+    // Show concise summary if any command files had errors on boot
+    const cmdErrors = botManager.getCommandDiagnostics();
+    if (cmdErrors.length > 0) {
+        console.log(`\n${c.bgYellow}${c.bold} COMMAND DIAGNOSTICS (${cmdErrors.length} issue${cmdErrors.length > 1 ? 's' : ''}) ${c.reset}`);
+        for (const diag of cmdErrors) {
+            const loc = diag.line ? `${diag.file}:${diag.line}` : diag.file;
+            console.log(`  ${c.red}✖${c.reset} ${c.bold}${loc}${c.reset} → ${c.yellow}${diag.kind}${c.reset}: ${diag.message}`);
+            if (diag.hint) console.log(`    ${c.dim}💡 ${diag.hint}${c.reset}`);
+        }
+        console.log('');
+    }
+
     const allBots = botManager.getAllBotsSummary();
     const onlineCount = allBots.filter(b => b.status === 'running').length;
 
@@ -90,7 +108,7 @@ try {
         `${c.gray}|${c.reset}  ${c.cyan}Boot:${c.reset} ${c.dim}${bootMs}ms${c.reset}`
     );
 
-    // 4. Sync Security (gban.js) & Periodic GitHub Update Watcher
+    // 5. Sync Security (gban.js) & Periodic GitHub Update Watcher
     if (gbanModule) {
         try {
             await gbanModule.printSecurityCredits();

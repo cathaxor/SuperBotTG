@@ -3,26 +3,17 @@ const axios = require('axios');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const vm = require('vm');
 const crypto = require('crypto');
 const config = require('../config');
 const storage = require('./storage');
 const { encryptSecret, decryptSecret } = require('./cryptoUtil');
 
 const SUBBOTS_FILE = path.join(storage.DATA_DIR, 'subbots.json');
-
-const SHARED_COMMAND_MODULES = [
-    'help', 'admin', 'vip', 'group', 'utility', 'dl',
-    'recon', 'stats', 'img', 'toolx', 'flux', 'gpt',
-    'gem', 'fbdl', 'tikdl', 'spo', 'yt', 'catdl',
-    'fake', 'gen', 'tempmail', 'namso', 'prp', 'bin',
-    'encode', 'deepimg', 'igstalk', 'sora', 'ttstalk',
-    'tts', 'anonchat', 'vault', 'filestore', 'text2voice',
-    'userlist', 'broadcast', 'imgbb', 'qr', 'short',
-    'weather', 'obfuscator', 'notes', 'extras'
-];
+const COMMANDS_DIR = path.join(__dirname, '../commands');
 
 // Restricted strictly to Host Main Bot (never loaded on Sub-Bots)
-const HOST_ONLY_MODULES = ['restart', 'addcmd', 'autoreset', 'backup', 'run'];
+const HOST_ONLY_MODULES = new Set(['restart', 'addcmd', 'autoreset', 'backup', 'run']);
 
 const MAX_LOG_BUFFER = 200;
 
@@ -41,6 +32,129 @@ gbanModule.enforceSecurityIntegrity();
 
 // Active runtime instances: botId -> { bot, meta, status, startedAt, lastError, logs, sseClients }
 const runtimeMap = new Map();
+
+// Live watcher state
+let commandWatcher = null;
+const watchDebounce = new Map();
+const commandDiagnostics = new Map(); // modName -> { file, kind, message, line, snippet, hint, ts }
+
+// ==========================================
+// 🔍 ZERO-CONFIG COMMAND AUTO-DISCOVERY
+// ==========================================
+function discoverCommandModules(isSubBot = false) {
+    if (!fs.existsSync(COMMANDS_DIR)) return [];
+    const files = fs.readdirSync(COMMANDS_DIR)
+        .filter(f => f.endsWith('.js') && !f.startsWith('.') && !f.startsWith('_'))
+        .map(f => f.slice(0, -3));
+
+    const filtered = isSubBot
+        ? files.filter(name => !HOST_ONLY_MODULES.has(name))
+        : files;
+
+    // Load help.js first, then alphabetical for deterministic command order
+    filtered.sort((a, b) => {
+        if (a === 'help') return -1;
+        if (b === 'help') return 1;
+        return a.localeCompare(b);
+    });
+
+    return filtered;
+}
+
+// Extract exact line & code preview when a command file has a syntax, require, or runtime error
+function parseErrorDetails(err, filePath) {
+    const kind = err?.code === 'MODULE_NOT_FOUND' ? 'MissingPackage' : (err?.name || 'Error');
+    const message = err?.message || String(err);
+    let line = null;
+    let snippet = '';
+    let hint = '';
+
+    if (err?.code === 'MODULE_NOT_FOUND') {
+        const pkgMatch = message.match(/Cannot find module '([^']+)'/);
+        if (pkgMatch && !pkgMatch[1].startsWith('.') && !pkgMatch[1].startsWith('/')) {
+            hint = `Run: npm install ${pkgMatch[1]}`;
+        } else if (pkgMatch) {
+            hint = `Check the relative file path "${pkgMatch[1]}" inside this command.`;
+        }
+    }
+
+    const stack = String(err?.stack || '');
+    const baseName = filePath ? path.basename(filePath) : '';
+    const lineMatch =
+        (filePath && stack.match(new RegExp(`${baseName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}:(\\d+)`))) ||
+        stack.match(/:(\d+):(\d+)/);
+
+    if (lineMatch) {
+        line = Number(lineMatch[1]);
+        if (filePath && fs.existsSync(filePath) && line > 0) {
+            try {
+                const lines = fs.readFileSync(filePath, 'utf8').split(/\r?\n/);
+                snippet = (lines[line - 1] || '').trim().slice(0, 120);
+            } catch {}
+        }
+    }
+
+    if (kind === 'SyntaxError' && !hint) {
+        hint = 'Check for missing brackets ), }, ], quotes, or commas near the line shown above.';
+    }
+
+    return { kind, message, line, snippet, hint };
+}
+
+function printCommandErrorBox(phase, modName, details, trigger = '') {
+    const fileLabel = `commands/${modName}.js`;
+    const loc = details.line ? `${fileLabel}:${details.line}` : fileLabel;
+    const header = trigger ? `[CMD-ERROR | ${phase} | ${trigger}]` : `[CMD-ERROR | ${phase}]`;
+
+    console.error(`\n\x1b[41m\x1b[37m\x1b[1m ${header} ${loc} \x1b[0m`);
+    console.error(`\x1b[31m  ✖ ${details.kind}:\x1b[0m ${details.message}`);
+    if (details.snippet) {
+        console.error(`\x1b[90m  │ Line ${details.line}:\x1b[0m \x1b[33m${details.snippet}\x1b[0m`);
+    }
+    if (details.hint) {
+        console.error(`\x1b[36m  💡 Hint:\x1b[0m ${details.hint}`);
+    }
+    console.error('');
+}
+
+// Pre-validate syntax with vm.Script, bust require cache, and verify module exports
+function validateAndRequireCommand(modName) {
+    const modPath = path.join(COMMANDS_DIR, `${modName}.js`);
+    if (!fs.existsSync(modPath)) {
+        return { ok: false, deleted: true, error: { kind: 'FileMissing', message: 'File no longer exists.' } };
+    }
+
+    // 1. Fast Syntax Pre-Check (gives exact line number before executing any top-level code)
+    try {
+        const source = fs.readFileSync(modPath, 'utf8');
+        new vm.Script(source, { filename: modPath });
+    } catch (syntaxErr) {
+        return { ok: false, modPath, error: parseErrorDetails(syntaxErr, modPath) };
+    }
+
+    // 2. Bust require cache and require fresh module
+    try {
+        const resolved = require.resolve(modPath);
+        delete require.cache[resolved];
+        const exported = require(modPath);
+        if (typeof exported !== 'function') {
+            return {
+                ok: false,
+                modPath,
+                error: {
+                    kind: 'InvalidExport',
+                    message: `commands/${modName}.js does not export a function (got ${typeof exported}).`,
+                    line: null,
+                    snippet: '',
+                    hint: 'Wrap your command in: module.exports = (bot) => { ... };'
+                }
+            };
+        }
+        return { ok: true, fn: exported, modPath };
+    } catch (reqErr) {
+        return { ok: false, modPath, error: parseErrorDetails(reqErr, modPath) };
+    }
+}
 
 function readSubBotRegistry() {
     const list = storage.readJsonFile(SUBBOTS_FILE, []);
@@ -125,6 +239,170 @@ function pushBotLog(botId, level, tag, message, echoConsole = false) {
     }
 }
 
+// Cleanly detach all listeners & registered commands owned by a module before reload/removal
+function unloadCommandModuleFromBot(bot, modName) {
+    if (!bot || !(bot.moduleRegistry instanceof Map)) return;
+    const entry = bot.moduleRegistry.get(modName);
+    if (!entry) return;
+
+    for (const regexp of entry.textListeners) {
+        try { bot.removeTextListener(regexp); } catch {}
+    }
+    for (const { event, fn } of entry.eventListeners) {
+        try { bot.removeListener(event, fn); } catch {}
+    }
+    for (const cmd of entry.commands) {
+        const rec = bot.registeredCommands.get(cmd);
+        if (rec && rec.moduleName === modName) {
+            bot.registeredCommands.delete(cmd);
+        }
+    }
+
+    bot.moduleRegistry.delete(modName);
+    bot.loadedModules = bot.loadedModules.filter(m => m !== modName);
+}
+
+// Load (or hot-reload) a single command module into a bot instance with full listener tracking & error boundary
+function loadCommandModuleIntoBot(bot, modName, loadedResult = null, phase = 'LOAD') {
+    unloadCommandModuleFromBot(bot, modName);
+
+    const validated = loadedResult || validateAndRequireCommand(modName);
+    if (!validated.ok) {
+        commandDiagnostics.set(modName, {
+            file: `commands/${modName}.js`,
+            ...validated.error,
+            ts: new Date().toISOString()
+        });
+        if (!bot.isSubBot) {
+            printCommandErrorBox(phase, modName, validated.error);
+            pushBotLog(bot.botId, 'err', 'CMD-ERR', `${modName}.js → ${validated.error.kind}: ${validated.error.message}`, false);
+        }
+        return { ok: false, error: validated.error };
+    }
+
+    const tracker = {
+        modName,
+        textListeners: [],
+        eventListeners: [],
+        commands: [],
+        loadedAt: Date.now()
+    };
+    bot.moduleRegistry.set(modName, tracker);
+    bot._activeModule = modName;
+
+    try {
+        validated.fn(bot);
+        bot._activeModule = null;
+        if (!bot.loadedModules.includes(modName)) bot.loadedModules.push(modName);
+        commandDiagnostics.delete(modName);
+        return { ok: true, commands: [...tracker.commands] };
+    } catch (initErr) {
+        bot._activeModule = null;
+        unloadCommandModuleFromBot(bot, modName);
+        const details = parseErrorDetails(initErr, validated.modPath);
+        commandDiagnostics.set(modName, {
+            file: `commands/${modName}.js`,
+            ...details,
+            ts: new Date().toISOString()
+        });
+        if (!bot.isSubBot) {
+            printCommandErrorBox(phase, modName, details);
+            pushBotLog(bot.botId, 'err', 'CMD-ERR', `${modName}.js init failed → ${details.message}`, false);
+        }
+        return { ok: false, error: details };
+    }
+}
+
+// Hot-reload (or hot-load/unload) a command file across ALL running bots without restarting
+function hotReloadModule(modName, phase = 'HOT-LOAD') {
+    const modPath = path.join(COMMANDS_DIR, `${modName}.js`);
+    const fileExists = fs.existsSync(modPath);
+    const isHostOnly = HOST_ONLY_MODULES.has(modName);
+
+    if (!fileExists) {
+        let removedBots = 0;
+        for (const rt of runtimeMap.values()) {
+            if (rt.bot && rt.status === 'running') {
+                unloadCommandModuleFromBot(rt.bot, modName);
+                rt.loadedModules = rt.bot.loadedModules.length;
+                removedBots++;
+            }
+        }
+        commandDiagnostics.delete(modName);
+        console.log(`\x1b[33m[HOT-UNLOAD]\x1b[0m Removed \x1b[1mcommands/${modName}.js\x1b[0m from ${removedBots} running bot(s).`);
+        return { ok: true, action: 'unloaded', affectedBots: removedBots };
+    }
+
+    const validated = validateAndRequireCommand(modName);
+    if (!validated.ok) {
+        commandDiagnostics.set(modName, {
+            file: `commands/${modName}.js`,
+            ...validated.error,
+            ts: new Date().toISOString()
+        });
+        printCommandErrorBox(phase, modName, validated.error);
+        pushBotLog('main', 'err', 'HOT-ERR', `${modName}.js → ${validated.error.kind}: ${validated.error.message}`, false);
+        return { ok: false, error: validated.error };
+    }
+
+    let updatedBots = 0;
+    let discoveredCmds = [];
+
+    for (const rt of runtimeMap.values()) {
+        if (!rt.bot || rt.status !== 'running') continue;
+        if (rt.bot.isSubBot && isHostOnly) continue;
+
+        const res = loadCommandModuleIntoBot(rt.bot, modName, validated, phase);
+        if (res.ok) {
+            rt.loadedModules = rt.bot.loadedModules.length;
+            updatedBots++;
+            if (res.commands.length > discoveredCmds.length) discoveredCmds = res.commands;
+        }
+    }
+
+    const cmdSummary = discoveredCmds.length > 0
+        ? ` (${discoveredCmds.map(c => '/' + c).join(', ')})`
+        : ' (event/listener module)';
+
+    console.log(
+        `\x1b[32m[${phase}]\x1b[0m \x1b[1mcommands/${modName}.js\x1b[0m loaded live${cmdSummary} → ${updatedBots} bot(s) updated.`
+    );
+    pushBotLog('main', 'ok', phase, `Loaded commands/${modName}.js${cmdSummary}`, false);
+
+    return { ok: true, action: 'loaded', commands: discoveredCmds, affectedBots: updatedBots };
+}
+
+// Start live fs.watch on commands/ folder so any dropped/edited .js file loads automatically
+function startCommandWatcher() {
+    if (commandWatcher || !fs.existsSync(COMMANDS_DIR)) return;
+
+    try {
+        commandWatcher = fs.watch(COMMANDS_DIR, { persistent: false }, (eventType, filename) => {
+            if (!filename || !filename.endsWith('.js') || filename.startsWith('.') || filename.startsWith('_')) return;
+            const modName = filename.slice(0, -3);
+            if (!/^[a-zA-Z0-9_-]+$/.test(modName)) return;
+
+            // Debounce rapid editor/FTP multi-write events (500ms)
+            if (watchDebounce.has(modName)) clearTimeout(watchDebounce.get(modName));
+            const timer = setTimeout(() => {
+                watchDebounce.delete(modName);
+                hotReloadModule(modName, 'HOT-LOAD');
+            }, 500);
+            watchDebounce.set(modName, timer);
+        });
+
+        commandWatcher.on('error', (err) => {
+            console.error(`\x1b[33m[WATCHER WARN]\x1b[0m Command folder watcher error: ${err.message}`);
+        });
+    } catch (err) {
+        console.error(`\x1b[33m[WATCHER WARN]\x1b[0m Could not start live command watcher: ${err.message}`);
+    }
+}
+
+function getCommandDiagnostics() {
+    return [...commandDiagnostics.values()];
+}
+
 // Validate a Telegram Bot Token via Telegram Bot API without leaking token
 async function validateTelegramToken(botToken) {
     const clean = String(botToken || '').trim();
@@ -132,7 +410,7 @@ async function validateTelegramToken(botToken) {
         return { ok: false, error: 'Invalid Telegram Bot Token format. Copy the exact token from @BotFather.' };
     }
     try {
-        const res = await axios.get(`https://api.telegram.org/bot${clean}/getMe`, { timeout: 10000 });
+        const res = await axios.get(`https://api.telegram.org/bot${clean}/getMe`, { timeout: 20000 });
         if (res.data?.ok && res.data?.result) {
             return { ok: true, botInfo: res.data.result };
         }
@@ -158,7 +436,6 @@ function renderTemplate(str, msg, settings) {
 
 // Attach safe custom commands + sub-bot scoped /restart & /backup
 function attachSubBotFeatures(bot, botId) {
-    // 1) Custom Commands runtime (created from Web Dashboard)
     bot.on('message', async (msg) => {
         if (!msg.text || !msg.text.startsWith('/') || !msg.from) return;
         const trigger = msg.text.split(/\s+/)[0].split('@')[0].slice(1).toLowerCase();
@@ -192,7 +469,6 @@ function attachSubBotFeatures(bot, botId) {
         }
     });
 
-    // 2) Sub-bot scoped /restart & /backup (only touches THIS sub-bot, never the host!)
     if (bot.isSubBot) {
         bot.onText(/^\/(restart|reboot)$/i, async (msg) => {
             if (!bot.isOwner(msg.from.id)) {
@@ -226,7 +502,6 @@ function attachSubBotFeatures(bot, botId) {
 async function startBotInstance({ botId, token, ownerTelegramId, isSubBot, meta }) {
     const rt = getOrCreateRuntimeEntry(botId, meta);
 
-    // Stop any previous polling instance cleanly
     if (rt.bot) {
         try { await rt.bot.stopPolling(); } catch {}
         rt.bot = null;
@@ -240,7 +515,7 @@ async function startBotInstance({ botId, token, ownerTelegramId, isSubBot, meta 
     }
 
     const bot = new TelegramBot(token, { polling: true });
-    if (typeof bot.setMaxListeners === 'function') bot.setMaxListeners(70);
+    if (typeof bot.setMaxListeners === 'function') bot.setMaxListeners(100);
 
     // Attach isolated per-bot context
     bot.botId = botId;
@@ -275,13 +550,24 @@ async function startBotInstance({ botId, token, ownerTelegramId, isSubBot, meta 
     storage.readBotJson(botId, 'users.json', []);
     storage.readBotJson(botId, 'groups.json', []);
 
-    // Command registry & live command On/Off toggle wrapper
+    // Command registry, module listener tracking & runtime error boundary
     bot.registeredCommands = new Map();
+    bot.moduleRegistry = new Map();
     bot.loadedModules = [];
-    let currentModule = 'core';
+    bot._activeModule = null;
+
+    const reportRuntimeErr = (modName, label, err) => {
+        const modPath = modName && modName !== 'core' && modName !== 'custom'
+            ? path.join(COMMANDS_DIR, `${modName}.js`)
+            : null;
+        const details = parseErrorDetails(err, modPath);
+        printCommandErrorBox('RUNTIME', modName || 'unknown', details, label);
+        pushBotLog(botId, 'err', 'RUNTIME', `${modName || 'cmd'} (${label}) → ${details.message}`, false);
+    };
 
     const origOnText = bot.onText.bind(bot);
     bot.onText = (regexp, callback) => {
+        const modName = bot._activeModule || 'custom';
         const cmds = extractCommandsFromRegex(regexp);
         const primary = cmds[0] || null;
         const aliases = cmds.slice(1);
@@ -291,7 +577,7 @@ async function startBotInstance({ botId, token, ownerTelegramId, isSubBot, meta 
                 bot.registeredCommands.set(primary, {
                     cmd: primary,
                     aliases: new Set(aliases),
-                    moduleName: currentModule,
+                    moduleName: modName,
                     pattern: regexp.source
                 });
             } else {
@@ -299,19 +585,79 @@ async function startBotInstance({ botId, token, ownerTelegramId, isSubBot, meta 
             }
         }
 
-        // Wrap callback to enforce live Command On/Off Toggles from Web Dashboard
+        const tracker = bot.moduleRegistry.get(modName);
+        if (tracker) {
+            tracker.textListeners.push(regexp);
+            if (primary && primary !== 'cancel' && !tracker.commands.includes(primary)) {
+                tracker.commands.push(primary);
+            }
+        }
+
         const guardedCallback = (msg, match) => {
             if (primary && primary !== 'start' && primary !== 'help') {
                 const disabled = bot.getSettings().disabledCommands || [];
                 const allNames = [primary, ...aliases];
                 if (allNames.some(name => disabled.includes(name))) {
-                    return; // Command disabled by bot owner in Web Dashboard
+                    return;
                 }
             }
-            return callback(msg, match);
+            try {
+                const res = callback(msg, match);
+                if (res && typeof res.then === 'function') {
+                    res.catch((err) => reportRuntimeErr(modName, primary ? `/${primary}` : 'regex', err));
+                }
+                return res;
+            } catch (err) {
+                reportRuntimeErr(modName, primary ? `/${primary}` : 'regex', err);
+            }
         };
 
         return origOnText(regexp, guardedCallback);
+    };
+
+    // Track & wrap bot.on / bot.once during module loading so hot-reload cleanly unloads listeners & catches runtime errors
+    const origOn = bot.on.bind(bot);
+    bot.on = (event, listener) => {
+        const modName = bot._activeModule;
+        if (!modName || typeof listener !== 'function') {
+            return origOn(event, listener);
+        }
+        const safeListener = (...args) => {
+            try {
+                const res = listener(...args);
+                if (res && typeof res.then === 'function') {
+                    res.catch((err) => reportRuntimeErr(modName, `on:${event}`, err));
+                }
+                return res;
+            } catch (err) {
+                reportRuntimeErr(modName, `on:${event}`, err);
+            }
+        };
+        const tracker = bot.moduleRegistry.get(modName);
+        if (tracker) tracker.eventListeners.push({ event, fn: safeListener });
+        return origOn(event, safeListener);
+    };
+
+    const origOnce = bot.once.bind(bot);
+    bot.once = (event, listener) => {
+        const modName = bot._activeModule;
+        if (!modName || typeof listener !== 'function') {
+            return origOnce(event, listener);
+        }
+        const safeListener = (...args) => {
+            try {
+                const res = listener(...args);
+                if (res && typeof res.then === 'function') {
+                    res.catch((err) => reportRuntimeErr(modName, `once:${event}`, err));
+                }
+                return res;
+            } catch (err) {
+                reportRuntimeErr(modName, `once:${event}`, err);
+            }
+        };
+        const tracker = bot.moduleRegistry.get(modName);
+        if (tracker) tracker.eventListeners.push({ event, fn: safeListener });
+        return origOnce(event, safeListener);
     };
 
     // Mandatory Global Ban Interceptor (verifies integrity & blocks ALL handlers cleanly)
@@ -357,7 +703,7 @@ async function startBotInstance({ botId, token, ownerTelegramId, isSubBot, meta 
     };
 
     // Live Message & Button Logger (feeds Web Console SSE + Host Terminal for Main Bot)
-    bot.on('message', (msg) => {
+    origOn('message', (msg) => {
         if (!msg.from) return;
         const chatTag = msg.chat.type === 'private' ? 'PRV' : 'GRP';
         const isCmd = Boolean(msg.text && msg.text.startsWith('/'));
@@ -368,12 +714,12 @@ async function startBotInstance({ botId, token, ownerTelegramId, isSubBot, meta 
         pushBotLog(botId, isCmd ? 'cmd' : 'msg', `${chatTag}/${tag}`, `${msg.from.first_name || 'User'} (${msg.from.id}) › ${preview}`, !isSubBot);
     });
 
-    bot.on('callback_query', (q) => {
+    origOn('callback_query', (q) => {
         if (!q.from) return;
         pushBotLog(botId, 'info', 'BTN', `${q.from.first_name || 'User'} (${q.from.id}) › ${q.data}`, !isSubBot);
     });
 
-    bot.on('polling_error', (err) => {
+    origOn('polling_error', (err) => {
         const msg = err?.message || String(err);
         if (msg.includes('cb is not a function')) return;
         rt.lastError = msg;
@@ -383,25 +729,18 @@ async function startBotInstance({ botId, token, ownerTelegramId, isSubBot, meta 
         }
     });
 
-    // Load command modules
-    const modulesToLoad = isSubBot
-        ? [...SHARED_COMMAND_MODULES]
-        : [...SHARED_COMMAND_MODULES, ...HOST_ONLY_MODULES];
-
+    // Zero-Config Dynamic Auto-Discovery: automatically loads EVERY .js file inside commands/
+    const modulesToLoad = discoverCommandModules(isSubBot);
     let loaded = 0;
+    let failed = 0;
+
     for (const modName of modulesToLoad) {
-        currentModule = modName;
-        const modPath = path.join(__dirname, '../commands', `${modName}.js`);
-        if (!fs.existsSync(modPath)) continue;
-        try {
-            require(modPath)(bot);
-            bot.loadedModules.push(modName);
-            loaded++;
-        } catch (err) {
-            pushBotLog(botId, 'err', 'MOD', `Failed to load ${modName}: ${err.message}`, !isSubBot);
-        }
+        const res = loadCommandModuleIntoBot(bot, modName, null, 'BOOT');
+        if (res.ok) loaded++;
+        else failed++;
     }
-    currentModule = 'custom';
+
+    bot._activeModule = null;
     attachSubBotFeatures(bot, botId);
 
     rt.bot = bot;
@@ -410,7 +749,6 @@ async function startBotInstance({ botId, token, ownerTelegramId, isSubBot, meta 
     rt.lastError = null;
     rt.loadedModules = loaded;
 
-    // Fetch live bot username cleanly
     bot.getMe().then((me) => {
         rt.meta = {
             ...(rt.meta || {}),
@@ -418,14 +756,15 @@ async function startBotInstance({ botId, token, ownerTelegramId, isSubBot, meta 
             botFirstName: me.first_name,
             telegramBotId: me.id
         };
-        pushBotLog(botId, 'ok', 'ONLINE', `@${me.username} is live (${loaded} modules, ${bot.registeredCommands.size} commands)`, true);
+        const failSuffix = failed > 0 ? `, ${failed} failed` : '';
+        pushBotLog(botId, 'ok', 'ONLINE', `@${me.username} is live (${loaded} modules${failSuffix}, ${bot.registeredCommands.size} commands)`, true);
     }).catch((err) => {
         rt.status = 'error';
         rt.lastError = err.message;
         pushBotLog(botId, 'err', 'AUTH', `getMe failed: ${err.message}`, true);
     });
 
-    return { ok: true, loadedModules: loaded, commandCount: bot.registeredCommands.size };
+    return { ok: true, loadedModules: loaded, failedModules: failed, commandCount: bot.registeredCommands.size };
 }
 
 async function startMainBot() {
@@ -685,7 +1024,7 @@ function getBotSummary(botId) {
         startedAt: rt?.startedAt || null,
         lastError: rt?.lastError || null,
         createdAt: rec?.createdAt || null,
-        tokenEncrypted: true, // Never exposes raw or encrypted token to any API
+        tokenEncrypted: true,
         settings,
         stats: {
             users: Array.isArray(users) ? users.length : 0,
@@ -741,6 +1080,10 @@ function getRuntime(botId) {
 }
 
 module.exports = {
+    discoverCommandModules,
+    startCommandWatcher,
+    hotReloadModule,
+    getCommandDiagnostics,
     startMainBot,
     bootSavedSubBots,
     createSubBot,

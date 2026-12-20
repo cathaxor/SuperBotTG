@@ -10,14 +10,14 @@ module.exports = (bot) => {
         const waitMsg = await bot.sendMessage(chatId, '⏳ <b>Generating secure temporary email...</b>', { parse_mode: 'HTML' });
 
         try {
-            const domainRes = await http.get('https://api.mail.tm/domains', { timeout: 15000 });
+            const domainRes = await http.get('https://api.mail.tm/domains', { timeout: 60000 });
             const domain = domainRes.data?.['hydra:member']?.[0]?.domain;
             if (!domain) throw new Error('No domain');
 
             const username = Math.random().toString(36).substring(2, 12);
             const email = `${username}@${domain}`;
 
-            await http.post('https://api.mail.tm/accounts', { address: email, password: TEMP_PASSWORD }, { timeout: 15000 });
+            await http.post('https://api.mail.tm/accounts', { address: email, password: TEMP_PASSWORD }, { timeout: 60000 });
 
             const text =
                 `📧 <b>TEMP MAIL GENERATED</b>\n━━━━━━━━━━━━━━━━━━\n` +
@@ -40,11 +40,11 @@ module.exports = (bot) => {
         const waitMsg = await bot.sendMessage(chatId, `⏳ <b>Checking inbox:</b> <code>${escapeHtml(email)}</code>...`, { parse_mode: 'HTML' });
 
         try {
-            const tokenRes = await http.post('https://api.mail.tm/token', { address: email, password: TEMP_PASSWORD }, { timeout: 15000 });
+            const tokenRes = await http.post('https://api.mail.tm/token', { address: email, password: TEMP_PASSWORD }, { timeout: 60000 });
             const token = tokenRes.data?.token;
             const msgRes = await http.get('https://api.mail.tm/messages', {
                 headers: { Authorization: `Bearer ${token}` },
-                timeout: 15000
+                timeout: 60000
             });
             const messages = msgRes.data?.['hydra:member'] || [];
 
@@ -73,11 +73,11 @@ module.exports = (bot) => {
 
         const waitMsg = await bot.sendMessage(chatId, '⏳ <i>Loading message...</i>', { parse_mode: 'HTML' });
         try {
-            const tokenRes = await http.post('https://api.mail.tm/token', { address: email, password: TEMP_PASSWORD }, { timeout: 15000 });
+            const tokenRes = await http.post('https://api.mail.tm/token', { address: email, password: TEMP_PASSWORD }, { timeout: 60000 });
             const token = tokenRes.data?.token;
             const detailRes = await http.get(`https://api.mail.tm/messages/${encodeURIComponent(msgId)}`, {
                 headers: { Authorization: `Bearer ${token}` },
-                timeout: 15000
+                timeout: 60000
             });
             const m = detailRes.data;
             const body = escapeHtml(truncate(m.text || 'No plain text content.', 3200));

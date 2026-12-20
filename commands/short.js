@@ -14,7 +14,7 @@ module.exports = (bot) => {
         }
 
         try {
-            const res = await http.get(`https://tinyurl.com/api-create.php?url=${encodeURIComponent(longUrl)}`, { timeout: 12000 });
+            const res = await http.get(`https://tinyurl.com/api-create.php?url=${encodeURIComponent(longUrl)}`, { timeout: 60000 });
             const shortUrl = String(res.data || '').trim();
             if (!shortUrl.startsWith('http')) throw new Error('Invalid response');
 

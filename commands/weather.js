@@ -18,7 +18,7 @@ module.exports = (bot) => {
         });
 
         try {
-            const res = await http.get(`https://wttr.in/${encodeURIComponent(city)}?format=j1`, { timeout: 12000 });
+            const res = await http.get(`https://wttr.in/${encodeURIComponent(city)}?format=j1`, { timeout: 60000 });
             const cur = res.data?.current_condition?.[0];
             const area = res.data?.nearest_area?.[0];
             if (!cur) throw new Error('No weather data');

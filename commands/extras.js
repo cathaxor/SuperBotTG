@@ -186,7 +186,7 @@ module.exports = (bot) => {
         const wait = await bot.sendMessage(msg.chat.id, `🔍 <i>Searching Wikipedia for "${escapeHtml(query)}"...</i>`, { parse_mode: 'HTML' });
         try {
             const res = await axios.get(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query)}`, {
-                timeout: 10000,
+                timeout: 60000,
                 headers: { 'User-Agent': 'SuperBotTG/3.1' }
             });
             const d = res.data;

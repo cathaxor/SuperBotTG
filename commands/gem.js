@@ -18,7 +18,7 @@ module.exports = (bot) => {
         });
 
         try {
-            const res = await http.get(`http://192.168.0.102:19113/api/ask?prompt=${encodeURIComponent(prompt)}`, { timeout: 30000 });
+            const res = await http.get(`http://192.168.0.102:19113/api/ask?prompt=${encodeURIComponent(prompt)}`, { timeout: 120000 });
             const data = res.data;
             let reply = data?.response || data?.answer || data?.reply || data?.text || data?.result || data?.message;
             if (!reply && typeof data === 'string') reply = data;

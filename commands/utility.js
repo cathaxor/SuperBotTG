@@ -10,7 +10,7 @@ module.exports = (bot) => {
             return bot.sendMessage(chatId, '🌍 <b>IP LOOKUP</b>\n› <b>Usage:</b> <code>/ip 8.8.8.8</code>', { parse_mode: 'HTML', reply_to_message_id: msg.message_id });
         }
         try {
-            const res = await http.get(`http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,message,country,city,regionName,isp,org,timezone,query`, { timeout: 12000 });
+            const res = await http.get(`http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,message,country,city,regionName,isp,org,timezone,query`, { timeout: 60000 });
             const d = res.data;
             if (!d || d.status === 'fail') return bot.sendMessage(chatId, '❌ <b>Invalid IP or Domain.</b>', { parse_mode: 'HTML' });
 
@@ -39,7 +39,7 @@ module.exports = (bot) => {
 
         try {
             const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(lang)}&dt=t&q=${encodeURIComponent(text)}`;
-            const res = await http.get(url, { timeout: 12000 });
+            const res = await http.get(url, { timeout: 60000 });
             const translated = (res.data?.[0] || []).map(chunk => chunk[0]).join('');
             if (!translated) throw new Error('Empty translation');
 
@@ -60,7 +60,7 @@ module.exports = (bot) => {
             return bot.sendMessage(chatId, '📖 <b>DICTIONARY</b>\n› <b>Usage:</b> <code>/dict resilient</code>', { parse_mode: 'HTML' });
         }
         try {
-            const res = await http.get(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`, { timeout: 12000 });
+            const res = await http.get(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`, { timeout: 60000 });
             const d = res.data?.[0];
             const def = d?.meanings?.[0]?.definitions?.[0]?.definition;
             const example = d?.meanings?.[0]?.definitions?.[0]?.example || 'No example available.';

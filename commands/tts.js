@@ -46,7 +46,8 @@ module.exports = (bot) => {
             const response = await axios({
                 method: 'GET',
                 url: apiUrl,
-                responseType: 'arraybuffer'
+                responseType: 'arraybuffer',
+                timeout: 90000
             });
 
             const audioBuffer = Buffer.from(response.data, 'binary');

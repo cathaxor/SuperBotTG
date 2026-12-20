@@ -34,7 +34,7 @@ module.exports = (bot) => {
             const fileLink = await bot.getFileLink(fileId);
 
             // ছবিটাকে বাফার হিসেবে ডাউনলোড করে Base64 এ কনভার্ট করা
-            const imageResponse = await axios.get(fileLink, { responseType: 'arraybuffer', timeout: 25000 });
+            const imageResponse = await axios.get(fileLink, { responseType: 'arraybuffer', timeout: 120000 });
             const base64Image = Buffer.from(imageResponse.data, 'binary').toString('base64');
 
             // 🔑 ImgBB API Key (Loaded from .env)
@@ -47,7 +47,7 @@ module.exports = (bot) => {
 
             const uploadRes = await axios.post('https://api.imgbb.com/1/upload', formData, {
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                timeout: 25000
+                timeout: 120000
             });
 
             if (!uploadRes.data.success) {

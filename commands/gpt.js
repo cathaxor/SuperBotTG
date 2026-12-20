@@ -23,7 +23,7 @@ module.exports = (bot) => {
         });
 
         try {
-            const res = await http.get(`https://chatgptxry.vercel.app/api/ask?prompt=${encodeURIComponent(prompt)}`, { timeout: 35000 });
+            const res = await http.get(`https://chatgptxry.vercel.app/api/ask?prompt=${encodeURIComponent(prompt)}`, { timeout: 120000 });
             const answer = res.data?.answer;
             if (!answer) throw new Error('Empty AI response');
 

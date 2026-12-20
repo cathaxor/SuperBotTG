@@ -22,7 +22,7 @@ module.exports = (bot) => {
 
         try {
             const startTime = Date.now();
-            const ipRes = await http.get(`http://ip-api.com/json/${encodeURIComponent(domain)}?fields=status,message,country,countryCode,city,timezone,isp,query`, { timeout: 12000 });
+            const ipRes = await http.get(`http://ip-api.com/json/${encodeURIComponent(domain)}?fields=status,message,country,countryCode,city,timezone,isp,query`, { timeout: 60000 });
             const geo = ipRes.data;
 
             if (!geo || geo.status === 'fail') {
@@ -32,7 +32,7 @@ module.exports = (bot) => {
             let headers = {};
             let statusCode = 'N/A';
             try {
-                const headRes = await http.head(requestUrl, { timeout: 7000, validateStatus: () => true });
+                const headRes = await http.head(requestUrl, { timeout: 25000, validateStatus: () => true });
                 headers = headRes.headers || {};
                 statusCode = headRes.status;
             } catch {

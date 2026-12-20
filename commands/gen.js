@@ -32,7 +32,7 @@ module.exports = (bot) => {
         // ==========================================
         try {
             // API 1: Binlist (Primary)
-            const res1 = await axios.get(`https://lookup.binlist.net/${lookupBin}`, { timeout: 3000 });
+            const res1 = await axios.get(`https://lookup.binlist.net/${lookupBin}`, { timeout: 30000 });
             if (res1.data) {
                 binInfo.scheme = res1.data.scheme ? res1.data.scheme.toUpperCase() : binInfo.scheme;
                 binInfo.type = res1.data.type ? res1.data.type.toUpperCase() : binInfo.type;
@@ -48,7 +48,7 @@ module.exports = (bot) => {
         if (binInfo.bank === "UNKNOWN" || binInfo.country === "Unknown") {
             try {
                 // API 2: Bincodes (Backup)
-                const res2 = await axios.get(`https://data.handyapi.com/bin/${lookupBin}`, { timeout: 4000 });
+                const res2 = await axios.get(`https://data.handyapi.com/bin/${lookupBin}`, { timeout: 30000 });
                 if (res2.data && res2.data.Status === "SUCCESS") {
                     binInfo.scheme = res2.data.Scheme || binInfo.scheme;
                     binInfo.type = res2.data.Type || binInfo.type;

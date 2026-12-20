@@ -28,7 +28,7 @@ module.exports = (bot) => {
         try {
             // 🛠️ ফাইল রিড করা
             const fileLink = await bot.getFileLink(reply.document.file_id);
-            const response = await axios.get(fileLink, { responseType: 'arraybuffer' });
+            const response = await axios.get(fileLink, { responseType: 'arraybuffer', timeout: 120000 });
             let textData = Buffer.from(response.data).toString('utf-8');
 
             if (!textData.trim()) {
@@ -70,7 +70,7 @@ module.exports = (bot) => {
                 const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=${lang}&client=tw-ob&q=${encodeURIComponent(chunk)}`;
 
                 try {
-                    const audioRes = await axios.get(url, { responseType: 'arraybuffer' });
+                    const audioRes = await axios.get(url, { responseType: 'arraybuffer', timeout: 90000 });
                     audioBuffers.push(Buffer.from(audioRes.data));
                     
                     // সার্ভার যেন ব্লক না মারে, তাই প্রতি রিকোয়েস্টের পর ৩০০ms গ্যাপ
