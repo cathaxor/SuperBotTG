@@ -12,6 +12,10 @@
     consoleLines: [],
     cmdHistory: [],
     cmdHistoryIdx: -1,
+    marketTab: 'official',
+    marketData: { official: [], community: [], botsDirectory: [] },
+    studioFiles: [],
+    studioActiveFile: null,
     allowRegistration: true,
     displayActiveBots: 38 + Math.floor(Math.random() * 14) // starts naturally between 38-51
   };
@@ -558,11 +562,13 @@
     console: 'Live Bot Console',
     commands: 'Commands On/Off',
     custom: 'Custom Commands Builder',
+    marketplace: 'Plugin & Bot Marketplace',
     branding: 'Branding & Group Settings',
     roles: 'Admins & VIPs',
     broadcast: 'Web Broadcast Engine',
     filestore: 'TG File Store Manager',
     admin: 'Superadmin Admin Panel',
+    studio: 'Web Code Studio (Live Hot-Reload)',
     updater: 'GitHub ZIP Updater'
   };
 
@@ -591,9 +597,9 @@
     document.querySelectorAll('.panel-section').forEach(sec => sec.classList.add('hidden'));
     closeSidebar();
 
-    const isAdminTab = panel === 'admin' || panel === 'updater';
+    const isGlobalTab = panel === 'admin' || panel === 'updater' || panel === 'marketplace' || panel === 'studio';
     const isSuperHostConsole = panel === 'console' && state.user?.role === 'superadmin';
-    if (!getActiveBot() && !isAdminTab && !isSuperHostConsole) {
+    if (!getActiveBot() && !isGlobalTab && !isSuperHostConsole) {
       $('emptyBotState').classList.remove('hidden');
       closeLogStream();
       return;
@@ -619,6 +625,8 @@
     if (state.activePanel === 'roles' && bot) await loadRoles();
     if (state.activePanel === 'filestore' && bot) await loadFileStore();
     if (state.activePanel === 'console' && state.consoleMode === 'bot' && bot) openLogStream();
+    if (state.activePanel === 'marketplace') await loadMarketplace();
+    if (state.activePanel === 'studio') await loadStudioFiles();
     if (state.activePanel === 'admin') await loadAdminOverview();
   }
 
@@ -1383,6 +1391,440 @@
       btn.disabled = false;
       btn.innerHTML = `${ic('download', 'ic-sm')}<span>Download &amp; Apply ZIP Update</span>`;
     }
+  });
+
+  // ==========================================
+  // 🧩 PLUGIN & BOT MARKETPLACE
+  // ==========================================
+  async function loadMarketplace() {
+    try {
+      const bot = getActiveBot();
+      const qs = bot ? `?botId=${encodeURIComponent(bot.id)}` : '';
+      const data = await api(`/api/marketplace${qs}`);
+      state.marketData = {
+        official: data.official || [],
+        community: data.community || [],
+        botsDirectory: data.botsDirectory || []
+      };
+      $('mkOfficialCount').textContent = state.marketData.official.length;
+      $('mkCommunityCount').textContent = state.marketData.community.length;
+      $('mkBotsCount').textContent = state.marketData.botsDirectory.length;
+      renderMarketplaceGrid();
+    } catch (err) { toast(err.message, 'err'); }
+  }
+
+  function renderMarketplaceGrid() {
+    const grid = $('marketGrid');
+    if (!grid) return;
+    grid.innerHTML = '';
+
+    const q = ($('marketSearchInput')?.value || '').trim().toLowerCase();
+    const bot = getActiveBot();
+    const isSuper = state.user?.role === 'superadmin';
+
+    if (state.marketTab === 'official') {
+      const list = state.marketData.official.filter(p =>
+        !q || p.name.toLowerCase().includes(q) || p.description.toLowerCase().includes(q) || p.category.toLowerCase().includes(q) || p.commands.some(c => c.includes(q))
+      );
+      if (!list.length) {
+        grid.innerHTML = '<div class="card glass muted-sm">No matching official plugins found.</div>';
+        return;
+      }
+      list.forEach(p => {
+        const card = document.createElement('div');
+        card.className = 'market-card';
+        const cmdsHtml = p.commands.map(c => `<code>/${esc(c)}</code>`).join('');
+        card.innerHTML = `
+          <div class="mk-head">
+            <div class="mk-title-wrap">
+              <span class="mk-icon">${ic(p.icon || 'zap', 'ic-md')}</span>
+              <div class="min-w-0">
+                <div class="mk-title truncate">${esc(p.name)}</div>
+                <div class="mk-author">${ic('shield-check', 'ic-xs text-green')}<span>${esc(p.author)}</span></div>
+              </div>
+            </div>
+            <span class="mk-cat">${esc(p.category)}</span>
+          </div>
+          <div class="mk-desc">${esc(p.description)}</div>
+          <div class="mk-cmds">${cmdsHtml}</div>
+          <div class="mk-foot">
+            <span class="mk-stat">${p.installs || 0} installs</span>
+            <div class="btn-row">
+              ${p.installedOnBot
+                ? `<button type="button" class="btn btn-success btn-xs" disabled>${ic('check', 'ic-xs')}<span>Installed</span></button>
+                   <button type="button" class="btn btn-ghost btn-xs" data-mk-act="uninstall">Disable</button>`
+                : `<button type="button" class="btn btn-primary btn-xs" data-mk-act="install">${ic('download', 'ic-xs')}<span>Install to Bot</span></button>`
+              }
+            </div>
+          </div>
+        `;
+        const instBtn = card.querySelector('[data-mk-act="install"]');
+        if (instBtn) {
+          instBtn.addEventListener('click', async () => {
+            instBtn.disabled = true;
+            try {
+              const res = await api(`/api/marketplace/official/${p.id}/install`, {
+                method: 'POST',
+                body: { botId: bot ? bot.id : '' }
+              });
+              toast(res.message);
+              await refreshBots(state.activeBotId);
+              await loadMarketplace();
+            } catch (err) { toast(err.message, 'err'); instBtn.disabled = false; }
+          });
+        }
+        const unBtn = card.querySelector('[data-mk-act="uninstall"]');
+        if (unBtn) {
+          unBtn.addEventListener('click', async () => {
+            try {
+              const res = await api(`/api/marketplace/official/${p.id}/uninstall`, {
+                method: 'POST',
+                body: { botId: bot ? bot.id : '' }
+              });
+              toast(res.message);
+              await refreshBots(state.activeBotId);
+              await loadMarketplace();
+            } catch (err) { toast(err.message, 'err'); }
+          });
+        }
+        grid.appendChild(card);
+      });
+      return;
+    }
+
+    if (state.marketTab === 'community') {
+      const list = state.marketData.community.filter(p =>
+        !q || p.name.toLowerCase().includes(q) || p.description.toLowerCase().includes(q) || p.author.toLowerCase().includes(q)
+      );
+      if (!list.length) {
+        grid.innerHTML = '<div class="card glass muted-sm">No community command packs published yet. Click <b>+ Publish Command</b> above to share yours!</div>';
+        return;
+      }
+      list.forEach(p => {
+        const card = document.createElement('div');
+        card.className = 'market-card';
+        const cmdsHtml = (p.commands || []).map(c => `<code>/${esc(c.trigger)}</code>`).join('');
+        card.innerHTML = `
+          <div class="mk-head">
+            <div class="mk-title-wrap">
+              <span class="mk-icon">${ic('blocks', 'ic-md')}</span>
+              <div class="min-w-0">
+                <div class="mk-title truncate">${esc(p.name)}</div>
+                <div class="mk-author">${ic('user', 'ic-xs')}<span>by ${esc(p.author)}</span></div>
+              </div>
+            </div>
+            <span class="mk-cat">${esc(p.category)}</span>
+          </div>
+          <div class="mk-desc">${esc(p.description)}</div>
+          <div class="mk-cmds">${cmdsHtml}</div>
+          <div class="mk-foot">
+            <span class="mk-stat">${p.installs || 0} installs</span>
+            <div class="btn-row">
+              <button type="button" class="btn ${p.installedOnBot ? 'btn-success' : 'btn-primary'} btn-xs" data-pack-install>
+                ${ic(p.installedOnBot ? 'check' : 'download', 'ic-xs')}
+                <span>${p.installedOnBot ? 'Re-Install' : 'Install to Bot'}</span>
+              </button>
+              ${p.canDelete ? `<button type="button" class="btn btn-danger btn-xs" data-pack-del>${ic('trash', 'ic-xs')}</button>` : ''}
+            </div>
+          </div>
+        `;
+        card.querySelector('[data-pack-install]').addEventListener('click', async () => {
+          if (!bot) return toast('Deploy or select a bot first!', 'err');
+          try {
+            const res = await api(`/api/marketplace/community/${p.id}/install`, { method: 'POST', body: { botId: bot.id } });
+            toast(res.message);
+            loadMarketplace();
+          } catch (err) { toast(err.message, 'err'); }
+        });
+        const delBtn = card.querySelector('[data-pack-del]');
+        if (delBtn) {
+          delBtn.addEventListener('click', async () => {
+            if (!confirm(`Delete "${p.name}" from Marketplace?`)) return;
+            try {
+              await api(`/api/marketplace/community/${p.id}`, { method: 'DELETE' });
+              toast('Pack deleted from Marketplace.');
+              loadMarketplace();
+            } catch (err) { toast(err.message, 'err'); }
+          });
+        }
+        grid.appendChild(card);
+      });
+      return;
+    }
+
+    // Tab 3: Community Bot Directory
+    const bots = state.marketData.botsDirectory.filter(b =>
+      !q || b.displayName.toLowerCase().includes(q) || b.botUsername.toLowerCase().includes(q) || b.tagline.toLowerCase().includes(q) || b.category.toLowerCase().includes(q)
+    );
+    if (!bots.length) {
+      grid.innerHTML = '<div class="card glass muted-sm">No bots listed in the directory yet. Click <b>+ List My Bot</b> above to showcase your live Telegram bot!</div>';
+      return;
+    }
+    bots.forEach(b => {
+      const card = document.createElement('div');
+      card.className = `market-card${b.featured ? ' featured' : ''}`;
+      card.innerHTML = `
+        <div class="mk-head">
+          <div class="mk-title-wrap">
+            <span class="mk-icon">${ic('bot', 'ic-md')}</span>
+            <div class="min-w-0">
+              <div class="mk-title truncate">${esc(b.displayName)}</div>
+              <div class="mk-author"><code>@${esc(b.botUsername)}</code> · by ${esc(b.ownerUsername)}</div>
+            </div>
+          </div>
+          <span class="mk-cat${b.featured ? ' featured' : ''}">${b.featured ? 'Featured' : esc(b.category)}</span>
+        </div>
+        <div class="mk-desc">${esc(b.tagline)}</div>
+        <div class="mk-cmds">
+          <span class="status-pill ${esc(b.status)}"><span class="dot"></span>${esc(b.status.toUpperCase())}</span>
+          <span class="mk-cat">${b.totalCommands} cmds</span>
+        </div>
+        <div class="mk-foot">
+          <a href="https://t.me/${encodeURIComponent(b.botUsername)}" target="_blank" rel="noopener" class="btn btn-primary btn-xs" style="text-decoration:none">
+            <span>Open Bot</span>${ic('external-link', 'ic-xs')}
+          </a>
+          <div class="btn-row">
+            ${isSuper ? `<button type="button" class="btn btn-ghost btn-xs" data-bot-feat title="Toggle Featured">${ic('star', 'ic-xs')}</button>` : ''}
+            ${b.canRemove ? `<button type="button" class="btn btn-danger btn-xs" data-bot-rm title="Unlist">${ic('trash', 'ic-xs')}</button>` : ''}
+          </div>
+        </div>
+      `;
+      const featBtn = card.querySelector('[data-bot-feat]');
+      if (featBtn) {
+        featBtn.addEventListener('click', async () => {
+          try {
+            await api(`/api/marketplace/bots/${b.botId}/feature`, { method: 'POST' });
+            toast('Updated featured status!');
+            loadMarketplace();
+          } catch (err) { toast(err.message, 'err'); }
+        });
+      }
+      const rmBtn = card.querySelector('[data-bot-rm]');
+      if (rmBtn) {
+        rmBtn.addEventListener('click', async () => {
+          if (!confirm(`Remove @${b.botUsername} from Marketplace Directory?`)) return;
+          try {
+            await api(`/api/marketplace/bots/${b.botId}`, { method: 'DELETE' });
+            toast('Bot unlisted from directory.');
+            loadMarketplace();
+          } catch (err) { toast(err.message, 'err'); }
+        });
+      }
+      grid.appendChild(card);
+    });
+  }
+
+  document.querySelectorAll('[data-market-tab]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-market-tab]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.marketTab = btn.dataset.marketTab;
+      renderMarketplaceGrid();
+    });
+  });
+
+  if ($('marketSearchInput')) {
+    $('marketSearchInput').addEventListener('input', renderMarketplaceGrid);
+  }
+
+  // Publish Command Pack Modal
+  const openPublishModal = () => { $('publishPackForm').reset(); $('publishPackModal').classList.remove('hidden'); };
+  const closePublishModal = () => $('publishPackModal').classList.add('hidden');
+  $('openPublishPackBtn').addEventListener('click', openPublishModal);
+  $('closePublishPackModal').addEventListener('click', closePublishModal);
+  $('publishPackModal').addEventListener('click', (e) => { if (e.target === $('publishPackModal')) closePublishModal(); });
+
+  $('publishPackForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('ppSubmitBtn');
+    btn.disabled = true;
+    try {
+      await api('/api/marketplace/community', {
+        method: 'POST',
+        body: {
+          name: $('ppName').value,
+          trigger: $('ppTrigger').value,
+          category: $('ppCategory').value,
+          description: $('ppDesc').value,
+          response: $('ppResponse').value,
+          buttonText: $('ppBtnText').value,
+          buttonUrl: $('ppBtnUrl').value
+        }
+      });
+      toast('Command Pack published to Marketplace!');
+      closePublishModal();
+      state.marketTab = 'community';
+      document.querySelectorAll('[data-market-tab]').forEach(b => b.classList.toggle('active', b.dataset.marketTab === 'community'));
+      await loadMarketplace();
+    } catch (err) { toast(err.message, 'err'); }
+    finally { btn.disabled = false; }
+  });
+
+  // List My Bot in Directory Modal
+  const openListBotModal = () => {
+    if (!state.bots.length) {
+      toast('Launch your Sub-Bot first — then list it in the Marketplace!');
+      openModal();
+      return;
+    }
+    const sel = $('lbBotSelect');
+    sel.innerHTML = '';
+    state.bots.forEach(b => {
+      const opt = document.createElement('option');
+      opt.value = b.id;
+      opt.textContent = `${b.settings?.botName || b.botFirstName} (@${b.botUsername})`;
+      sel.appendChild(opt);
+    });
+    if (state.activeBotId) sel.value = state.activeBotId;
+    $('lbTagline').value = '';
+    $('listBotModal').classList.remove('hidden');
+  };
+  const closeListBotModal = () => $('listBotModal').classList.add('hidden');
+  $('openListBotBtn').addEventListener('click', openListBotModal);
+  $('closeListBotModal').addEventListener('click', closeListBotModal);
+  $('listBotModal').addEventListener('click', (e) => { if (e.target === $('listBotModal')) closeListBotModal(); });
+
+  $('listBotForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('lbSubmitBtn');
+    btn.disabled = true;
+    try {
+      await api('/api/marketplace/bots', {
+        method: 'POST',
+        body: {
+          botId: $('lbBotSelect').value,
+          category: $('lbCategory').value,
+          tagline: $('lbTagline').value
+        }
+      });
+      toast('Your bot is now live in the Marketplace Bot Directory!');
+      closeListBotModal();
+      state.marketTab = 'bots';
+      document.querySelectorAll('[data-market-tab]').forEach(b => b.classList.toggle('active', b.dataset.marketTab === 'bots'));
+      await loadMarketplace();
+    } catch (err) { toast(err.message, 'err'); }
+    finally { btn.disabled = false; }
+  });
+
+  // ==========================================
+  // 💻 WEB CODE STUDIO (SUPERADMIN LIVE EDITOR)
+  // ==========================================
+  const STUDIO_TEMPLATE = `const { escapeHtml, getFooter } = require('../core/cmdHelper');
+
+module.exports = (bot) => {
+    bot.onText(/^\\/mycmd(?:\\s+([\\s\\S]+))?$/i, (msg, match) => {
+        const arg = match[1] ? match[1].trim() : 'World';
+        bot.sendMessage(
+            msg.chat.id,
+            \`⚡ <b>Hello, \${escapeHtml(arg)}!</b>\\n<i>\${getFooter(bot)}</i>\`,
+            { parse_mode: 'HTML', reply_to_message_id: msg.message_id }
+        );
+    });
+};
+`;
+
+  async function loadStudioFiles() {
+    try {
+      const data = await api('/api/studio/files');
+      state.studioFiles = data.files || [];
+      renderStudioFileList();
+    } catch (err) { toast(err.message, 'err'); }
+  }
+
+  function renderStudioFileList() {
+    const wrap = $('studioFilesList');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    const q = ($('studioSearchInput')?.value || '').trim().toLowerCase();
+    const list = state.studioFiles.filter(f => !q || f.file.toLowerCase().includes(q));
+    list.forEach(f => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `studio-file-btn${state.studioActiveFile === f.name ? ' active' : ''}${f.status === 'error' ? ' err' : ''}`;
+      btn.innerHTML = `
+        <span class="inline-tag min-w-0">
+          <span class="studio-file-dot ${esc(f.status)}"></span>
+          <span class="truncate">${esc(f.file)}</span>
+        </span>
+        <span class="muted-sm" style="font-size:0.68rem">${formatBytes(f.size)}</span>
+      `;
+      btn.addEventListener('click', () => openStudioFile(f));
+      wrap.appendChild(btn);
+    });
+  }
+
+  async function openStudioFile(fileInfo) {
+    showInlineAlert('studioAlert', 'studioAlertText', '');
+    try {
+      const data = await api(`/api/studio/files/${encodeURIComponent(fileInfo.name)}`);
+      state.studioActiveFile = fileInfo.name;
+      $('studioFileName').value = fileInfo.name;
+      $('studioCodeEditor').value = data.code || '';
+      $('studioDeleteBtn').classList.toggle('hidden', Boolean(fileInfo.protected));
+      if (fileInfo.error) showInlineAlert('studioAlert', 'studioAlertText', fileInfo.error);
+      renderStudioFileList();
+    } catch (err) { toast(err.message, 'err'); }
+  }
+
+  if ($('studioSearchInput')) {
+    $('studioSearchInput').addEventListener('input', renderStudioFileList);
+  }
+
+  $('studioNewFileBtn').addEventListener('click', () => {
+    state.studioActiveFile = null;
+    showInlineAlert('studioAlert', 'studioAlertText', '');
+    $('studioFileName').value = '';
+    $('studioCodeEditor').value = STUDIO_TEMPLATE;
+    $('studioDeleteBtn').classList.add('hidden');
+    renderStudioFileList();
+    $('studioFileName').focus();
+  });
+
+  // Tab-key indentation inside Code Studio editor
+  $('studioCodeEditor').addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      const el = e.target;
+      const start = el.selectionStart;
+      el.value = el.value.slice(0, start) + '    ' + el.value.slice(el.selectionEnd);
+      el.selectionStart = el.selectionEnd = start + 4;
+    }
+  });
+
+  $('studioSaveBtn').addEventListener('click', async () => {
+    showInlineAlert('studioAlert', 'studioAlertText', '');
+    const name = ($('studioFileName').value || '').replace(/\.js$/, '').trim();
+    const code = $('studioCodeEditor').value;
+    if (!name) return showInlineAlert('studioAlert', 'studioAlertText', 'Please enter a filename (e.g. mycmd).');
+    const btn = $('studioSaveBtn');
+    btn.disabled = true;
+    try {
+      const res = await api('/api/studio/files', { method: 'POST', body: { name, code } });
+      state.studioActiveFile = res.name;
+      showInlineAlert('studioAlert', 'studioAlertText', res.message, 'ok');
+      toast(res.message);
+      await loadStudioFiles();
+      await refreshBots(state.activeBotId);
+    } catch (err) {
+      showInlineAlert('studioAlert', 'studioAlertText', err.message, 'err');
+      toast(err.message, 'err');
+      await loadStudioFiles();
+    } finally { btn.disabled = false; }
+  });
+
+  $('studioDeleteBtn').addEventListener('click', async () => {
+    const name = state.studioActiveFile;
+    if (!name || !confirm(`Permanently delete commands/${name}.js and unload it live?`)) return;
+    try {
+      const res = await api(`/api/studio/files/${encodeURIComponent(name)}`, { method: 'DELETE' });
+      toast(res.message);
+      state.studioActiveFile = null;
+      $('studioFileName').value = '';
+      $('studioCodeEditor').value = '';
+      $('studioDeleteBtn').classList.add('hidden');
+      await loadStudioFiles();
+      await refreshBots(state.activeBotId);
+    } catch (err) { toast(err.message, 'err'); }
   });
 
   if (document.readyState === 'loading') {

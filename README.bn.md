@@ -4,7 +4,7 @@
 
 **Modular Telegram Multi-Bot Platform, Web Dashboard & Zero-Config Auto-Command Engine**
 
-[![Version](https://img.shields.io/badge/Version-v4.0.0%20Final-2563eb?style=for-the-badge)](https://github.com/CATHAXOR/SuperBotTG/releases/tag/v4.0.0)
+[![Version](https://img.shields.io/badge/Version-v4.1.0%20Marketplace-2563eb?style=for-the-badge)](https://github.com/CATHAXOR/SuperBotTG/releases/tag/v4.1.0)
 [![Node.js](https://img.shields.io/badge/Node.js-18%2B%20%7C%2024%20Ready-34d399?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org)
 [![License](https://img.shields.io/badge/License-MIT-818cf8?style=for-the-badge)](./LICENSE)
 
@@ -22,15 +22,17 @@
 
 ## 📌 ১. বটের ফুল সামারি (Platform Overview)
 
-**SuperBotTG** হলো একটি প্রোডাকশন-রেডি, অল-ইন-ওয়ান **Telegram Multi-Bot Platform** যার সাথে বিল্ট-ইন **Obsidian Dark Web Dashboard** আছে। এর মাধ্যমে আপনি নিজের Main Bot চালানোর পাশাপাশি একই সার্ভারে **Unlimited Personal Sub-Bots** হোস্ট করতে পারবেন — কোনো License Key ছাড়াই।
+**SuperBotTG** হলো একটি প্রোডাকশন-রেডি, অল-ইন-ওয়ান **Telegram Multi-Bot Platform** যার সাথে বিল্ট-ইন **Crisp White & Royal Blue Web Dashboard** আছে। এর মাধ্যমে আপনি নিজের Main Bot চালানোর পাশাপাশি একই সার্ভারে **Unlimited Personal Sub-Bots** হোস্ট করতে পারবেন — কোনো License Key ছাড়াই।
 
 ### মূল আর্কিটেকচার ও হাইলাইটস
-* **🤖 Multi-Bot Engine (48 Modules, 94+ Commands):** একটি মেইন বট + আনলিমিটেড সাব-বট। প্রতিটি বটের ডাটা (`users.json`, `groups.json`, `admins.json`, `vips.json`, `filestore.json`, `settings.json`) আলাদা `data/bots/<botId>/` ফোল্ডারে সম্পূর্ণ আইসোলেটেড থাকে।
+* **🏪 Plugin & Bot Marketplace (NEW in v4.1):** ১-ক্লিকে ৮টি লাইভ-ভেরিফাইড অফিসিয়াল প্লাগইন ইনস্টল (BD Prayer Times, Live Crypto USD/BDT, Currency FX, Tech News, Giveaway, Stylish Fonts, Truth/Dare/8Ball/Love, World Clocks), **Community Command Packs** পাবলিশ ও ইনস্টল, এবং **Community Bot Directory** যেখানে যেকোনো ইউজার তাদের হোস্টেড টেলিগ্রাম বট শোকেস ও শেয়ার করতে পারবে।
+* **💻 Web Code Studio (Superadmin IDE):** ব্রাউজার থেকেই সরাসরি `commands/*.js` ফাইল তৈরি, এডিট, ডিলিট ও লাইভ হট-রিলোড করুন — বিল্ট-ইন `vm.Script` সিনট্যাক্স চেকারসহ (জিরো ডাউনটাইম)।
+* **🤖 Multi-Bot Engine (48+ Modules, 94+ Commands):** একটি মেইন বট + আনলিমিটেড সাব-বট। প্রতিটি বটের ডাটা (`users.json`, `groups.json`, `admins.json`, `vips.json`, `filestore.json`, `settings.json`) আলাদা `data/bots/<botId>/` ফোল্ডারে সম্পূর্ণ আইসোলেটেড থাকে।
 * **⚡ Zero-Config Auto-Command Loader & Live Hot-Watcher:** `commands/` ফোল্ডারে যেকোনো নতুন `.js` ফাইল রাখলেই সাথে সাথে বট সেটি অটোমেটিক ডিটেক্ট করে লোড করে নেবে — `index.js` বা `botManager.js` এডিট করা বা বট রিস্টার্ট দেওয়ার দরকার নেই!
 * **🩺 Smart Console Error Diagnostics:** কোনো কমান্ড ফাইলে `SyntaxError`, missing npm package, invalid export বা runtime crash হলে বট অফ না হয়ে কনসোলে ফাইলের নাম, exact line number, code snippet এবং fix hint দেখিয়ে দেয়।
 * **📥 Live-Verified Multi-Engine Downloaders (Long Timeouts):** YouTube Video/Shorts/Audio (`@distube/ytdl-core` v5), Facebook, TikTok, Spotify এবং Auto-Link Detect — সবগুলো **90s–300s (5 min)** লং টাইমআউটসহ অপ্টিমাইজড যাতে বড় ভিডিও ডাউনলোডে টাইমআউট এরর না আসে।
 * **🔐 Security & Mandatory GBAN:** সব Sub-Bot token `AES-256-GCM` দিয়ে encrypted থাকে। এছাড়া `security/gban.js` গ্লোবাল ব্যান প্রটেকশন ও GitHub Update Alert সিস্টেম বাধ্যতামূলকভাবে অ্যাক্টিভ থাকে।
-* **📱 Mobile-First Web Dashboard + Superadmin Panel:** ইমোজি-ফ্রি কাস্টম SVG আইকন UI, ফোনের জন্য অপ্টিমাইজড Bottom Nav, লাইভ SSE কনসোল, Command On/Off টগল, Custom Command Builder, 1-Click ZIP Backup এবং Pterodactyl-friendly GitHub ZIP Updater।
+* **📱 Pterodactyl-Style Live Console + Mobile-First Dashboard:** ইমোজি-ফ্রি কাস্টম SVG আইকন UI, ফোনের জন্য অপ্টিমাইজড Bottom Nav, লাইভ TrueColor ANSI কনসোল + CPU/RAM টেলিমেট্রি, Command On/Off টগল, Custom Command Builder, 1-Click ZIP Backup এবং Pterodactyl-friendly GitHub ZIP Updater।
 
 ---
 

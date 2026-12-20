@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css?v=4.0.1" />
-  <script data-cfasync="false" src="/icons.js?v=4.0.1"></script>
+  <link rel="stylesheet" href="/style.css?v=4.1.0" />
+  <script data-cfasync="false" src="/icons.js?v=4.1.0"></script>
 </head>
 <body>
   <div class="bg-mesh" aria-hidden="true">
@@ -31,7 +31,7 @@
         <div class="hero-top-badges">
           <div class="version-chip">
             <span data-icon="zap" data-ic-class="ic-xs"></span>
-            <span>SuperBotTG v4.0</span>
+            <span>SuperBotTG v4.1</span>
           </div>
           <div class="live-pill">
             <span class="pulse-dot"></span>
@@ -263,6 +263,7 @@
         <button class="nav-item active" data-panel="overview"><span data-icon="layout-dashboard" data-ic-class="nav-ic"></span><span>Overview &amp; Power</span></button>
         <button class="nav-item" data-panel="console"><span data-icon="terminal" data-ic-class="nav-ic"></span><span>Live Console</span></button>
         <button class="nav-item" data-panel="commands"><span data-icon="sliders" data-ic-class="nav-ic"></span><span>Commands On/Off</span></button>
+        <button class="nav-item" data-panel="marketplace"><span data-icon="store" data-ic-class="nav-ic"></span><span>Marketplace</span></button>
         <button class="nav-item" data-panel="custom"><span data-icon="blocks" data-ic-class="nav-ic"></span><span>Custom Commands</span></button>
         <button class="nav-item" data-panel="branding"><span data-icon="palette" data-ic-class="nav-ic"></span><span>Branding &amp; Group</span></button>
         <button class="nav-item" data-panel="roles"><span data-icon="shield" data-ic-class="nav-ic"></span><span>Admins &amp; VIPs</span></button>
@@ -272,6 +273,7 @@
         <div id="adminNavGroup" class="hidden">
           <div class="section-label mt-16">HOST SUPERADMIN</div>
           <button class="nav-item nav-admin" data-panel="admin"><span data-icon="shield-alert" data-ic-class="nav-ic"></span><span>Admin Panel</span></button>
+          <button class="nav-item nav-admin" data-panel="studio"><span data-icon="code" data-ic-class="nav-ic"></span><span>Web Code Studio</span></button>
           <button class="nav-item nav-admin" data-panel="updater"><span data-icon="cloud-download" data-ic-class="nav-ic"></span><span>GitHub Updater</span></button>
         </div>
       </nav>
@@ -815,14 +817,113 @@
           <div id="updateStatusCard" class="result-box hidden mt-16"></div>
         </div>
       </section>
+
+      <!-- ===== PANEL 11: PLUGIN & BOT MARKETPLACE ===== -->
+      <section id="panel-marketplace" class="panel-section hidden fade-up">
+        <div class="card glass market-hero-card">
+          <div class="market-hero-top">
+            <div>
+              <div class="card-title-row">
+                <span data-icon="store" data-ic-class="ic-md text-cyan"></span>
+                <h3>SuperBotTG Marketplace</h3>
+              </div>
+              <p class="muted-sm mt-6">1-click install live-verified plugins into your bot, publish community command packs, or showcase your hosted Telegram bot!</p>
+            </div>
+            <div class="btn-row">
+              <button type="button" id="openPublishPackBtn" class="btn btn-ghost btn-sm">
+                <span data-icon="plus" data-ic-class="ic-xs"></span>
+                <span>Publish Command</span>
+              </button>
+              <button type="button" id="openListBotBtn" class="btn btn-primary btn-sm">
+                <span data-icon="rocket" data-ic-class="ic-xs"></span>
+                <span>List My Bot</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="market-toolbar mt-16">
+            <div class="ptero-mode-tabs">
+              <button type="button" class="ptero-tab active" data-market-tab="official">
+                <span data-icon="shield-check" data-ic-class="ic-xs"></span>
+                <span>Official Plugins (<span id="mkOfficialCount">8</span>)</span>
+              </button>
+              <button type="button" class="ptero-tab" data-market-tab="community">
+                <span data-icon="blocks" data-ic-class="ic-xs"></span>
+                <span>Community Packs (<span id="mkCommunityCount">0</span>)</span>
+              </button>
+              <button type="button" class="ptero-tab" data-market-tab="bots">
+                <span data-icon="bot" data-ic-class="ic-xs"></span>
+                <span>Bot Directory (<span id="mkBotsCount">0</span>)</span>
+              </button>
+            </div>
+            <div class="input-icon-wrap search-box">
+              <span class="input-ic-slot"><span data-icon="search" data-ic-class="ic-sm"></span></span>
+              <input type="text" id="marketSearchInput" placeholder="Search marketplace..." />
+            </div>
+          </div>
+        </div>
+
+        <div id="marketGrid" class="market-grid mt-16"></div>
+      </section>
+
+      <!-- ===== PANEL 12: WEB CODE STUDIO (SUPERADMIN ONLY) ===== -->
+      <section id="panel-studio" class="panel-section hidden fade-up">
+        <div class="studio-layout">
+          <div class="card glass studio-sidebar">
+            <div class="card-header-flex">
+              <div class="card-title-row">
+                <span data-icon="folder" data-ic-class="ic-sm text-cyan"></span>
+                <h3>commands/</h3>
+              </div>
+              <button type="button" id="studioNewFileBtn" class="btn btn-primary btn-xs">
+                <span data-icon="plus" data-ic-class="ic-xs"></span>
+                <span>New .js</span>
+              </button>
+            </div>
+            <div class="input-icon-wrap mt-12">
+              <span class="input-ic-slot"><span data-icon="search" data-ic-class="ic-sm"></span></span>
+              <input type="text" id="studioSearchInput" placeholder="Filter files..." />
+            </div>
+            <div id="studioFilesList" class="studio-file-list mt-12"></div>
+          </div>
+
+          <div class="card glass studio-editor-card">
+            <div class="studio-editor-top">
+              <div class="studio-name-wrap">
+                <span class="muted-sm" style="font-family:var(--font-mono)">commands/</span>
+                <input type="text" id="studioFileName" class="studio-filename-input" placeholder="mycommand" autocapitalize="none" autocorrect="off" spellcheck="false" />
+                <span class="muted-sm" style="font-family:var(--font-mono)">.js</span>
+              </div>
+              <div class="btn-row">
+                <button type="button" id="studioSaveBtn" class="btn btn-primary btn-sm">
+                  <span data-icon="save" data-ic-class="ic-xs"></span>
+                  <span>Save &amp; Live Hot-Reload</span>
+                </button>
+                <button type="button" id="studioDeleteBtn" class="btn btn-danger btn-sm hidden">
+                  <span data-icon="trash" data-ic-class="ic-xs"></span>
+                  <span>Delete</span>
+                </button>
+              </div>
+            </div>
+
+            <div id="studioAlert" class="auth-alert hidden mt-12" role="alert">
+              <span data-icon="alert-circle" data-ic-class="ic-sm"></span>
+              <span id="studioAlertText"></span>
+            </div>
+
+            <textarea id="studioCodeEditor" class="studio-code-area mt-12" spellcheck="false" placeholder="Select a file from commands/ or click + New .js to create a live command module..."></textarea>
+            <div class="muted-sm mt-8">Saving automatically syntax-checks with <code>vm.Script</code> and hot-reloads live across all running bots with zero downtime.</div>
+          </div>
+        </div>
+      </section>
     </main>
 
     <!-- Mobile Bottom Navigation Bar -->
     <nav id="mobileBottomNav" class="mobile-bottom-nav glass mobile-only">
       <button class="mb-item active" data-panel="overview"><span data-icon="layout-dashboard" data-ic-class="mb-ic"></span><span>Home</span></button>
       <button class="mb-item" data-panel="console"><span data-icon="terminal" data-ic-class="mb-ic"></span><span>Logs</span></button>
+      <button class="mb-item" data-panel="marketplace"><span data-icon="store" data-ic-class="mb-ic"></span><span>Market</span></button>
       <button class="mb-item" data-panel="commands"><span data-icon="sliders" data-ic-class="mb-ic"></span><span>Cmds</span></button>
-      <button class="mb-item" data-panel="branding"><span data-icon="palette" data-ic-class="mb-ic"></span><span>Setup</span></button>
       <button class="mb-item" id="mbMoreBtn"><span data-icon="grid" data-ic-class="mb-ic"></span><span>Menu</span></button>
     </nav>
   </div>
@@ -937,9 +1038,98 @@
     </div>
   </div>
 
+  <!-- ================= PUBLISH COMMUNITY COMMAND MODAL ================= -->
+  <div id="publishPackModal" class="modal-backdrop hidden">
+    <div class="modal-card glass fade-up">
+      <div class="modal-header">
+        <div class="card-title-row">
+          <span data-icon="blocks" data-ic-class="ic-md text-cyan"></span>
+          <h3>Publish Command to Marketplace</h3>
+        </div>
+        <button id="closePublishPackModal" class="icon-btn" aria-label="Close"><span data-icon="x" data-ic-class="ic-sm"></span></button>
+      </div>
+      <form id="publishPackForm" class="stack-form mt-16">
+        <div class="field">
+          <label for="ppName">Pack Title</label>
+          <input type="text" id="ppName" placeholder="e.g. Support & Contact Card" required />
+        </div>
+        <div class="field-inline">
+          <div class="field" style="flex:1">
+            <label for="ppTrigger">Command Trigger (no /)</label>
+            <input type="text" id="ppTrigger" placeholder="e.g. support" autocapitalize="none" required />
+          </div>
+          <div class="field" style="flex:1">
+            <label for="ppCategory">Category</label>
+            <select id="ppCategory" class="select-input">
+              <option value="Utility">Utility</option>
+              <option value="Support">Support</option>
+              <option value="Business">Business</option>
+              <option value="Group">Group</option>
+              <option value="Fun">Fun</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="ppDesc">Short Description</label>
+          <input type="text" id="ppDesc" placeholder="What does this command do?" required />
+        </div>
+        <div class="field">
+          <label for="ppResponse">Response Message (HTML + {name}, {botName})</label>
+          <textarea id="ppResponse" rows="4" placeholder="&lt;b&gt;Need Help, {name}?&lt;/b&gt;&#10;Contact our team anytime!" required></textarea>
+        </div>
+        <div class="field-inline">
+          <input type="text" id="ppBtnText" placeholder="Button Label (optional)" />
+          <input type="url" id="ppBtnUrl" placeholder="https://t.me/... (optional)" />
+        </div>
+        <button type="submit" id="ppSubmitBtn" class="btn btn-primary btn-full btn-lg">
+          <span data-icon="sparkles" data-ic-class="ic-sm"></span>
+          <span>Publish to Marketplace</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= LIST MY BOT IN DIRECTORY MODAL ================= -->
+  <div id="listBotModal" class="modal-backdrop hidden">
+    <div class="modal-card glass fade-up">
+      <div class="modal-header">
+        <div class="card-title-row">
+          <span data-icon="rocket" data-ic-class="ic-md text-cyan"></span>
+          <h3>List Your Bot in Marketplace</h3>
+        </div>
+        <button id="closeListBotModal" class="icon-btn" aria-label="Close"><span data-icon="x" data-ic-class="ic-sm"></span></button>
+      </div>
+      <form id="listBotForm" class="stack-form mt-16">
+        <div class="field">
+          <label for="lbBotSelect">Select Your Hosted Bot</label>
+          <select id="lbBotSelect" class="select-input" required></select>
+        </div>
+        <div class="field">
+          <label for="lbCategory">Bot Category</label>
+          <select id="lbCategory" class="select-input">
+            <option value="All-in-One">All-in-One</option>
+            <option value="Downloader">Downloader &amp; Media</option>
+            <option value="Group Mod">Group Moderation</option>
+            <option value="AI Studio">AI &amp; Generators</option>
+            <option value="Utility">Utility &amp; Tools</option>
+            <option value="Entertainment">Fun &amp; Community</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="lbTagline">Short Tagline (shown on Marketplace card)</label>
+          <textarea id="lbTagline" rows="3" placeholder="e.g. Fast YouTube, TikTok &amp; Facebook downloader with AI tools &amp; group auto-mod!" maxlength="140" required></textarea>
+        </div>
+        <button type="submit" id="lbSubmitBtn" class="btn btn-primary btn-full btn-lg">
+          <span data-icon="check-circle" data-ic-class="ic-sm"></span>
+          <span>Publish Bot Listing</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div id="toastStack" class="toast-stack"></div>
 
-  <script data-cfasync="false" src="/app.js?v=4.0.1"></script>
+  <script data-cfasync="false" src="/app.js?v=4.1.0"></script>
 </body>
 </html>

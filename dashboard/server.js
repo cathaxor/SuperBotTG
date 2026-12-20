@@ -5,6 +5,7 @@ const storage = require('../core/storage');
 const botManager = require('../core/botManager');
 const updater = require('../core/updater');
 const consoleHub = require('../core/consoleHub');
+const marketplace = require('../core/marketplace');
 const pkg = require('../package.json');
 
 const COOKIE_NAME = 'cathaxor_session';
@@ -546,6 +547,111 @@ function createDashboardApp() {
             console.error(`\x1b[31m[CONSOLE ERR]\x1b[0m ${err.message}`);
             res.status(500).json({ ok: false, error: err.message });
         }
+    });
+
+    // ==========================================
+    // 🧩 COMMAND MARKETPLACE & COMMUNITY BOT DIRECTORY
+    // ==========================================
+    const assertBotOwnership = (req, botId) => {
+        if (!botId) return { ok: true, bot: null };
+        const summary = botManager.getBotSummary(botId);
+        if (!summary) return { ok: false, status: 404, error: 'Selected bot not found.' };
+        if (req.user.role !== 'superadmin' && summary.ownerAccountId !== req.user.id) {
+            return { ok: false, status: 403, error: 'You do not have permission to modify this bot.' };
+        }
+        return { ok: true, bot: summary };
+    };
+
+    app.get('/api/marketplace', requireAuth, (req, res) => {
+        const botId = String(req.query.botId || '').trim();
+        const check = assertBotOwnership(req, botId);
+        if (!check.ok) return res.status(check.status).json({ ok: false, error: check.error });
+        res.json({ ok: true, ...marketplace.getCatalogForBot(botId || null, req.user) });
+    });
+
+    app.post('/api/marketplace/official/:pluginId/install', requireAuth, (req, res) => {
+        const botId = String(req.body?.botId || '').trim();
+        const check = assertBotOwnership(req, botId);
+        if (!check.ok) return res.status(check.status).json({ ok: false, error: check.error });
+        const result = marketplace.installOfficialPlugin(req.params.pluginId, botId || null);
+        if (!result.ok) return res.status(400).json(result);
+        res.json(result);
+    });
+
+    app.post('/api/marketplace/official/:pluginId/uninstall', requireAuth, (req, res) => {
+        const botId = String(req.body?.botId || '').trim();
+        const removeFromDisk = Boolean(req.body?.removeFromDisk) && req.user.role === 'superadmin';
+        const check = assertBotOwnership(req, botId);
+        if (!check.ok) return res.status(check.status).json({ ok: false, error: check.error });
+        const result = marketplace.uninstallOfficialPlugin(req.params.pluginId, botId || null, removeFromDisk);
+        if (!result.ok) return res.status(400).json(result);
+        res.json(result);
+    });
+
+    app.post('/api/marketplace/community', requireAuth, (req, res) => {
+        const result = marketplace.publishCommunityPack(req.user, req.body || {});
+        if (!result.ok) return res.status(400).json(result);
+        res.json(result);
+    });
+
+    app.post('/api/marketplace/community/:packId/install', requireAuth, (req, res) => {
+        const botId = String(req.body?.botId || '').trim();
+        if (!botId) return res.status(400).json({ ok: false, error: 'Deploy or select a bot first to install.' });
+        const check = assertBotOwnership(req, botId);
+        if (!check.ok) return res.status(check.status).json({ ok: false, error: check.error });
+        const result = marketplace.installCommunityPack(req.params.packId, botId);
+        if (!result.ok) return res.status(400).json(result);
+        res.json(result);
+    });
+
+    app.delete('/api/marketplace/community/:packId', requireAuth, (req, res) => {
+        const result = marketplace.deleteCommunityPack(req.params.packId, req.user);
+        if (!result.ok) return res.status(400).json(result);
+        res.json(result);
+    });
+
+    app.post('/api/marketplace/bots', requireAuth, (req, res) => {
+        const result = marketplace.listBotInDirectory(req.user, req.body || {});
+        if (!result.ok) return res.status(400).json(result);
+        res.json(result);
+    });
+
+    app.delete('/api/marketplace/bots/:botId', requireAuth, (req, res) => {
+        const result = marketplace.removeBotFromDirectory(req.params.botId, req.user);
+        if (!result.ok) return res.status(400).json(result);
+        res.json(result);
+    });
+
+    app.post('/api/marketplace/bots/:botId/feature', requireAuth, requireSuperadmin, (req, res) => {
+        const result = marketplace.toggleFeaturedBot(req.params.botId);
+        if (!result.ok) return res.status(400).json(result);
+        res.json(result);
+    });
+
+    // ==========================================
+    // 💻 WEB CODE STUDIO (SUPERADMIN ONLY — LIVE HOT-RELOAD)
+    // ==========================================
+    app.get('/api/studio/files', requireAuth, requireSuperadmin, (req, res) => {
+        res.json({ ok: true, files: marketplace.listStudioFiles() });
+    });
+
+    app.get('/api/studio/files/:name', requireAuth, requireSuperadmin, (req, res) => {
+        const result = marketplace.readStudioFile(req.params.name);
+        if (!result.ok) return res.status(404).json(result);
+        res.json(result);
+    });
+
+    app.post('/api/studio/files', requireAuth, requireSuperadmin, (req, res) => {
+        const { name, code } = req.body || {};
+        const result = marketplace.saveStudioFile(name, code);
+        if (!result.ok) return res.status(400).json(result);
+        res.json(result);
+    });
+
+    app.delete('/api/studio/files/:name', requireAuth, requireSuperadmin, (req, res) => {
+        const result = marketplace.deleteStudioFile(req.params.name);
+        if (!result.ok) return res.status(400).json(result);
+        res.json(result);
     });
 
     // Fallback to SPA index.html

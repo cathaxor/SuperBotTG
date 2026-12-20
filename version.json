@@ -1,13 +1,20 @@
 {
-  "version": "4.0.0",
+  "version": "4.1.0",
   "channel": "stable",
-  "news": "SuperBotTG v4.0.0 Final Production Release: Crisp White & Royal Blue zero-lag SaaS UI with smooth GPU micro-animations, Pterodactyl-style Full Live Console (stdout/stderr ANSI stream, live web traffic, CPU/RAM/Uptime telemetry & interactive command bar), Zero-Config Live Command Auto-Loader & Error Diagnostics, Bulletproof Mobile Dual Auth (Cookie + Bearer + Change Password), Live-Verified Multi-Engine Downloaders (YouTube v5, FB, TikTok, Spotify) with 5m timeouts, and Node 24 IPv4 Stability!",
+  "news": "SuperBotTG v4.1.0 Marketplace & Code Studio Release: 1-Click Official Plugin Marketplace (8 live-verified plugins: BD Prayer Times, Live Crypto USD/BDT, Currency FX, HackerNews, Giveaway, Stylish Fonts, Fun Pack, World Clocks), Community Command Packs (publish & install), Community Bot Directory (list, feature & launch hosted Telegram bots), Superadmin Web Code Studio (browser IDE with vm.Script syntax diagnostics & live hot-reload), upgraded Telegram /help UI, and zero-error NAT polling stability!",
   "repoUrl": "https://github.com/CATHAXOR/SuperBotTG",
   "changedFiles": [
     "package.json",
     "version.json",
+    "core/botManager.js",
+    "core/marketplace.js",
+    "commands/help.js",
+    "dashboard/server.js",
+    "dashboard/public/icons.js",
     "dashboard/public/index.html",
     "dashboard/public/style.css",
+    "dashboard/public/app.js",
+    "README.md",
     "README.bn.md"
   ]
 }

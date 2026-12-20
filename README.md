@@ -4,7 +4,7 @@
 
 **Modular Telegram Multi-Bot Platform & Modern Web Dashboard**
 
-[![Version](https://img.shields.io/badge/Version-v4.0.0%20Final-2563eb?style=for-the-badge)](https://github.com/CATHAXOR/SuperBotTG/releases/tag/v4.0.0)
+[![Version](https://img.shields.io/badge/Version-v4.1.0%20Marketplace-2563eb?style=for-the-badge)](https://github.com/CATHAXOR/SuperBotTG/releases/tag/v4.1.0)
 [![Node.js](https://img.shields.io/badge/Node.js-18%2B%20%7C%2024%20Ready-34d399?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org)
 [![License](https://img.shields.io/badge/License-MIT-818cf8?style=for-the-badge)](./LICENSE)
 
@@ -20,19 +20,25 @@
 
 ---
 
-**SuperBotTG** is a complete, production-ready Telegram Multi-Bot platform with a sleek **Obsidian Dark Glassmorphism Web Dashboard**. Self-host it freely on your VPS, Proxmox, or Pterodactyl Panel (Node.js 24) with zero license keys, or host unlimited customizable personal Sub-Bots for your community behind a Cloudflare Tunnel.
+**SuperBotTG** is a complete, production-ready Telegram Multi-Bot platform with a crisp **White & Royal Blue Web Dashboard**, built-in **Plugin & Bot Marketplace**, **Web Code Studio**, and **Pterodactyl-Style Live Console**. Self-host it freely on your VPS, Proxmox, or Pterodactyl Panel (Node.js 24) with zero license keys, or host unlimited customizable personal Sub-Bots for your community behind a Cloudflare Tunnel.
 
 ---
 
 ## ✨ Key Features
 
+### 🏪 Plugin & Bot Marketplace + Web Code Studio (NEW in v4.1)
+* **1-Click Official Plugin Store:** Install 8 live-verified plugins directly into any bot with instant hot-reload — **BD Prayer Times & Hijri**, **Live Crypto (USD/BDT)**, **Currency FX Converter**, **Tech News (HN)**, **Interactive Giveaways**, **Stylish Unicode Fonts**, **Fun Pack (Truth/Dare/8Ball/Love)**, and **World Clocks**.
+* **Community Command Packs:** Any user can publish reusable `/commands` with inline buttons to the Marketplace, and other bot owners can 1-click install them.
+* **Community Bot Directory:** Users can showcase & list their hosted Telegram bots in the Marketplace directory with live online status, command counts, Featured badges, and direct `Open Bot ↗` links.
+* **Web Code Studio (Superadmin IDE):** Browse, create, edit, syntax-check (`vm.Script`), delete, and live hot-reload `commands/*.js` modules right from the browser with zero downtime.
+
 ### 🤖 Multi-Bot Engine & Mobile-First Web Dashboard
 * **Unlimited Personal Sub-Bots:** Users register on the Web Dashboard and launch their own Telegram bot using just their **Telegram User ID** and **Bot Token** — zero license key required.
-* **Modern Icon-Driven UI:** Clean **Lucide SVG icons**, Obsidian dark glassmorphism, smooth animations, and a dedicated **mobile bottom navigation bar** & slide-over drawer.
+* **Crisp White & Royal Blue UI:** Self-hosted **SVG icons** (zero emojis, zero CDN lag), smooth 60fps animations, custom sidebar Bot Switcher, and a dedicated **mobile bottom navigation bar** & slide-over drawer.
+* **Pterodactyl-Style Full Live Console:** Real-time TrueColor ANSI stdout/stderr log streaming, live Web HTTP traffic logs, CPU/RAM/Uptime telemetry cards, and an interactive `container@superbottg:~$` command bar.
 * **Full Per-Bot Customization:** Custom Bot Name, Brand Footer, Group Welcome Message, Anti-Link protection, and Auto-Downloader toggles.
-* **Live Command Toggle Manager:** Auto-detects all 66+ live commands and lets bot owners enable/disable any command instantly (disabled commands also hide from `/help`).
+* **Live Command Toggle Manager:** Auto-detects all 94+ live commands and lets bot owners enable/disable any command instantly (disabled commands also hide from `/help`).
 * **Custom Command Builder:** Create custom `/commands` directly from the web UI with dynamic variables (`{name}`, `{username}`, `{uid}`, `{botName}`, `{date}`), photo URLs, and inline buttons.
-* **Live SSE Console Terminal:** Real-time color-coded bot logs with Cloudflare-safe 15-second keepalive heartbeats.
 * **AES-256-GCM Encrypted Token Storage:** Sub-bot tokens are encrypted immediately with `AES-256-GCM` and are never exposed in plaintext in APIs, logs, or backups.
 * **Isolated Per-Bot Data & Backup ZIP:** Every bot stores its own data in `data/bots/<botId>/` and supports 1-click isolated ZIP backups.
 

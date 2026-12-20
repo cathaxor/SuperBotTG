@@ -51,6 +51,19 @@ const COMMAND_META = {
     encode:     { cat: 'util',  level: 0, usage: '/encode', desc: 'Obfuscate an uploaded .js JavaScript file.', example: '/encode (then send .js)' },
     obfuscate:  { cat: 'util',  level: 0, usage: '/obfuscate <code>', desc: 'Obfuscate inline/replied JS code.', example: '/obfuscate console.log("hi")' },
 
+    // --- Marketplace Official Plugins (auto-appear when installed) ---
+    prayer:     { cat: 'util',  level: 0, usage: '/prayer [city]', desc: 'Live daily prayer times (Fajr–Isha) & Hijri date.', example: '/prayer Dhaka' },
+    crypto:     { cat: 'util',  level: 0, usage: '/crypto [coin]', desc: 'Live BTC, ETH, TON, SOL prices in USD & BDT.', example: '/crypto btc' },
+    rate:       { cat: 'util',  level: 0, usage: '/rate [amt] [from] [to]', desc: 'Live currency exchange converter (USD/BDT/EUR).', example: '/rate 100 USD BDT' },
+    technews:   { cat: 'util',  level: 0, usage: '/technews', desc: 'Top trending tech & developer stories (HackerNews).', example: '/technews' },
+    giveaway:   { cat: 'group', level: 0, usage: '/giveaway <prize>', desc: 'Host an interactive 1-click Join & Draw giveaway.', example: '/giveaway 1 Month VIP' },
+    font:       { cat: 'util',  level: 0, usage: '/font <text>', desc: 'Transform text into 6 stylish Unicode fonts.', example: '/font SuperBotTG' },
+    truth:      { cat: 'util',  level: 0, usage: '/truth', desc: 'Get a random fun Truth question for group games.', example: '/truth' },
+    dare:       { cat: 'util',  level: 0, usage: '/dare', desc: 'Get a random fun Dare challenge for group games.', example: '/dare' },
+    '8ball':    { cat: 'util',  level: 0, usage: '/8ball <question>', desc: 'Ask the Magic 8-Ball any yes/no question.', example: '/8ball Will it rain today?' },
+    love:       { cat: 'util',  level: 0, usage: '/love <name1> & <name2>', desc: 'Calculate fun love compatibility meter.', example: '/love Romeo & Juliet' },
+    time:       { cat: 'util',  level: 0, usage: '/time', desc: 'Live world clocks for Dhaka, London, NY, Tokyo & Makkah.', example: '/time' },
+
     // --- Group Management & Auto-Mod ---
     welcome:    { cat: 'group', level: 0, usage: '/welcome [on|off|text]', desc: 'Enable, disable, or customize group welcome.', example: '/welcome Welcome {name}!' },
     goodbye:    { cat: 'group', level: 0, usage: '/goodbye [on|off|text]', desc: 'Send auto farewell when a member leaves.', example: '/goodbye on' },
