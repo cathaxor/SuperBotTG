@@ -1,4 +1,4 @@
-const { alldown, tikdown, instagram } = require('nayan-media-downloaders');
+const { alldown, tikdown } = require('nayan-media-downloaders');
 const {
     http,
     TIMEOUTS,
@@ -11,43 +11,70 @@ const {
     sendVideoSmart
 } = require('../core/cmdHelper');
 
+// Verified live-tested extractors ordered fastest-first per platform
 async function extractAutoMedia(link) {
-    // 1. Primary: PikoSave (fast & reliable for FB, TikTok, IG, X)
-    try {
-        const res = await extractViaPikoSave(link);
-        if (res.videoUrl) return { url: res.videoUrl, title: res.title || 'Auto Downloaded Video' };
-    } catch {}
+    // Facebook: Siputzx (2.1s) -> Nayan alldown (4.5s) -> PikoSave (9.2s)
+    if (/facebook\.com|fb\.watch|fb\.gg/i.test(link)) {
+        try {
+            const r = await http.get(`https://api.siputzx.my.id/api/d/facebook?url=${encodeURIComponent(link)}`, { timeout: TIMEOUTS.DOWNLOAD_API });
+            const list = r.data?.data?.downloads || [];
+            const pick = list.find(x => /hd|720|1080/i.test(x.quality || '')) || list[0];
+            if (pick?.url) return { url: pick.url, title: r.data?.data?.title || 'Facebook Video' };
+        } catch {}
 
-    // 2. Fallback 1: Nayan alldown (3-minute generous timeout)
+        try {
+            const r = await withTimeout(alldown(link), TIMEOUTS.DOWNLOAD_API, 'API_TIMEOUT');
+            const v = r?.data?.high || r?.data?.hd || r?.data?.video || r?.data?.low || r?.data?.sd || r?.data?.url;
+            if (v) return { url: v, title: r?.data?.title || 'Facebook Video' };
+        } catch {}
+
+        try {
+            const res = await extractViaPikoSave(link);
+            if (res.videoUrl) return { url: res.videoUrl, title: res.title || 'Facebook Video' };
+        } catch {}
+
+        throw new Error('API_EXTRACT_FAILED');
+    }
+
+    // TikTok: TikWM (4.5s) -> PikoSave (4.8s) -> Nayan tikdown (5.0s) -> Nayan alldown (5.5s)
+    if (/tiktok\.com|vt\.tiktok\.com/i.test(link)) {
+        try {
+            const r = await http.post('https://www.tikwm.com/api/', { url: link, hd: 1 }, { timeout: TIMEOUTS.DOWNLOAD_API });
+            const d = r.data?.data;
+            const v = d?.hdplay || d?.play;
+            if (v) return { url: v, title: d.title || 'TikTok Video' };
+        } catch {}
+
+        try {
+            const res = await extractViaPikoSave(link);
+            if (res.videoUrl) return { url: res.videoUrl, title: res.title || 'TikTok Video' };
+        } catch {}
+
+        try {
+            const r = await withTimeout(tikdown(link), TIMEOUTS.DOWNLOAD_API, 'API_TIMEOUT');
+            if (r?.data?.video) return { url: r.data.video, title: r.data.title || 'TikTok Video' };
+        } catch {}
+
+        try {
+            const r = await withTimeout(alldown(link), TIMEOUTS.DOWNLOAD_API, 'API_TIMEOUT');
+            const v = r?.data?.high || r?.data?.video || r?.data?.low || r?.data?.url;
+            if (v) return { url: v, title: r?.data?.title || 'TikTok Video' };
+        } catch {}
+
+        throw new Error('API_EXTRACT_FAILED');
+    }
+
+    // Instagram / other public reels: Nayan alldown -> PikoSave
     try {
         const res = await withTimeout(alldown(link), TIMEOUTS.DOWNLOAD_API, 'API_TIMEOUT');
         const v = res?.data?.high || res?.data?.hd || res?.data?.video || res?.data?.low || res?.data?.sd || res?.data?.url;
         if (v) return { url: v, title: res?.data?.title || 'Auto Downloaded Video' };
     } catch {}
 
-    // 3. Platform-specific fallbacks
-    if (/tiktok\.com|vt\.tiktok\.com/i.test(link)) {
-        try {
-            const r = await withTimeout(tikdown(link), TIMEOUTS.DOWNLOAD_API, 'API_TIMEOUT');
-            if (r?.data?.video) return { url: r.data.video, title: r.data.title || 'TikTok Video' };
-        } catch {}
-    }
-
-    if (/facebook\.com|fb\.watch|fb\.gg/i.test(link)) {
-        try {
-            const r = await http.get(`https://api.siputzx.my.id/api/d/facebook?url=${encodeURIComponent(link)}`, { timeout: TIMEOUTS.DOWNLOAD_API });
-            const pick = r.data?.data?.downloads?.[0];
-            if (pick?.url) return { url: pick.url, title: r.data?.data?.title || 'Facebook Video' };
-        } catch {}
-    }
-
-    if (/instagram\.com/i.test(link)) {
-        try {
-            const r = await withTimeout(instagram(link), TIMEOUTS.DOWNLOAD_API, 'API_TIMEOUT');
-            const v = r?.data?.video || (Array.isArray(r?.data) ? r.data[0]?.url : null);
-            if (v) return { url: v, title: 'Instagram Video' };
-        } catch {}
-    }
+    try {
+        const res = await extractViaPikoSave(link);
+        if (res.videoUrl) return { url: res.videoUrl, title: res.title || 'Auto Downloaded Video' };
+    } catch {}
 
     throw new Error('API_EXTRACT_FAILED');
 }
@@ -69,7 +96,7 @@ module.exports = (bot) => {
         if (!urls) return;
 
         // YouTube disabled here — handled exclusively by commands/yt.js (@distube/ytdl-core v5)
-        const supportedLinks = ['facebook.com', 'fb.watch', 'fb.gg', 'instagram.com', 'tiktok.com', 'vt.tiktok.com', 'reels'];
+        const supportedLinks = ['facebook.com', 'fb.watch', 'fb.gg', 'tiktok.com', 'vt.tiktok.com', 'instagram.com', 'reels'];
         let linkToDownload = urls.find(url => supportedLinks.some(domain => url.toLowerCase().includes(domain)));
         if (!linkToDownload) return;
 

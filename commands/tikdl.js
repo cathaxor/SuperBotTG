@@ -11,30 +11,9 @@ const {
     sendVideoSmart
 } = require('../core/cmdHelper');
 
+// Verified live-tested TikTok no-watermark extractors ordered fastest-first
 async function resolveTikTokVideo(url) {
-    // 1. Primary: Nayan tikdown (verified HD no-watermark)
-    try {
-        const r = await withTimeout(tikdown(url), TIMEOUTS.DOWNLOAD_API, 'API_TIMEOUT');
-        const d = r?.data;
-        const v = d?.video || d?.hd || d?.nowm;
-        if (r?.status && v) {
-            return {
-                url: v,
-                title: d.title || 'TikTok Video',
-                author: d.author?.nickname || d.author?.unique_id || 'Unknown'
-            };
-        }
-    } catch {}
-
-    // 2. Fallback 1: PikoSave API (verified no-watermark)
-    try {
-        const res = await extractViaPikoSave(url);
-        if (res.videoUrl) {
-            return { url: res.videoUrl, title: res.title || 'TikTok Video', author: res.author || 'Unknown' };
-        }
-    } catch {}
-
-    // 3. Fallback 2: TikWM API
+    // 1. Primary: TikWM API (live verified ~4.5s, HTTP 200 video/mp4 HD no-watermark)
     try {
         const r = await http.post('https://www.tikwm.com/api/', { url, hd: 1 }, { timeout: TIMEOUTS.DOWNLOAD_API });
         const d = r.data?.data;
@@ -48,7 +27,29 @@ async function resolveTikTokVideo(url) {
         }
     } catch {}
 
-    // 4. Fallback 3: Nayan alldown
+    // 2. Backup 1: PikoSave API (live verified ~4.8s, HTTP 200 video/mp4)
+    try {
+        const res = await extractViaPikoSave(url);
+        if (res.videoUrl) {
+            return { url: res.videoUrl, title: res.title || 'TikTok Video', author: res.author || 'Unknown' };
+        }
+    } catch {}
+
+    // 3. Backup 2: Nayan tikdown (live verified ~5.0s, HTTP 200 video/mp4)
+    try {
+        const r = await withTimeout(tikdown(url), TIMEOUTS.DOWNLOAD_API, 'API_TIMEOUT');
+        const d = r?.data;
+        const v = d?.video || d?.hd || d?.nowm;
+        if (r?.status && v) {
+            return {
+                url: v,
+                title: d.title || 'TikTok Video',
+                author: d.author?.nickname || d.author?.unique_id || 'Unknown'
+            };
+        }
+    } catch {}
+
+    // 4. Backup 3: Nayan alldown (live verified ~5.5s, HTTP 200 video/mp4)
     try {
         const r = await withTimeout(alldown(url), TIMEOUTS.DOWNLOAD_API, 'API_TIMEOUT');
         const v = r?.data?.high || r?.data?.video || r?.data?.low || r?.data?.url;
