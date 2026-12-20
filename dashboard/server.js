@@ -22,7 +22,8 @@ function parseCookies(req) {
 }
 
 function setSessionCookie(req, res, token) {
-    const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
+    const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+    const isHttps = req.secure || forwardedProto === 'https';
     const parts = [
         `${COOKIE_NAME}=${encodeURIComponent(token)}`,
         'Path=/',
@@ -123,6 +124,13 @@ function createDashboardApp() {
         const user = auth.getAccountFromToken(cookies[COOKIE_NAME]);
         if (!user) return res.json({ ok: true, user: null });
         res.json({ ok: true, user });
+    });
+
+    app.post('/api/auth/change-password', requireAuth, (req, res) => {
+        const result = auth.changeAccountCredentials(req.user.id, req.body || {});
+        if (!result.ok) return res.status(400).json(result);
+        setSessionCookie(req, res, result.token);
+        res.json({ ok: true, user: result.user });
     });
 
     // ==========================================

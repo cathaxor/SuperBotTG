@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#060913" />
+  <meta name="theme-color" content="#050811" />
   <title>SuperBotTG Cloud — Telegram Multi-Bot Platform</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css?v=3.1.0" />
-  <script src="/icons.js?v=3.1.0"></script>
+  <link rel="stylesheet" href="/style.css?v=3.2.0" />
+  <script src="/icons.js?v=3.2.0"></script>
 </head>
 <body>
   <div class="bg-mesh" aria-hidden="true">
@@ -34,7 +34,7 @@
         <div class="hero-top-badges">
           <div class="version-chip">
             <span data-icon="zap" data-ic-class="ic-xs"></span>
-            <span>SuperBotTG v3.1</span>
+            <span>SuperBotTG v3.2</span>
           </div>
           <div class="live-pill">
             <span class="pulse-dot"></span>
@@ -69,7 +69,7 @@
           <div class="feat-card glass">
             <span class="feat-ic indigo"><span data-icon="layers" data-ic-class="ic-md"></span></span>
             <div>
-              <h4>85+ Smart Commands</h4>
+              <h4>94+ Smart Commands</h4>
               <p>Auto YT/Shorts DL, Auto-Kick Group Mod, Notes &amp; File Store.</p>
             </div>
           </div>
@@ -105,7 +105,7 @@
             <div class="logo-badge">
               <span data-icon="zap" data-ic-class="ic-lg"></span>
             </div>
-            <div>
+            <div class="min-w-0">
               <h2 id="authSiteTitle">SuperBotTG Cloud</h2>
               <p class="muted-sm">Access your personal bot control panel</p>
             </div>
@@ -114,56 +114,82 @@
           <div class="mobile-live-bar">
             <span class="pulse-dot"></span>
             <span id="mobileOnlineCount">42 Bots Active Now</span>
-            <span class="sep">•</span>
+            <span class="sep">&middot;</span>
             <span data-icon="shield-check" data-ic-class="ic-xs"></span>
             <span>AES-256 Encrypted</span>
           </div>
 
-          <div class="auth-tabs">
-            <button type="button" class="tab-btn active" data-auth-tab="login">Sign In</button>
-            <button type="button" class="tab-btn" data-auth-tab="register">Create Account</button>
+          <div class="auth-tabs" role="tablist">
+            <button type="button" class="tab-btn active" data-auth-tab="login" role="tab">Sign In</button>
+            <button type="button" class="tab-btn" data-auth-tab="register" role="tab">Create Account</button>
+          </div>
+
+          <!-- Inline Auth Error / Status Alert (Always visible above mobile keyboard) -->
+          <div id="authAlert" class="auth-alert hidden" role="alert">
+            <span data-icon="alert-circle" data-ic-class="ic-sm"></span>
+            <span id="authAlertText"></span>
           </div>
 
           <!-- Login Form -->
-          <form id="loginForm" class="auth-form">
+          <form id="loginForm" class="auth-form" novalidate>
             <div class="field">
               <label for="loginUser">Username</label>
               <div class="input-icon-wrap">
-                <span data-icon="user" data-ic-class="input-ic"></span>
-                <input type="text" id="loginUser" placeholder="Enter your username" autocomplete="username" required />
+                <span class="input-ic-slot"><span data-icon="user" data-ic-class="ic-sm"></span></span>
+                <input type="text" id="loginUser" placeholder="Enter your username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required />
               </div>
             </div>
             <div class="field">
               <label for="loginPass">Password</label>
               <div class="input-icon-wrap has-right">
-                <span data-icon="lock" data-ic-class="input-ic"></span>
+                <span class="input-ic-slot"><span data-icon="lock" data-ic-class="ic-sm"></span></span>
                 <input type="password" id="loginPass" placeholder="Enter your password" autocomplete="current-password" required />
                 <button type="button" class="pw-toggle" data-toggle-pw="loginPass" aria-label="Toggle Password">
                   <span data-icon="eye" data-ic-class="ic-sm"></span>
                 </button>
               </div>
             </div>
-            <button type="submit" class="btn btn-primary btn-full btn-lg">
+            <button type="submit" id="loginSubmitBtn" class="btn btn-primary btn-full btn-lg">
               <span>Sign In to Dashboard</span>
               <span data-icon="arrow-right" data-ic-class="ic-sm"></span>
             </button>
           </form>
 
           <!-- Register Form -->
-          <form id="registerForm" class="auth-form hidden">
+          <form id="registerForm" class="auth-form hidden" novalidate>
+            <div id="regPausedNotice" class="error-box hidden">
+              Registrations are currently paused by the server administrator.
+            </div>
             <div class="field">
-              <label for="regUser">Choose Username</label>
+              <div class="label-row">
+                <label for="regUser">Choose Username</label>
+                <span class="field-hint">3–24 chars (a-z, 0-9, _)</span>
+              </div>
               <div class="input-icon-wrap">
-                <span data-icon="at-sign" data-ic-class="input-ic"></span>
-                <input type="text" id="regUser" placeholder="e.g. cathaxor_dev" autocomplete="username" required />
+                <span class="input-ic-slot"><span data-icon="at-sign" data-ic-class="ic-sm"></span></span>
+                <input type="text" id="regUser" placeholder="e.g. cathaxor_dev" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="3" maxlength="24" required />
               </div>
             </div>
             <div class="field">
-              <label for="regPass">Choose Password</label>
+              <div class="label-row">
+                <label for="regPass">Choose Password</label>
+                <span id="pwStrengthLabel" class="field-hint">Min 6 characters</span>
+              </div>
               <div class="input-icon-wrap has-right">
-                <span data-icon="key-round" data-ic-class="input-ic"></span>
-                <input type="password" id="regPass" placeholder="Minimum 6 characters" autocomplete="new-password" required />
+                <span class="input-ic-slot"><span data-icon="key-round" data-ic-class="ic-sm"></span></span>
+                <input type="password" id="regPass" placeholder="Create a strong password" autocomplete="new-password" minlength="6" required />
                 <button type="button" class="pw-toggle" data-toggle-pw="regPass" aria-label="Toggle Password">
+                  <span data-icon="eye" data-ic-class="ic-sm"></span>
+                </button>
+              </div>
+              <div class="pw-meter" aria-hidden="true"><div id="pwStrengthBar" class="pw-meter-bar"></div></div>
+            </div>
+            <div class="field">
+              <label for="regPassConfirm">Confirm Password</label>
+              <div class="input-icon-wrap has-right">
+                <span class="input-ic-slot"><span data-icon="shield-check" data-ic-class="ic-sm"></span></span>
+                <input type="password" id="regPassConfirm" placeholder="Re-enter your password" autocomplete="new-password" minlength="6" required />
+                <button type="button" class="pw-toggle" data-toggle-pw="regPassConfirm" aria-label="Toggle Confirm Password">
                   <span data-icon="eye" data-ic-class="ic-sm"></span>
                 </button>
               </div>
@@ -179,7 +205,7 @@
               </label>
             </div>
 
-            <button type="submit" class="btn btn-primary btn-full btn-lg">
+            <button type="submit" id="regSubmitBtn" class="btn btn-primary btn-full btn-lg">
               <span data-icon="sparkles" data-ic-class="ic-sm"></span>
               <span>Create Free Account</span>
             </button>
@@ -205,8 +231,8 @@
         <div class="brand-mini">
           <span class="logo-sm"><span data-icon="zap" data-ic-class="ic-md"></span></span>
           <div class="min-w-0">
-            <div id="navSiteTitle" class="brand-name">SuperBotTG</div>
-            <div id="navUserBadge" class="user-role-pill">USER</div>
+            <div id="navSiteTitle" class="brand-name truncate">SuperBotTG</div>
+            <div id="navUserBadge" class="user-role-pill truncate">USER</div>
           </div>
         </div>
         <button id="closeSidebarBtn" class="icon-btn mobile-only" aria-label="Close Menu">
@@ -248,10 +274,16 @@
           <span data-icon="lock" data-ic-class="ic-xs"></span>
           <span>AES-256-GCM Protected</span>
         </div>
-        <button id="logoutBtn" class="btn btn-ghost btn-full">
-          <span data-icon="log-out" data-ic-class="ic-sm"></span>
-          <span>Sign Out</span>
-        </button>
+        <div class="sidebar-footer-actions">
+          <button id="openAccountModalBtn" class="btn btn-ghost btn-sm btn-full">
+            <span data-icon="key-round" data-ic-class="ic-sm"></span>
+            <span>Change Password</span>
+          </button>
+          <button id="logoutBtn" class="btn btn-danger btn-sm btn-full">
+            <span data-icon="log-out" data-ic-class="ic-sm"></span>
+            <span>Sign Out</span>
+          </button>
+        </div>
       </div>
     </aside>
 
@@ -272,7 +304,7 @@
             <span class="dot"></span>
             <span class="status-text">STOPPED</span>
           </span>
-          <button id="topNewBotBtn" class="btn btn-primary btn-sm">
+          <button id="topNewBotBtn" class="btn btn-primary btn-sm" aria-label="Add Sub-Bot">
             <span data-icon="plus" data-ic-class="ic-sm"></span>
             <span class="hide-xs">Add Sub-Bot</span>
           </button>
@@ -392,7 +424,7 @@
               <p class="muted-sm mt-6">Toggle any command On or Off instantly — disabled commands also hide from <code>/help</code>.</p>
             </div>
             <div class="input-icon-wrap search-box">
-              <span data-icon="search" data-ic-class="input-ic"></span>
+              <span class="input-ic-slot"><span data-icon="search" data-ic-class="ic-sm"></span></span>
               <input type="text" id="cmdSearchInput" placeholder="Search commands..." />
             </div>
           </div>
@@ -474,7 +506,7 @@
               </label>
               <label class="toggle-row">
                 <div>
-                  <strong>Auto Media Downloader (YouTube / Shorts / FB / IG / TikTok)</strong>
+                  <strong>Auto Media Downloader (YouTube / Shorts / FB / TikTok)</strong>
                   <div class="muted-sm">Automatically detect and download supported links sent directly in chat.</div>
                 </div>
                 <input type="checkbox" id="setAutoDl" class="switch" />
@@ -600,22 +632,38 @@
           </div>
         </div>
 
-        <div class="card glass mt-16">
-          <div class="card-title-row">
-            <span data-icon="megaphone" data-ic-class="ic-md text-amber"></span>
-            <h3>Global Maintenance / Load-Shedding Banner</h3>
+        <div class="two-col mt-16">
+          <div class="card glass">
+            <div class="card-title-row">
+              <span data-icon="megaphone" data-ic-class="ic-md text-amber"></span>
+              <h3>Global Maintenance / Load-Shedding Banner</h3>
+            </div>
+            <form id="siteNoticeForm" class="stack-form mt-12">
+              <div class="field-inline">
+                <input type="text" id="admSiteTitle" placeholder="Platform Title" />
+                <label class="mini-check"><input type="checkbox" id="admAllowReg" /> Allow Registrations</label>
+                <label class="mini-check"><input type="checkbox" id="admNoticeEnabled" /> Show Banner</label>
+              </div>
+              <div class="field">
+                <input type="text" id="admNoticeText" placeholder="Notice text displayed on login and dashboard..." />
+              </div>
+              <button type="submit" class="btn btn-primary btn-sm"><span data-icon="save" data-ic-class="ic-sm"></span><span>Save Platform Settings</span></button>
+            </form>
           </div>
-          <form id="siteNoticeForm" class="stack-form mt-12">
-            <div class="field-inline">
-              <input type="text" id="admSiteTitle" placeholder="Platform Title" />
-              <label class="mini-check"><input type="checkbox" id="admAllowReg" /> Allow Registrations</label>
-              <label class="mini-check"><input type="checkbox" id="admNoticeEnabled" /> Show Banner</label>
+
+          <div class="card glass">
+            <div class="card-title-row">
+              <span data-icon="key-round" data-ic-class="ic-md text-cyan"></span>
+              <h3>Superadmin Security &amp; Password</h3>
             </div>
-            <div class="field">
-              <input type="text" id="admNoticeText" placeholder="Notice text displayed on login and dashboard..." />
+            <p class="muted-sm mt-8">Change your Superadmin username or password instantly from here, or edit <code>ADMIN_PASSWORD</code> in <code>.env</code> and restart the server for emergency reset.</p>
+            <div class="btn-row mt-16">
+              <button type="button" id="admOpenPasswordBtn" class="btn btn-primary btn-sm">
+                <span data-icon="lock" data-ic-class="ic-sm"></span>
+                <span>Change Superadmin Password</span>
+              </button>
             </div>
-            <button type="submit" class="btn btn-primary btn-sm"><span data-icon="save" data-ic-class="ic-sm"></span><span>Save Platform Settings</span></button>
-          </form>
+          </div>
         </div>
 
         <div class="card glass mt-16">
@@ -703,15 +751,21 @@
       </div>
       <form id="createBotForm" class="stack-form mt-16">
         <div class="field">
-          <label>Your Telegram User ID (Owner UID)</label>
-          <input type="number" id="nbOwnerUid" placeholder="e.g. 123456789 (Get from @userinfobot)" required />
+          <label for="nbOwnerUid">Your Telegram User ID (Owner UID)</label>
+          <input type="number" id="nbOwnerUid" placeholder="e.g. 123456789 (Get from @userinfobot)" inputmode="numeric" required />
         </div>
         <div class="field">
-          <label>Bot Token (from @BotFather)</label>
-          <input type="password" id="nbToken" placeholder="123456789:AAH..." required />
+          <label for="nbToken">Bot Token (from @BotFather)</label>
+          <div class="input-icon-wrap has-right">
+            <span class="input-ic-slot"><span data-icon="key-round" data-ic-class="ic-sm"></span></span>
+            <input type="password" id="nbToken" placeholder="123456789:AAH..." required />
+            <button type="button" class="pw-toggle" data-toggle-pw="nbToken" aria-label="Toggle Bot Token">
+              <span data-icon="eye" data-ic-class="ic-sm"></span>
+            </button>
+          </div>
         </div>
         <div class="field">
-          <label>Custom Bot Name (optional)</label>
+          <label for="nbName">Custom Bot Name (optional)</label>
           <input type="text" id="nbName" placeholder="e.g. My Personal Bot" />
         </div>
 
@@ -732,9 +786,72 @@
     </div>
   </div>
 
+  <!-- ================= ACCOUNT & PASSWORD SECURITY MODAL ================= -->
+  <div id="accountModal" class="modal-backdrop hidden">
+    <div class="modal-card glass fade-up">
+      <div class="modal-header">
+        <div class="card-title-row">
+          <span data-icon="key-round" data-ic-class="ic-md text-cyan"></span>
+          <h3>Account &amp; Password Security</h3>
+        </div>
+        <button id="closeAccountModal" class="icon-btn" aria-label="Close"><span data-icon="x" data-ic-class="ic-sm"></span></button>
+      </div>
+      <div id="accountModalAlert" class="auth-alert hidden mt-12" role="alert">
+        <span data-icon="alert-circle" data-ic-class="ic-sm"></span>
+        <span id="accountModalAlertText"></span>
+      </div>
+      <form id="changePasswordForm" class="stack-form mt-16" novalidate>
+        <div class="field">
+          <label for="cpCurrentPass">Current Password</label>
+          <div class="input-icon-wrap has-right">
+            <span class="input-ic-slot"><span data-icon="lock" data-ic-class="ic-sm"></span></span>
+            <input type="password" id="cpCurrentPass" placeholder="Enter your current password" autocomplete="current-password" required />
+            <button type="button" class="pw-toggle" data-toggle-pw="cpCurrentPass" aria-label="Toggle Current Password">
+              <span data-icon="eye" data-ic-class="ic-sm"></span>
+            </button>
+          </div>
+        </div>
+        <div class="field">
+          <div class="label-row">
+            <label for="cpNewUser">New Username (optional)</label>
+            <span class="field-hint">Leave blank to keep current</span>
+          </div>
+          <div class="input-icon-wrap">
+            <span class="input-ic-slot"><span data-icon="user" data-ic-class="ic-sm"></span></span>
+            <input type="text" id="cpNewUser" placeholder="New username (3–24 chars)" autocapitalize="none" autocorrect="off" spellcheck="false" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="cpNewPass">New Password</label>
+          <div class="input-icon-wrap has-right">
+            <span class="input-ic-slot"><span data-icon="key-round" data-ic-class="ic-sm"></span></span>
+            <input type="password" id="cpNewPass" placeholder="Minimum 6 characters" autocomplete="new-password" minlength="6" />
+            <button type="button" class="pw-toggle" data-toggle-pw="cpNewPass" aria-label="Toggle New Password">
+              <span data-icon="eye" data-ic-class="ic-sm"></span>
+            </button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="cpConfirmPass">Confirm New Password</label>
+          <div class="input-icon-wrap has-right">
+            <span class="input-ic-slot"><span data-icon="shield-check" data-ic-class="ic-sm"></span></span>
+            <input type="password" id="cpConfirmPass" placeholder="Re-enter new password" autocomplete="new-password" minlength="6" />
+            <button type="button" class="pw-toggle" data-toggle-pw="cpConfirmPass" aria-label="Toggle Confirm Password">
+              <span data-icon="eye" data-ic-class="ic-sm"></span>
+            </button>
+          </div>
+        </div>
+        <button type="submit" id="cpSubmitBtn" class="btn btn-primary btn-full btn-lg">
+          <span data-icon="save" data-ic-class="ic-sm"></span>
+          <span>Update Credentials</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="/app.js?v=3.1.0"></script>
+  <script src="/app.js?v=3.2.0"></script>
 </body>
 </html>

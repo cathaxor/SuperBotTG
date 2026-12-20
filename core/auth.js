@@ -33,22 +33,43 @@ function updateSiteSettings(patch) {
     return updated;
 }
 
-// Auto-create initial Superadmin account from .env if missing
+function getEnvAdminDigest() {
+    return crypto
+        .createHash('sha256')
+        .update(`${String(config.web.adminUsername || '').trim().toLowerCase()}:${String(config.web.adminPassword || '')}`)
+        .digest('hex');
+}
+
+// Auto-create initial Superadmin account from .env AND sync whenever .env ADMIN_USERNAME / ADMIN_PASSWORD changes
 function ensureSuperadmin() {
     const accounts = getAccounts();
-    const hasAdmin = accounts.some(a => a.role === 'superadmin');
-    if (!hasAdmin) {
+    const envDigest = getEnvAdminDigest();
+    const existing = accounts.find(a => a.role === 'superadmin');
+
+    if (!existing) {
         accounts.push({
             id: 'acc_superadmin',
             username: config.web.adminUsername.toLowerCase(),
             displayName: config.web.adminUsername,
             passwordHash: hashPassword(config.web.adminPassword),
+            envSyncDigest: envDigest,
             role: 'superadmin',
             banned: false,
             agreedTerms: true,
             agreedAt: new Date().toISOString(),
             createdAt: new Date().toISOString()
         });
+        saveAccounts(accounts);
+        return;
+    }
+
+    // If Superadmin changed ADMIN_USERNAME or ADMIN_PASSWORD inside .env, sync it cleanly on restart
+    if (existing.envSyncDigest !== envDigest) {
+        existing.username = config.web.adminUsername.toLowerCase();
+        existing.displayName = config.web.adminUsername;
+        existing.passwordHash = hashPassword(config.web.adminPassword);
+        existing.envSyncDigest = envDigest;
+        existing.updatedAt = new Date().toISOString();
         saveAccounts(accounts);
     }
 }
@@ -68,22 +89,23 @@ function registerAccount({ username, password, agreedTerms }) {
     const lowerUser = cleanUser.toLowerCase();
 
     if (!/^[a-zA-Z0-9_]{3,24}$/.test(cleanUser)) {
-        return { ok: false, error: 'Username must be 3–24 characters (letters, numbers, underscore only).' };
+        return { ok: false, error: 'Username must be 3–24 characters (letters, numbers, underscore only — no spaces).' };
     }
-    if (!password || String(password).length < 6) {
-        return { ok: false, error: 'Password must be at least 6 characters long.' };
+    const cleanPass = String(password || '');
+    if (cleanPass.length < 6 || cleanPass.length > 128) {
+        return { ok: false, error: 'Password must be 6–128 characters long.' };
     }
 
     const accounts = getAccounts();
     if (accounts.some(a => a.username === lowerUser)) {
-        return { ok: false, error: 'This username is already taken.' };
+        return { ok: false, error: 'This username is already taken. Try another one.' };
     }
 
     const account = {
         id: 'acc_' + crypto.randomBytes(6).toString('hex'),
         username: lowerUser,
         displayName: cleanUser,
-        passwordHash: hashPassword(password),
+        passwordHash: hashPassword(cleanPass),
         role: 'user',
         banned: false,
         agreedTerms: true,
@@ -100,10 +122,15 @@ function registerAccount({ username, password, agreedTerms }) {
 
 function loginAccount({ username, password }) {
     const lowerUser = String(username || '').trim().toLowerCase();
+    const cleanPass = String(password || '');
+    if (!lowerUser || !cleanPass) {
+        return { ok: false, error: 'Please enter both username and password.' };
+    }
+
     const accounts = getAccounts();
     const account = accounts.find(a => a.username === lowerUser);
 
-    if (!account || !verifyPassword(password, account.passwordHash)) {
+    if (!account || !verifyPassword(cleanPass, account.passwordHash)) {
         return { ok: false, error: 'Invalid username or password.' };
     }
     if (account.banned) {
@@ -112,6 +139,53 @@ function loginAccount({ username, password }) {
 
     const token = signSession({ id: account.id, username: account.username, role: account.role });
     return { ok: true, token, user: sanitizeAccount(account) };
+}
+
+function changeAccountCredentials(accountId, { currentPassword, newPassword, newUsername }) {
+    const accounts = getAccounts();
+    const acc = accounts.find(a => a.id === accountId);
+    if (!acc) return { ok: false, error: 'Account not found.' };
+
+    if (!verifyPassword(String(currentPassword || ''), acc.passwordHash)) {
+        return { ok: false, error: 'Current password is incorrect.' };
+    }
+
+    let changed = false;
+
+    if (newUsername !== undefined && String(newUsername).trim() !== '') {
+        const cleanUser = String(newUsername).trim();
+        const lowerUser = cleanUser.toLowerCase();
+        if (!/^[a-zA-Z0-9_]{3,24}$/.test(cleanUser)) {
+            return { ok: false, error: 'Username must be 3–24 characters (letters, numbers, underscore only).' };
+        }
+        if (lowerUser !== acc.username && accounts.some(a => a.username === lowerUser && a.id !== acc.id)) {
+            return { ok: false, error: 'This username is already taken.' };
+        }
+        acc.username = lowerUser;
+        acc.displayName = cleanUser;
+        changed = true;
+    }
+
+    if (newPassword !== undefined && String(newPassword) !== '') {
+        const pw = String(newPassword);
+        if (pw.length < 6 || pw.length > 128) {
+            return { ok: false, error: 'New password must be 6–128 characters long.' };
+        }
+        acc.passwordHash = hashPassword(pw);
+        // Preserve current .env digest so Web UI password persists across restarts until .env itself is edited
+        if (acc.role === 'superadmin') acc.envSyncDigest = getEnvAdminDigest();
+        changed = true;
+    }
+
+    if (!changed) {
+        return { ok: false, error: 'Enter a new password or username to update.' };
+    }
+
+    acc.updatedAt = new Date().toISOString();
+    saveAccounts(accounts);
+
+    const token = signSession({ id: acc.id, username: acc.username, role: acc.role });
+    return { ok: true, token, user: sanitizeAccount(acc) };
 }
 
 function getAccountFromToken(token) {
@@ -151,6 +225,7 @@ function setAccountBanned(accountId, banned) {
 module.exports = {
     registerAccount,
     loginAccount,
+    changeAccountCredentials,
     getAccountFromToken,
     listAllAccounts,
     setAccountBanned,

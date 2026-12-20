@@ -5,6 +5,7 @@
     activeBotId: null,
     activePanel: 'overview',
     eventSource: null,
+    allowRegistration: true,
     displayActiveBots: 38 + Math.floor(Math.random() * 14) // starts naturally between 38-51
   };
 
@@ -32,7 +33,22 @@
     el.className = `toast ${type}`;
     el.innerHTML = `${ic(type === 'err' ? 'alert-circle' : 'check-circle', 'ic-sm')}<span>${esc(msg)}</span>`;
     $('toastStack').appendChild(el);
-    setTimeout(() => el.remove(), 3400);
+    setTimeout(() => el.remove(), 3500);
+  }
+
+  function showInlineAlert(boxId, textId, msg, type = 'err') {
+    const box = $(boxId);
+    const txt = $(textId);
+    if (!box || !txt) return;
+    if (!msg) {
+      box.classList.add('hidden');
+      box.classList.remove('ok');
+      txt.textContent = '';
+      return;
+    }
+    txt.textContent = msg;
+    box.classList.toggle('ok', type === 'ok');
+    box.classList.remove('hidden');
   }
 
   async function api(url, opts = {}) {
@@ -51,10 +67,9 @@
 
   // ==========================================
   // 🎲 DYNAMIC FLUCTUATING ACTIVE BOTS COUNTER (Login/Landing)
-  // Smoothly fluctuates between 28 and 56 active bots
   // ==========================================
   function updatePublicActiveCounter() {
-    const delta = Math.floor(Math.random() * 7) - 3; // -3 to +3 step
+    const delta = Math.floor(Math.random() * 7) - 3;
     let next = state.displayActiveBots + delta;
     if (next < 28) next = 29 + Math.floor(Math.random() * 5);
     if (next > 56) next = 51 - Math.floor(Math.random() * 5);
@@ -71,7 +86,7 @@
   }
 
   // ==========================================
-  // 👁️ PASSWORD VISIBILITY TOGGLES
+  // 👁️ PASSWORD VISIBILITY TOGGLES & STRENGTH METER
   // ==========================================
   document.querySelectorAll('[data-toggle-pw]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -80,7 +95,51 @@
       const showing = input.type === 'text';
       input.type = showing ? 'password' : 'text';
       btn.innerHTML = ic(showing ? 'eye' : 'eye-off', 'ic-sm');
+      input.focus();
     });
+  });
+
+  if ($('regPass')) {
+    $('regPass').addEventListener('input', () => {
+      const val = $('regPass').value || '';
+      const bar = $('pwStrengthBar');
+      const lbl = $('pwStrengthLabel');
+      if (!val) {
+        bar.style.width = '0%';
+        lbl.textContent = 'Min 6 characters';
+        lbl.style.color = '';
+        return;
+      }
+      let score = 0;
+      if (val.length >= 6) score++;
+      if (val.length >= 10) score++;
+      if (/[A-Z]/.test(val) && /[a-z]/.test(val)) score++;
+      if (/\d/.test(val)) score++;
+      if (/[^a-zA-Z0-9]/.test(val)) score++;
+
+      if (val.length < 6 || score <= 1) {
+        bar.style.width = '28%';
+        bar.style.background = '#f87171';
+        lbl.textContent = 'Too short / Weak';
+        lbl.style.color = '#fca5a5';
+      } else if (score <= 3) {
+        bar.style.width = '64%';
+        bar.style.background = '#fbbf24';
+        lbl.textContent = 'Good password';
+        lbl.style.color = '#fcd34d';
+      } else {
+        bar.style.width = '100%';
+        bar.style.background = '#34d399';
+        lbl.textContent = 'Strong password';
+        lbl.style.color = '#6ee7b7';
+      }
+    });
+  }
+
+  // Clear inline auth errors as soon as user starts typing again
+  ['loginUser', 'loginPass', 'regUser', 'regPass', 'regPassConfirm', 'regAgree'].forEach(id => {
+    const el = $(id);
+    if (el) el.addEventListener('input', () => showInlineAlert('authAlert', 'authAlertText', ''));
   });
 
   // ==========================================
@@ -90,8 +149,15 @@
     try {
       const data = await api('/api/site');
       const site = data.site;
+      state.allowRegistration = site.allowRegistration !== false;
       $('authSiteTitle').textContent = site.siteTitle || 'SuperBotTG Cloud';
       $('navSiteTitle').textContent = site.siteTitle || 'SuperBotTG';
+      if ($('regPausedNotice')) {
+        $('regPausedNotice').classList.toggle('hidden', state.allowRegistration);
+      }
+      if ($('regSubmitBtn')) {
+        $('regSubmitBtn').disabled = !state.allowRegistration;
+      }
       if (site.noticeEnabled && site.noticeText) {
         $('globalNoticeText').textContent = site.noticeText;
         $('globalNotice').classList.remove('hidden');
@@ -120,6 +186,7 @@
 
   async function enterDashboard(user) {
     state.user = user;
+    showInlineAlert('authAlert', 'authAlertText', '');
     $('authView').classList.add('hidden');
     $('appView').classList.remove('hidden');
     $('navUserBadge').textContent = `${user.displayName} • ${user.role.toUpperCase()}`;
@@ -134,6 +201,7 @@
       document.querySelectorAll('[data-auth-tab]').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       const tab = btn.dataset.authTab;
+      showInlineAlert('authAlert', 'authAlertText', '');
       $('loginForm').classList.toggle('hidden', tab !== 'login');
       $('registerForm').classList.toggle('hidden', tab !== 'register');
     });
@@ -141,30 +209,83 @@
 
   $('loginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
+    showInlineAlert('authAlert', 'authAlertText', '');
+
+    const username = ($('loginUser').value || '').trim();
+    const password = $('loginPass').value || '';
+    if (!username || !password) {
+      showInlineAlert('authAlert', 'authAlertText', 'Please enter both username and password.');
+      return;
+    }
+
+    const btn = $('loginSubmitBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span>Signing In...</span>';
     try {
       const data = await api('/api/auth/login', {
         method: 'POST',
-        body: { username: $('loginUser').value, password: $('loginPass').value }
+        body: { username, password }
       });
       toast('Welcome back!');
+      $('loginForm').reset();
       enterDashboard(data.user);
-    } catch (err) { toast(err.message, 'err'); }
+    } catch (err) {
+      showInlineAlert('authAlert', 'authAlertText', err.message);
+      toast(err.message, 'err');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = `<span>Sign In to Dashboard</span>${ic('arrow-right', 'ic-sm')}`;
+    }
   });
 
   $('registerForm').addEventListener('submit', async (e) => {
     e.preventDefault();
+    showInlineAlert('authAlert', 'authAlertText', '');
+
+    const username = ($('regUser').value || '').trim();
+    const password = $('regPass').value || '';
+    const confirmPw = $('regPassConfirm').value || '';
+    const agreedTerms = $('regAgree').checked;
+
+    if (!/^[a-zA-Z0-9_]{3,24}$/.test(username)) {
+      showInlineAlert('authAlert', 'authAlertText', 'Username must be 3–24 characters using only letters, numbers, and underscore (_).');
+      $('regUser').focus();
+      return;
+    }
+    if (password.length < 6) {
+      showInlineAlert('authAlert', 'authAlertText', 'Password must be at least 6 characters long.');
+      $('regPass').focus();
+      return;
+    }
+    if (password !== confirmPw) {
+      showInlineAlert('authAlert', 'authAlertText', 'Passwords do not match. Please re-enter carefully.');
+      $('regPassConfirm').focus();
+      return;
+    }
+    if (!agreedTerms) {
+      showInlineAlert('authAlert', 'authAlertText', 'Please tick the Security & Self-Hosted Agreement checkbox to continue.');
+      return;
+    }
+
+    const btn = $('regSubmitBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span>Creating Account...</span>';
     try {
       const data = await api('/api/auth/register', {
         method: 'POST',
-        body: {
-          username: $('regUser').value,
-          password: $('regPass').value,
-          agreedTerms: $('regAgree').checked
-        }
+        body: { username, password, agreedTerms }
       });
       toast('Account created successfully!');
+      $('registerForm').reset();
+      if ($('pwStrengthBar')) $('pwStrengthBar').style.width = '0%';
       enterDashboard(data.user);
-    } catch (err) { toast(err.message, 'err'); }
+    } catch (err) {
+      showInlineAlert('authAlert', 'authAlertText', err.message);
+      toast(err.message, 'err');
+    } finally {
+      btn.disabled = !state.allowRegistration;
+      btn.innerHTML = `${ic('sparkles', 'ic-sm')}<span>Create Free Account</span>`;
+    }
   });
 
   $('logoutBtn').addEventListener('click', async () => {
@@ -177,6 +298,71 @@
     $('appView').classList.add('hidden');
     $('authView').classList.remove('hidden');
     toast('Signed out.');
+  });
+
+  // ==========================================
+  // 🔐 ACCOUNT & CHANGE PASSWORD MODAL
+  // ==========================================
+  function openAccountModal() {
+    closeSidebar();
+    showInlineAlert('accountModalAlert', 'accountModalAlertText', '');
+    $('changePasswordForm').reset();
+    $('accountModal').classList.remove('hidden');
+  }
+  function closeAccountModal() {
+    $('accountModal').classList.add('hidden');
+  }
+
+  $('openAccountModalBtn').addEventListener('click', openAccountModal);
+  if ($('admOpenPasswordBtn')) $('admOpenPasswordBtn').addEventListener('click', openAccountModal);
+  $('closeAccountModal').addEventListener('click', closeAccountModal);
+  $('accountModal').addEventListener('click', (e) => { if (e.target === $('accountModal')) closeAccountModal(); });
+
+  $('changePasswordForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    showInlineAlert('accountModalAlert', 'accountModalAlertText', '');
+
+    const currentPassword = $('cpCurrentPass').value || '';
+    const newUsername = ($('cpNewUser').value || '').trim();
+    const newPassword = $('cpNewPass').value || '';
+    const confirmPass = $('cpConfirmPass').value || '';
+
+    if (!currentPassword) {
+      showInlineAlert('accountModalAlert', 'accountModalAlertText', 'Please enter your current password.');
+      return;
+    }
+    if (!newUsername && !newPassword) {
+      showInlineAlert('accountModalAlert', 'accountModalAlertText', 'Enter a new password or new username to update.');
+      return;
+    }
+    if (newPassword && newPassword.length < 6) {
+      showInlineAlert('accountModalAlert', 'accountModalAlertText', 'New password must be at least 6 characters long.');
+      return;
+    }
+    if (newPassword && newPassword !== confirmPass) {
+      showInlineAlert('accountModalAlert', 'accountModalAlertText', 'New password and confirmation do not match.');
+      return;
+    }
+
+    const btn = $('cpSubmitBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span>Updating...</span>';
+    try {
+      const data = await api('/api/auth/change-password', {
+        method: 'POST',
+        body: { currentPassword, newUsername, newPassword }
+      });
+      state.user = data.user;
+      $('navUserBadge').textContent = `${data.user.displayName} • ${data.user.role.toUpperCase()}`;
+      toast('Account credentials updated successfully!');
+      closeAccountModal();
+    } catch (err) {
+      showInlineAlert('accountModalAlert', 'accountModalAlertText', err.message);
+      toast(err.message, 'err');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = `${ic('save', 'ic-sm')}<span>Update Credentials</span>`;
+    }
   });
 
   // ==========================================
@@ -348,7 +534,7 @@
   // ==========================================
   // 🚀 CREATE SUB-BOT MODAL
   // ==========================================
-  const openModal = () => $('newBotModal').classList.remove('hidden');
+  const openModal = () => { closeSidebar(); $('newBotModal').classList.remove('hidden'); };
   const closeModal = () => $('newBotModal').classList.add('hidden');
 
   $('openNewBotModalBtn').addEventListener('click', openModal);
