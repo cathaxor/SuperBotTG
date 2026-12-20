@@ -58,7 +58,7 @@ module.exports = {
     github: {
         repo: process.env.GITHUB_REPO || 'CATHAXOR/SuperBotTG',
         branch: process.env.GITHUB_BRANCH || 'main',
-        gbanUrl: process.env.GBAN_URL || 'https://raw.githubusercontent.com/abdullarahaman/gbantg/main/banlist.json'
+        gbanUrl: process.env.GBAN_URL || 'https://raw.githubusercontent.com/CATHAXOR/gbantg/main/banlist.json'
     },
 
     imgbb: {

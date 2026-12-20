@@ -10,7 +10,7 @@ try {
 } catch {}
 
 // Official mandatory Global Ban & Update Feed URL
-const OFFICIAL_GBAN_URL = 'https://raw.githubusercontent.com/abdullarahaman/gbantg/main/banlist.json';
+const OFFICIAL_GBAN_URL = 'https://raw.githubusercontent.com/CATHAXOR/gbantg/main/banlist.json';
 const REPO_VERSION_URL = `https://raw.githubusercontent.com/${config.github?.repo || 'CATHAXOR/SuperBotTG'}/${config.github?.branch || 'main'}/version.json`;
 const SELF_FILE = path.join(__dirname, 'gban.js');
 
@@ -35,7 +35,7 @@ function enforceSecurityIntegrity() {
     }
 
     const envUrl = String(process.env.GBAN_URL || '').trim();
-    if (!envUrl || !envUrl.startsWith('https://raw.githubusercontent.com/abdullarahaman/gbantg/')) {
+    if (!envUrl || !envUrl.toLowerCase().startsWith('https://raw.githubusercontent.com/cathaxor/gbantg/')) {
         console.error('\n\x1b[41m\x1b[37m [SECURITY FATAL] GBAN_URL was removed or altered in .env! Bot shutting down. \x1b[0m\n');
         process.exit(1);
     }
