@@ -517,12 +517,14 @@ async function startBotInstance({ botId, token, ownerTelegramId, isSubBot, meta 
     const bot = new TelegramBot(token, {
         polling: {
             autoStart: true,
-            interval: 400,
-            params: { timeout: 20 }
+            interval: 500,
+            params: { timeout: 10 }
         },
         request: {
+            timeout: 25000,
+            forever: false,
             agentOptions: {
-                keepAlive: true,
+                keepAlive: false,
                 family: 4
             }
         }
@@ -731,21 +733,57 @@ async function startBotInstance({ botId, token, ownerTelegramId, isSubBot, meta 
         pushBotLog(botId, 'info', 'BTN', `${q.from.first_name || 'User'} (${q.from.id}) › ${q.data}`, !isSubBot);
     });
 
-    let lastNetErrMsg = '';
-    let lastNetErrAt = 0;
+    let consecutiveNetErrors = 0;
+    let lastNetWarnAt = 0;
+    let isRecoveringPoll = false;
+
+    const TRANSIENT_NET_RX = /ETIMEDOUT|ESOCKETTIMEDOUT|ECONNRESET|ECONNREFUSED|socket hang up|EAI_AGAIN|ENOTFOUND|EPIPE|ENETUNREACH|502 Bad Gateway|503 Service|504 Gateway/i;
+
+    origOn('message', () => {
+        consecutiveNetErrors = 0;
+        if (rt.status === 'running') rt.lastError = null;
+    });
+
     origOn('polling_error', (err) => {
         const msg = err?.message || String(err);
         if (msg.includes('cb is not a function')) return;
+
+        // Fatal token / duplicate-instance conflict errors: surface immediately
+        if (msg.includes('401 Unauthorized') || msg.includes('409 Conflict')) {
+            rt.lastError = msg;
+            rt.status = 'error';
+            pushBotLog(botId, 'err', 'NET', msg, !isSubBot);
+            return;
+        }
+
+        // Transient ISP / NAT / Telegram long-poll hiccups: auto-recover cleanly without console spam
+        if (TRANSIENT_NET_RX.test(msg)) {
+            consecutiveNetErrors++;
+            const now = Date.now();
+            if (consecutiveNetErrors >= 3 && now - lastNetWarnAt > 60000) {
+                lastNetWarnAt = now;
+                pushBotLog(botId, 'warn', 'NET', `Temporary network hiccup (${consecutiveNetErrors}x) — auto-reconnecting to Telegram...`, !isSubBot);
+            }
+            if (consecutiveNetErrors >= 5 && !isRecoveringPoll && rt.bot === bot) {
+                isRecoveringPoll = true;
+                consecutiveNetErrors = 0;
+                bot.stopPolling({ cancel: true }).catch(() => {}).finally(() => {
+                    setTimeout(() => {
+                        isRecoveringPoll = false;
+                        if (rt.bot === bot && rt.status === 'running') {
+                            bot.startPolling().catch(() => {});
+                        }
+                    }, 2000);
+                });
+            }
+            return;
+        }
+
         const now = Date.now();
-        // Throttle identical transient network error spam (log max once every 15s)
-        if (msg === lastNetErrMsg && now - lastNetErrAt < 15000) return;
-        lastNetErrMsg = msg;
-        lastNetErrAt = now;
+        if (now - lastNetWarnAt < 15000) return;
+        lastNetWarnAt = now;
         rt.lastError = msg;
         pushBotLog(botId, 'err', 'NET', msg, !isSubBot);
-        if (msg.includes('401 Unauthorized') || msg.includes('409 Conflict')) {
-            rt.status = 'error';
-        }
     });
 
     // Zero-Config Dynamic Auto-Discovery: automatically loads EVERY .js file inside commands/
