@@ -104,8 +104,19 @@ async function isGloballyBanned(userId) {
     return banList.includes(Number(userId));
 }
 
+function isRemoteNewer(remote, local) {
+    const parse = (v) => String(v || '0').replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+    const r = parse(remote);
+    const l = parse(local);
+    for (let i = 0; i < Math.max(r.length, l.length); i++) {
+        if ((r[i] || 0) > (l[i] || 0)) return true;
+        if ((r[i] || 0) < (l[i] || 0)) return false;
+    }
+    return false;
+}
+
 function printUpdateWarningIfAvailable() {
-    if (!remoteVersion || remoteVersion === localVersion) return;
+    if (!remoteVersion || !isRemoteNewer(remoteVersion, localVersion)) return;
 
     const y = '\x1b[33m';
     const c = '\x1b[36m';
@@ -167,7 +178,7 @@ function getUpdateStatus() {
     return {
         localVersion,
         remoteVersion,
-        updateAvailable: remoteVersion !== localVersion,
+        updateAvailable: isRemoteNewer(remoteVersion, localVersion),
         news: newsMessage,
         changedFiles,
         repoUrl,

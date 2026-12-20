@@ -1,3 +1,9 @@
+// Force IPv4-first & disable Node 20+/24+ Happy Eyeballs autoSelectFamily (fixes EFATAL: AggregateError on Docker/Pterodactyl)
+const dns = require('dns');
+const net = require('net');
+if (typeof dns.setDefaultResultOrder === 'function') dns.setDefaultResultOrder('ipv4first');
+if (typeof net.setDefaultAutoSelectFamily === 'function') net.setDefaultAutoSelectFamily(false);
+
 // Start full stdout/stderr ANSI capture FIRST so startup banner & all logs stream to Web Console
 const consoleHub = require('./core/consoleHub');
 consoleHub.initConsoleCapture();

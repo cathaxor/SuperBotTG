@@ -14,6 +14,17 @@ const TEMP_DIR = path.join(ROOT_DIR, 'temp');
 const ALLOWED_FILES = new Set(['index.js', 'config.js', 'package.json', 'version.json', '.env.example', '.gitignore']);
 const ALLOWED_PREFIXES = ['core/', 'commands/', 'dashboard/', 'security/'];
 
+function isRemoteNewer(remote, local) {
+    const parse = (v) => String(v || '0').replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+    const r = parse(remote);
+    const l = parse(local);
+    for (let i = 0; i < Math.max(r.length, l.length); i++) {
+        if ((r[i] || 0) > (l[i] || 0)) return true;
+        if ((r[i] || 0) < (l[i] || 0)) return false;
+    }
+    return false;
+}
+
 function isAllowedUpdatePath(relPath) {
     const normalized = relPath.replace(/\\/g, '/').replace(/^\/+/, '');
     if (!normalized || normalized.includes('..')) return false;
@@ -57,7 +68,7 @@ async function checkForUpdates() {
         ok: true,
         localVersion: pkg.version,
         remoteVersion,
-        updateAvailable: remoteVersion !== pkg.version,
+        updateAvailable: isRemoteNewer(remoteVersion, pkg.version),
         news: remoteData?.news || '',
         changedFiles,
         repoUrl,

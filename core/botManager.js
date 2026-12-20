@@ -514,7 +514,19 @@ async function startBotInstance({ botId, token, ownerTelegramId, isSubBot, meta 
         return { ok: false, error: rt.lastError };
     }
 
-    const bot = new TelegramBot(token, { polling: true });
+    const bot = new TelegramBot(token, {
+        polling: {
+            autoStart: true,
+            interval: 400,
+            params: { timeout: 20 }
+        },
+        request: {
+            agentOptions: {
+                keepAlive: true,
+                family: 4
+            }
+        }
+    });
     if (typeof bot.setMaxListeners === 'function') bot.setMaxListeners(100);
 
     // Attach isolated per-bot context
@@ -719,9 +731,16 @@ async function startBotInstance({ botId, token, ownerTelegramId, isSubBot, meta 
         pushBotLog(botId, 'info', 'BTN', `${q.from.first_name || 'User'} (${q.from.id}) › ${q.data}`, !isSubBot);
     });
 
+    let lastNetErrMsg = '';
+    let lastNetErrAt = 0;
     origOn('polling_error', (err) => {
         const msg = err?.message || String(err);
         if (msg.includes('cb is not a function')) return;
+        const now = Date.now();
+        // Throttle identical transient network error spam (log max once every 15s)
+        if (msg === lastNetErrMsg && now - lastNetErrAt < 15000) return;
+        lastNetErrMsg = msg;
+        lastNetErrAt = now;
         rt.lastError = msg;
         pushBotLog(botId, 'err', 'NET', msg, !isSubBot);
         if (msg.includes('401 Unauthorized') || msg.includes('409 Conflict')) {
@@ -749,20 +768,37 @@ async function startBotInstance({ botId, token, ownerTelegramId, isSubBot, meta 
     rt.lastError = null;
     rt.loadedModules = loaded;
 
-    bot.getMe().then((me) => {
-        rt.meta = {
-            ...(rt.meta || {}),
-            botUsername: me.username,
-            botFirstName: me.first_name,
-            telegramBotId: me.id
-        };
-        const failSuffix = failed > 0 ? `, ${failed} failed` : '';
-        pushBotLog(botId, 'ok', 'ONLINE', `@${me.username} is live (${loaded} modules${failSuffix}, ${bot.registeredCommands.size} commands)`, true);
-    }).catch((err) => {
-        rt.status = 'error';
-        rt.lastError = err.message;
-        pushBotLog(botId, 'err', 'AUTH', `getMe failed: ${err.message}`, true);
-    });
+    // Fetch bot identity with automatic retry on transient network glitches
+    const verifyBotIdentity = async (attempt = 1) => {
+        if (rt.bot !== bot) return;
+        try {
+            const me = await bot.getMe();
+            if (rt.bot !== bot) return;
+            rt.meta = {
+                ...(rt.meta || {}),
+                botUsername: me.username,
+                botFirstName: me.first_name,
+                telegramBotId: me.id
+            };
+            rt.status = 'running';
+            rt.lastError = null;
+            const failSuffix = failed > 0 ? `, ${failed} failed` : '';
+            pushBotLog(botId, 'ok', 'ONLINE', `@${me.username} is live (${loaded} modules${failSuffix}, ${bot.registeredCommands.size} commands)`, true);
+        } catch (err) {
+            const msg = err?.message || String(err);
+            const isAuthFatal = msg.includes('401 Unauthorized') || msg.includes('404 Not Found');
+            if (!isAuthFatal && attempt < 5) {
+                const delayMs = attempt * 3000;
+                pushBotLog(botId, 'warn', 'AUTH', `getMe temporary network error (${msg}) — retrying in ${delayMs / 1000}s (${attempt}/4)...`, !isSubBot);
+                setTimeout(() => verifyBotIdentity(attempt + 1), delayMs);
+                return;
+            }
+            rt.status = 'error';
+            rt.lastError = msg;
+            pushBotLog(botId, 'err', 'AUTH', `getMe failed: ${msg}`, true);
+        }
+    };
+    verifyBotIdentity(1);
 
     return { ok: true, loadedModules: loaded, failedModules: failed, commandCount: bot.registeredCommands.size };
 }

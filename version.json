@@ -1,18 +1,15 @@
 {
-  "version": "3.4.0",
+  "version": "3.4.1",
   "channel": "stable",
-  "news": "SuperBotTG v3.4.0 Pterodactyl-Style Full Live Console: Real-time full stdout/stderr ANSI color capture (core/consoleHub.js), live website HTTP request logging, live CPU/RAM/Uptime/Network telemetry cards, Start/Restart/Stop console power bar, interactive container@superbottg:~$ command prompt, log filtering, Copy & .log download!",
+  "news": "SuperBotTG v3.4.1 Stability Hotfix: Fixes Node.js 20+/24+ EFATAL: AggregateError / getMe failed on Pterodactyl/Docker containers by forcing IPv4-first DNS + disabling Happy Eyeballs autoSelectFamily + adding Telegram agent family:4 & getMe auto-retry, plus proper semver update checks!",
   "repoUrl": "https://github.com/CATHAXOR/SuperBotTG",
   "changedFiles": [
     "package.json",
     "version.json",
     "index.js",
-    "core/consoleHub.js",
-    "dashboard/server.js",
-    "dashboard/public/icons.js",
-    "dashboard/public/index.html",
-    "dashboard/public/style.css",
-    "dashboard/public/app.js",
+    "core/botManager.js",
+    "security/gban.js",
+    "core/updater.js",
     "README.bn.md"
   ]
 }
