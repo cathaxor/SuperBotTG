@@ -1,154 +1,95 @@
-const axios = require('axios');
+const { http, escapeHtml, getFooter, truncate, safeEdit } = require('../core/cmdHelper');
 
-// আমরা একটি ডিফল্ট পাসওয়ার্ড ব্যবহার করব যাতে ডাটাবেস ছাড়াই পরে ইনবক্সে লগিন করা যায়
 const TEMP_PASSWORD = 'CatHaxorMail123!@#';
 
 module.exports = (bot) => {
-    
-    // ==========================================
-    // ১. জেনারেট ইমেইল (/tempmail)
-    // ==========================================
-    bot.onText(/\/tempmail/, async (msg) => {
+
+    // 1. /tempmail — Generate disposable email
+    bot.onText(/^\/tempmail$/i, async (msg) => {
         const chatId = msg.chat.id;
-        const waitMsg = await bot.sendMessage(chatId, "⏳ <b>Generating secure temporary email...</b>", { parse_mode: 'HTML' });
+        const waitMsg = await bot.sendMessage(chatId, '⏳ <b>Generating secure temporary email...</b>', { parse_mode: 'HTML' });
 
         try {
-            // প্রথমে এভেইলেবল ডোমেইন নেওয়া
-            const domainRes = await axios.get('https://api.mail.tm/domains');
-            const domain = domainRes.data['hydra:member'][0].domain;
+            const domainRes = await http.get('https://api.mail.tm/domains', { timeout: 15000 });
+            const domain = domainRes.data?.['hydra:member']?.[0]?.domain;
+            if (!domain) throw new Error('No domain');
 
-            // র‍্যান্ডম ইউজারনেম তৈরি
             const username = Math.random().toString(36).substring(2, 12);
             const email = `${username}@${domain}`;
 
-            // অ্যাকাউন্ট ক্রিয়েট করা
-            await axios.post('https://api.mail.tm/accounts', {
-                address: email,
-                password: TEMP_PASSWORD
-            });
+            await http.post('https://api.mail.tm/accounts', { address: email, password: TEMP_PASSWORD }, { timeout: 15000 });
 
-            let text = `📧 <b>TEMP MAIL GENERATED</b> 📧\n`;
-            text += `━━━━━━━━━━━━━━━━━━━━\n`;
-            text += `✉️ <b>Email:</b> <code>${email}</code>\n\n`;
-            text += `📥 <b>To check inbox, copy & paste:</b>\n`;
-            text += `👉 <code>/inbox ${email}</code>\n`;
-            text += `━━━━━━━━━━━━━━━━━━━━\n`;
-            text += `⚡ <i>Powered by Abdulla Tech 49</i>`;
+            const text =
+                `📧 <b>TEMP MAIL GENERATED</b>\n━━━━━━━━━━━━━━━━━━\n` +
+                `✉️ <b>Email:</b> <code>${email}</code>\n\n` +
+                `📥 <b>Check Inbox:</b>\n<code>/inbox ${email}</code>\n━━━━━━━━━━━━━━━━━━\n` +
+                `<i>${getFooter(bot)}</i>`;
 
-            bot.editMessageText(text, { chat_id: chatId, message_id: waitMsg.message_id, parse_mode: 'HTML' });
-        } catch (error) {
-            console.error(error);
-            bot.editMessageText("❌ <b>Mail API Error! Server might be busy.</b>", { chat_id: chatId, message_id: waitMsg.message_id, parse_mode: 'HTML' });
+            safeEdit(bot, chatId, waitMsg.message_id, text);
+        } catch {
+            safeEdit(bot, chatId, waitMsg.message_id, '❌ <b>Mail API Error!</b> Server might be busy. Try again in a moment.');
         }
     });
 
-    // ==========================================
-    // ২. ইনবক্স চেক করা (/inbox <email>)
-    // ==========================================
-    bot.onText(/\/inbox\s+(\S+)/, async (msg, match) => {
+    // 2. /inbox <email>
+    bot.onText(/^\/inbox(?:\s+(\S+))?$/i, async (msg, match) => {
         const chatId = msg.chat.id;
-        const email = match[1].trim();
+        const email = match[1] ? match[1].trim() : '';
+        if (!email) return bot.sendMessage(chatId, '📥 <b>Usage:</b> <code>/inbox user@domain.com</code>', { parse_mode: 'HTML' });
 
-        const waitMsg = await bot.sendMessage(chatId, `⏳ <b>Checking inbox for:</b>\n<code>${email}</code>...`, { parse_mode: 'HTML' });
+        const waitMsg = await bot.sendMessage(chatId, `⏳ <b>Checking inbox:</b> <code>${escapeHtml(email)}</code>...`, { parse_mode: 'HTML' });
 
         try {
-            // লগিন করে টোকেন নেওয়া
-            const tokenRes = await axios.post('https://api.mail.tm/token', {
-                address: email,
-                password: TEMP_PASSWORD
+            const tokenRes = await http.post('https://api.mail.tm/token', { address: email, password: TEMP_PASSWORD }, { timeout: 15000 });
+            const token = tokenRes.data?.token;
+            const msgRes = await http.get('https://api.mail.tm/messages', {
+                headers: { Authorization: `Bearer ${token}` },
+                timeout: 15000
             });
-            const token = tokenRes.data.token;
+            const messages = msgRes.data?.['hydra:member'] || [];
 
-            // টোকেন দিয়ে মেসেজ ফেচ করা
-            const msgRes = await axios.get('https://api.mail.tm/messages', {
-                headers: { Authorization: `Bearer ${token}` }
+            if (!messages.length) {
+                return safeEdit(bot, chatId, waitMsg.message_id, `📭 <b>Inbox is empty for:</b> <code>${escapeHtml(email)}</code>\n<i>Wait a few seconds and check again.</i>`);
+            }
+
+            let text = `📥 <b>INBOX:</b> <code>${escapeHtml(email)}</code>\n━━━━━━━━━━━━━━━━━━\n`;
+            messages.slice(0, 5).forEach((m) => {
+                text += `📨 <b>From:</b> <code>${escapeHtml(m.from?.address || 'Unknown')}</code>\n`;
+                text += `🏷️ <b>Subject:</b> ${escapeHtml(m.subject || 'No Subject')}\n`;
+                text += `📖 <code>/read ${escapeHtml(email)} ${escapeHtml(m.id)}</code>\n━━━━━━━━━━━━━━━━━━\n`;
             });
-            
-            const messages = msgRes.data['hydra:member'];
-
-            if (messages.length === 0) {
-                return bot.editMessageText(`📭 <b>Inbox is empty for:</b>\n<code>${email}</code>\n\n<i>Wait a few seconds and try the command again.</i>`, { 
-                    chat_id: chatId, 
-                    message_id: waitMsg.message_id, 
-                    parse_mode: 'HTML' 
-                });
-            }
-
-            let text = `📥 <b>INBOX:</b>\n<code>${email}</code>\n`;
-            text += `━━━━━━━━━━━━━━━━━━━━\n`;
-
-            const limit = Math.min(messages.length, 5);
-            for (let i = 0; i < limit; i++) {
-                let m = messages[i];
-                // ডেট ফরম্যাটিং
-                let dateStr = new Date(m.createdAt).toLocaleString('en-US');
-                
-                text += `📨 <b>From:</b> <code>${m.from.address}</code>\n`;
-                text += `🏷️ <b>Subject:</b> ${m.subject || 'No Subject'}\n`;
-                text += `📅 <b>Date:</b> ${dateStr}\n`;
-                text += `📖 <b>To read, copy & paste:</b>\n`;
-                text += `👉 <code>/read ${email} ${m.id}</code>\n`;
-                text += `━━━━━━━━━━━━━━━━━━━━\n`;
-            }
-
-            bot.editMessageText(text, { chat_id: chatId, message_id: waitMsg.message_id, parse_mode: 'HTML' });
-        } catch (error) {
-            // 401 Unauthorized মানে ইমেইলটি এই বট দিয়ে বানানো হয়নি
-            if (error.response && error.response.status === 401) {
-                bot.editMessageText("❌ <b>Invalid Email or Expired!</b>\n<i>You can only check emails generated by this bot.</i>", { chat_id: chatId, message_id: waitMsg.message_id, parse_mode: 'HTML' });
-            } else {
-                bot.editMessageText("❌ <b>Error checking inbox!</b>", { chat_id: chatId, message_id: waitMsg.message_id, parse_mode: 'HTML' });
-            }
+            safeEdit(bot, chatId, waitMsg.message_id, text);
+        } catch {
+            safeEdit(bot, chatId, waitMsg.message_id, '❌ <b>Error checking inbox!</b> Make sure the email was generated by /tempmail.');
         }
     });
 
-    // ==========================================
-    // ৩. নির্দিষ্ট মেসেজ পড়া (/read <email> <id>)
-    // ==========================================
-    bot.onText(/\/read\s+(\S+)\s+(\S+)/, async (msg, match) => {
+    // 3. /read <email> <msg_id>
+    bot.onText(/^\/read(?:\s+(\S+))?(?:\s+(\S+))?$/i, async (msg, match) => {
         const chatId = msg.chat.id;
-        const email = match[1].trim();
-        const msgId = match[2].trim();
+        const email = match[1] ? match[1].trim() : '';
+        const msgId = match[2] ? match[2].trim() : '';
+        if (!email || !msgId) return bot.sendMessage(chatId, '📖 <b>Usage:</b> <code>/read &lt;email&gt; &lt;message_id&gt;</code>', { parse_mode: 'HTML' });
 
-        const waitMsg = await bot.sendMessage(chatId, `⏳ <b>Fetching message details...</b>`, { parse_mode: 'HTML' });
-
+        const waitMsg = await bot.sendMessage(chatId, '⏳ <i>Loading message...</i>', { parse_mode: 'HTML' });
         try {
-            // লগিন করে টোকেন নেওয়া
-            const tokenRes = await axios.post('https://api.mail.tm/token', {
-                address: email,
-                password: TEMP_PASSWORD
+            const tokenRes = await http.post('https://api.mail.tm/token', { address: email, password: TEMP_PASSWORD }, { timeout: 15000 });
+            const token = tokenRes.data?.token;
+            const detailRes = await http.get(`https://api.mail.tm/messages/${encodeURIComponent(msgId)}`, {
+                headers: { Authorization: `Bearer ${token}` },
+                timeout: 15000
             });
-            const token = tokenRes.data.token;
+            const m = detailRes.data;
+            const body = escapeHtml(truncate(m.text || 'No plain text content.', 3200));
 
-            // স্পেসিফিক মেসেজ ফেচ করা
-            const msgRes = await axios.get(`https://api.mail.tm/messages/${msgId}`, {
-                headers: { Authorization: `Bearer ${token}` }
-            });
-            
-            const m = msgRes.data;
-
-            let text = `📖 <b>MESSAGE DETAILS</b>\n`;
-            text += `━━━━━━━━━━━━━━━━━━━━\n`;
-            text += `📨 <b>From:</b> <code>${m.from.address}</code>\n`;
-            text += `🏷️ <b>Subject:</b> ${m.subject || 'No Subject'}\n`;
-            text += `📅 <b>Date:</b> ${new Date(m.createdAt).toLocaleString('en-US')}\n`;
-            text += `━━━━━━━━━━━━━━━━━━━━\n`;
-            
-            // বডি এক্সট্রাক্ট করা (Text অথবা HTML)
-            let body = m.text || m.intro || "No readable text found in this email.";
-            body = body.trim();
-
-            if (body.length > 3000) body = body.substring(0, 3000) + '\n... [Message truncated]';
-            
-            // HTML ট্যাগ এড়াতে Escape করা হচ্ছে
-            body = body.replace(/</g, '&lt;').replace(/>/g, '&gt;');
-            
-            text += `📝 <b>Message:</b>\n<pre>${body}</pre>\n`;
-            text += `━━━━━━━━━━━━━━━━━━━━\n`;
-
-            bot.editMessageText(text, { chat_id: chatId, message_id: waitMsg.message_id, parse_mode: 'HTML' });
-        } catch (error) {
-            bot.editMessageText("❌ <b>Error reading message! Invalid ID or Expired.</b>", { chat_id: chatId, message_id: waitMsg.message_id, parse_mode: 'HTML' });
+            const out =
+                `📨 <b>MESSAGE CONTENT</b>\n━━━━━━━━━━━━━━━━━━\n` +
+                `👤 <b>From:</b> <code>${escapeHtml(m.from?.address || 'Unknown')}</code>\n` +
+                `🏷️ <b>Subject:</b> ${escapeHtml(m.subject || 'No Subject')}\n` +
+                `━━━━━━━━━━━━━━━━━━\n${body}`;
+            safeEdit(bot, chatId, waitMsg.message_id, out);
+        } catch {
+            safeEdit(bot, chatId, waitMsg.message_id, '❌ <b>Could not read message.</b> Check email and message ID.');
         }
     });
 };

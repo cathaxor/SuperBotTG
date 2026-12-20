@@ -8,7 +8,7 @@ module.exports = (bot) => {
     };
 
     // 💎 VIP MANAGEMENT (/addvip, /delvip, /viplist)
-    bot.onText(/\/addvip (.+)/, (msg, match) => {
+    bot.onText(/^\/addvip(?:\s+(\d+))?$/i, (msg, match) => {
         const chatId = msg.chat.id;
         const targetId = parseInt(match[1], 10);
         if (!bot.isAdmin(msg.from.id)) {
@@ -28,7 +28,7 @@ module.exports = (bot) => {
         }
     });
 
-    bot.onText(/\/delvip (.+)/, (msg, match) => {
+    bot.onText(/^\/delvip(?:\s+(\d+))?$/i, (msg, match) => {
         const chatId = msg.chat.id;
         const targetId = parseInt(match[1], 10);
         if (!bot.isAdmin(msg.from.id)) return;
@@ -43,7 +43,7 @@ module.exports = (bot) => {
         }
     });
 
-    bot.onText(/\/viplist/, (msg) => {
+    bot.onText(/^\/viplist$/i, (msg) => {
         const chatId = msg.chat.id;
         if (!bot.isAdmin(msg.from.id)) return;
 
@@ -57,7 +57,7 @@ module.exports = (bot) => {
     });
 
     // 👑 ADMIN MANAGEMENT (/addadmin, /deladmin, /adminlist)
-    bot.onText(/\/addadmin (.+)/, (msg, match) => {
+    bot.onText(/^\/addadmin(?:\s+(\d+))?$/i, (msg, match) => {
         const chatId = msg.chat.id;
         const targetId = parseInt(match[1], 10);
         if (!bot.isOwner(msg.from.id)) {
@@ -75,7 +75,7 @@ module.exports = (bot) => {
         }
     });
 
-    bot.onText(/\/deladmin (.+)/, (msg, match) => {
+    bot.onText(/^\/deladmin(?:\s+(\d+))?$/i, (msg, match) => {
         const chatId = msg.chat.id;
         const targetId = parseInt(match[1], 10);
         if (!bot.isOwner(msg.from.id)) return;
@@ -90,7 +90,7 @@ module.exports = (bot) => {
         }
     });
 
-    bot.onText(/\/adminlist/, (msg) => {
+    bot.onText(/^\/adminlist$/i, (msg) => {
         const chatId = msg.chat.id;
         if (!bot.isOwner(msg.from.id)) return;
 

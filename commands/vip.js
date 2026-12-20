@@ -1,5 +1,5 @@
 module.exports = (bot) => {
-    bot.onText(/\/secret/, (msg) => {
+    bot.onText(/^\/secret$/i, (msg) => {
         const chatId = msg.chat.id;
         const hasAccess = typeof bot.isVipOrAdmin === 'function' ? bot.isVipOrAdmin(msg.from.id) : false;
 

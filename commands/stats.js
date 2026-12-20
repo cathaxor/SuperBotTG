@@ -37,7 +37,7 @@ module.exports = (bot) => {
     // ==========================================
     // 📊 ADVANCED STATS COMMAND
     // ==========================================
-    bot.onText(/\/stats/, async (msg) => {
+    bot.onText(/^\/stats$/i, async (msg) => {
         const chatId = msg.chat.id;
         
         // পিং মাপার জন্য সময় শুরু
@@ -77,9 +77,9 @@ module.exports = (bot) => {
         const end = Date.now();
         const ping = end - start;
 
-        // ফাইনাল মেসেজ ডিজাইন (Terminal UI)
+        const botTitle = (bot.getSettings ? bot.getSettings().botName : 'SUPERBOTTG').toUpperCase();
         const message = `
-🖥️ <b>[ CATHAXOR SYSTEM MONITOR ]</b> 🖥️
+🖥️ <b>[ ${botTitle} SYSTEM MONITOR ]</b> 🖥️
 ━━━━━━━━━━━━━━━━━━━━━━
 ⚙️ <b>HARDWARE METRICS</b>
 ├ 🧠 <b>CPU:</b> ${cpuCores} Cores

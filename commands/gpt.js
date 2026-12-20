@@ -1,57 +1,36 @@
-const axios = require('axios');
+const { http, escapeHtml, getFooter, truncate, safeEdit } = require('../core/cmdHelper');
 
 module.exports = (bot) => {
-
-    // ==========================================
-    // CHATGPT 4 API COMMAND
-    // Command: /gpt [question]
-    // API: chatgptxry.vercel.app
-    // ==========================================
-    bot.onText(/\/gpt (.+)/, async (msg, match) => {
+    bot.onText(/^\/gpt(?:\s+([\s\S]+))?$/i, async (msg, match) => {
         const chatId = msg.chat.id;
-        const prompt = match[1];
-// ফাইলের bot.onText এর ঠিক নিচেই এটি বসাবেন:
-const userId = msg.from.id;
-if (!bot.isVipOrAdmin(userId)) {
-    return bot.sendMessage(chatId, "⚠️ <b>Access Denied!</b>\nOnly VIP users can use this command.", { parse_mode: "HTML" });
-}
-        
-        // লোডিং মেসেজ
-        const loadingMsg = await bot.sendMessage(chatId, `🤖 **Thinking...**\nWait a sec...`, { 
-            parse_mode: "Markdown", 
-            reply_to_message_id: msg.message_id 
+        const userId = msg.from.id;
+
+        if (typeof bot.isVipOrAdmin === 'function' && !bot.isVipOrAdmin(userId)) {
+            return bot.sendMessage(chatId, '⚠️ <b>Access Denied!</b>\nOnly VIP or Admin users can use <code>/gpt</code>.', { parse_mode: 'HTML' });
+        }
+
+        const prompt = match[1] ? match[1].trim() : (msg.reply_to_message?.text || '');
+        if (!prompt) {
+            return bot.sendMessage(chatId, '🤖 <b>CHATGPT</b>\n› <b>Usage:</b> <code>/gpt &lt;your question&gt;</code>', {
+                parse_mode: 'HTML',
+                reply_to_message_id: msg.message_id
+            });
+        }
+
+        const loading = await bot.sendMessage(chatId, '🤖 <b>Thinking...</b>\n<i>Please wait...</i>', {
+            parse_mode: 'HTML',
+            reply_to_message_id: msg.message_id
         });
 
         try {
-            // API কল করা (GET Request)
-            const apiUrl = `https://chatgptxry.vercel.app/api/ask?prompt=${encodeURIComponent(prompt)}`;
-            
-            const res = await axios.get(apiUrl);
-            const data = res.data;
+            const res = await http.get(`https://chatgptxry.vercel.app/api/ask?prompt=${encodeURIComponent(prompt)}`, { timeout: 35000 });
+            const answer = res.data?.answer;
+            if (!answer) throw new Error('Empty AI response');
 
-            // কনসোলে রেসপন্স চেক (ডিবাগিং)
-            // console.log(data);
-
-            if (data.answer) {
-                // উত্তর এডিট করে বসিয়ে দেওয়া
-                // Markdown সাপোর্ট রাখা হয়েছে যাতে কোড ব্লক সুন্দর দেখায়
-                await bot.editMessageText(data.answer + `\n\n⚡ <i>Powered by Abdulla Tech 49</i>`, {
-                    chat_id: chatId,
-                    message_id: loadingMsg.message_id,
-                    parse_mode: "HTML" 
-                });
-            } else {
-                throw new Error("API থেকে উত্তর আসেনি।");
-            }
-
-        } catch (error) {
-            console.error("GPT Error:", error.message);
-            
-            bot.editMessageText(`❌ **Error:** সার্ভার রেসপন্স করছে না।\nLater try koro.`, { 
-                chat_id: chatId, 
-                message_id: loadingMsg.message_id,
-                parse_mode: "Markdown"
-            });
+            const safe = escapeHtml(truncate(answer, 3700));
+            await safeEdit(bot, chatId, loading.message_id, `${safe}\n\n<i>${getFooter(bot)}</i>`);
+        } catch {
+            safeEdit(bot, chatId, loading.message_id, '❌ <b>GPT Error:</b> <i>AI server is currently busy. Please try again later.</i>');
         }
     });
 };

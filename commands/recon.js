@@ -1,91 +1,65 @@
-const axios = require('axios');
-const url = require('url');
+const { http, escapeHtml, getFooter, safeEdit } = require('../core/cmdHelper');
 
 module.exports = (bot) => {
-
-    // ==========================================
-    // WEBSITE RECON / INFO GATHERING
-    // Command: /site [domain]
-    // ==========================================
-    bot.onText(/\/site (.+)/, async (msg, match) => {
+    bot.onText(/^\/site(?:\s+(\S+))?$/i, async (msg, match) => {
         const chatId = msg.chat.id;
-        let target = match[1].toLowerCase();
+        const raw = match[1] ? match[1].trim().toLowerCase() : '';
 
-        // URL ক্লিন করা (http/https বাদ দেওয়া IP লুকআপের জন্য)
-        let domain = target.replace(/^https?:\/\//, '').replace(/\/$/, '');
-        
-        // টার্গেট URL ঠিক করা (HTTP রিকোয়েস্টের জন্য)
-        let requestUrl = target.startsWith('http') ? target : `http://${target}`;
+        if (!raw) {
+            return bot.sendMessage(chatId, '🕵️ <b>WEBSITE RECON SCANNER</b>\n› <b>Usage:</b> <code>/site example.com</code>', {
+                parse_mode: 'HTML',
+                reply_to_message_id: msg.message_id
+            });
+        }
 
-        const loadingMsg = await bot.sendMessage(chatId, `🔍 **Scanning Target:** \`${domain}\`\nPlease wait...`, { parse_mode: "Markdown", reply_to_message_id: msg.message_id });
+        const domain = raw.replace(/^https?:\/\//, '').split('/')[0];
+        const requestUrl = raw.startsWith('http') ? raw : `https://${domain}`;
+
+        const loading = await bot.sendMessage(chatId, `🔍 <b>Scanning Target:</b> <code>${escapeHtml(domain)}</code>\n<i>Please wait...</i>`, {
+            parse_mode: 'HTML',
+            reply_to_message_id: msg.message_id
+        });
 
         try {
             const startTime = Date.now();
+            const ipRes = await http.get(`http://ip-api.com/json/${encodeURIComponent(domain)}?fields=status,message,country,countryCode,city,timezone,isp,query`, { timeout: 12000 });
+            const geo = ipRes.data;
 
-            // ১. IP এবং Geo Location বের করা
-            const ipRes = await axios.get(`http://ip-api.com/json/${domain}?fields=status,message,country,countryCode,regionName,city,zip,lat,lon,timezone,isp,org,as,query`);
-            const geoData = ipRes.data;
-
-            if (geoData.status === 'fail') {
-                return bot.editMessageText(`❌ **Target Not Found.**\nCould not resolve: ${domain}`, { chat_id: chatId, message_id: loadingMsg.message_id });
+            if (!geo || geo.status === 'fail') {
+                return safeEdit(bot, chatId, loading.message_id, `❌ <b>Target Not Found:</b> Could not resolve <code>${escapeHtml(domain)}</code>.`);
             }
 
-            // ২. HTTP Headers এবং Server Info বের করা
-            let headerInfo = {};
-            let statusCode = "N/A";
-            
+            let headers = {};
+            let statusCode = 'N/A';
             try {
-                const headRes = await axios.head(requestUrl, { 
-                    timeout: 5000,
-                    validateStatus: () => true // সব স্ট্যাটাস কোড এক্সেপ্ট করবে
-                });
-                headerInfo = headRes.headers;
+                const headRes = await http.head(requestUrl, { timeout: 7000, validateStatus: () => true });
+                headers = headRes.headers || {};
                 statusCode = headRes.status;
-            } catch (e) {
-                statusCode = "Timeout/Error";
+            } catch {
+                statusCode = 'Timeout/Blocked';
             }
 
-            const endTime = Date.now();
-            const latency = endTime - startTime;
+            const latency = Date.now() - startTime;
+            const report =
+                `🕵️ <b>WEBSITE RECONNAISSANCE</b>\n` +
+                `━━━━━━━━━━━━━━━━━━\n` +
+                `🔗 <b>Target:</b> <code>${escapeHtml(domain)}</code>\n` +
+                `⏱️ <b>Latency:</b> <code>${latency}ms</code> | 📡 <b>HTTP:</b> <code>${statusCode}</code>\n\n` +
+                `🌍 <b>GEO-LOCATION</b>\n` +
+                `├ <b>IP:</b> <code>${escapeHtml(geo.query)}</code>\n` +
+                `├ <b>Location:</b> ${escapeHtml(geo.city)}, ${escapeHtml(geo.country)} (${escapeHtml(geo.countryCode)})\n` +
+                `├ <b>ISP:</b> ${escapeHtml(geo.isp)}\n` +
+                `└ <b>Timezone:</b> <code>${escapeHtml(geo.timezone)}</code>\n\n` +
+                `⚙️ <b>SERVER &amp; SECURITY HEADERS</b>\n` +
+                `├ <b>Server:</b> <code>${escapeHtml(headers.server || 'Hidden')}</code>\n` +
+                `├ <b>HSTS:</b> ${headers['strict-transport-security'] ? '✅ Yes' : '❌ No'}\n` +
+                `├ <b>X-Frame-Options:</b> ${headers['x-frame-options'] ? '✅ Yes' : '❌ No'}\n` +
+                `└ <b>CSP:</b> ${headers['content-security-policy'] ? '✅ Yes' : '❌ No'}\n\n` +
+                `<i>${getFooter(bot)}</i>`;
 
-            // ৩. রিপোর্ট তৈরি করা
-            const message = `
-🕵️‍♂️ **WEBSITE RECONNAISSANCE**
-⚡ <i>Powered by Abdulla Tech 49</i>
-
-🔗 **Target:** \`${domain}\`
-⏱ **Latency:** ${latency}ms
-📡 **Status:** ${statusCode}
-
-🌍 **GEO-LOCATION INFO**
-├ <b>IP:</b> <code>${geoData.query}</code>
-├ <b>Location:</b> ${geoData.city}, ${geoData.country} (${geoData.countryCode})
-├ <b>ISP:</b> ${geoData.isp}
-└ <b>Timezone:</b> ${geoData.timezone}
-
-⚙️ **SERVER & TECH**
-├ <b>Server:</b> ${headerInfo['server'] || 'Hidden'}
-├ <b>Powered By:</b> ${headerInfo['x-powered-by'] || 'Hidden'}
-├ <b>Content Type:</b> ${headerInfo['content-type'] || 'N/A'}
-└ <b>Connection:</b> ${headerInfo['connection'] || 'N/A'}
-
-🔒 **SECURITY HEADERS**
-├ <b>Strict-Transport:</b> ${headerInfo['strict-transport-security'] ? '✅ Yes' : '❌ No'}
-├ <b>X-Frame-Options:</b> ${headerInfo['x-frame-options'] ? '✅ Yes' : '❌ No'}
-└ <b>X-XSS-Protection:</b> ${headerInfo['x-xss-protection'] ? '✅ Yes' : '❌ No'}
-            `;
-
-            // রিপোর্ট পাঠানো
-            await bot.editMessageText(message, {
-                chat_id: chatId,
-                message_id: loadingMsg.message_id,
-                parse_mode: 'HTML',
-                disable_web_page_preview: true
-            });
-
-        } catch (error) {
-            console.error(error);
-            bot.editMessageText("❌ **Scan Failed.**\nAn internal error occurred.", { chat_id: chatId, message_id: loadingMsg.message_id, parse_mode: 'Markdown' });
+            safeEdit(bot, chatId, loading.message_id, report);
+        } catch {
+            safeEdit(bot, chatId, loading.message_id, '❌ <b>Scan Failed.</b> An internal error occurred.');
         }
     });
 };

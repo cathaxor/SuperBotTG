@@ -1,10 +1,13 @@
 const axios = require('axios');
 
 module.exports = (bot) => {
-    // কমান্ড: /ask <question> অথবা /prp <question> (/ai is handled by groq.js)
-    bot.onText(/^\/(ask|prp)\s+(.+)/, async (msg, match) => {
+    // কমান্ড: /ask <question> অথবা /prp <question>
+    bot.onText(/^\/(ask|prp)(?:\s+([\s\S]+))?$/i, async (msg, match) => {
         const chatId = msg.chat.id;
-        const prompt = match[2].trim();
+        const prompt = match[2] ? match[2].trim() : '';
+        if (!prompt) {
+            return bot.sendMessage(chatId, '🤖 <b>PERPLEXITY AI</b>\n› <b>Usage:</b> <code>/prp &lt;your question&gt;</code>', { parse_mode: 'HTML', reply_to_message_id: msg.message_id });
+        }
 
         // ওয়েটিং মেসেজ (Cyberpunk Style)
         const waitMsg = await bot.sendMessage(chatId, "⏳ <b>CatHaxor AI is processing...</b>", { parse_mode: 'HTML' });
@@ -42,13 +45,13 @@ module.exports = (bot) => {
                     chat_id: chatId, 
                     message_id: waitMsg.message_id, 
                     parse_mode: 'HTML' 
-                });
+                }).catch(() => {});
             } else {
                 bot.editMessageText("❌ <b>Error:</b> API returned false or unexpected response.", { 
                     chat_id: chatId, 
                     message_id: waitMsg.message_id, 
                     parse_mode: 'HTML' 
-                });
+                }).catch(() => {});
             }
 
         } catch (error) {
@@ -57,7 +60,7 @@ module.exports = (bot) => {
                 chat_id: chatId, 
                 message_id: waitMsg.message_id, 
                 parse_mode: 'HTML' 
-            });
+            }).catch(() => {});
         }
     });
 };

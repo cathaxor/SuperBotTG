@@ -34,7 +34,7 @@ module.exports = (bot) => {
             const fileLink = await bot.getFileLink(fileId);
 
             // ছবিটাকে বাফার হিসেবে ডাউনলোড করে Base64 এ কনভার্ট করা
-            const imageResponse = await axios.get(fileLink, { responseType: 'arraybuffer' });
+            const imageResponse = await axios.get(fileLink, { responseType: 'arraybuffer', timeout: 25000 });
             const base64Image = Buffer.from(imageResponse.data, 'binary').toString('base64');
 
             // 🔑 ImgBB API Key (Loaded from .env)
@@ -46,7 +46,8 @@ module.exports = (bot) => {
             formData.append('image', base64Image);
 
             const uploadRes = await axios.post('https://api.imgbb.com/1/upload', formData, {
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                timeout: 25000
             });
 
             if (!uploadRes.data.success) {
@@ -73,8 +74,8 @@ module.exports = (bot) => {
                 chat_id: chatId, 
                 message_id: waitMsg.message_id, 
                 parse_mode: 'HTML',
-                disable_web_page_preview: true // প্রিভিউ অফ করা হলো যাতে মেসেজ পরিষ্কার থাকে
-            });
+                disable_web_page_preview: true
+            }).catch(() => {});
 
         } catch (error) {
             console.error("[ImgBB Error]:", error.message);
@@ -82,7 +83,7 @@ module.exports = (bot) => {
                 chat_id: chatId, 
                 message_id: waitMsg.message_id, 
                 parse_mode: 'HTML' 
-            });
+            }).catch(() => {});
         }
     });
 };
