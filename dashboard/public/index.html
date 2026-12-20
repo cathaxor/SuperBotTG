@@ -3,104 +3,195 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#070b14" />
-  <title>SuperBotTG Cloud — Dashboard</title>
+  <meta name="theme-color" content="#060913" />
+  <title>SuperBotTG Cloud — Telegram Multi-Bot Platform</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="stylesheet" href="/style.css" />
+  <script src="/icons.js"></script>
 </head>
 <body>
   <div class="bg-mesh" aria-hidden="true">
     <div class="orb orb-1"></div>
     <div class="orb orb-2"></div>
     <div class="orb orb-3"></div>
+    <div class="grid-overlay"></div>
   </div>
 
   <!-- Global Notice Banner -->
   <div id="globalNotice" class="global-notice hidden">
-    <i data-lucide="megaphone" class="ic-sm"></i>
+    <span data-icon="megaphone" data-ic-class="ic-sm"></span>
     <span id="globalNoticeText"></span>
   </div>
 
-  <!-- ================= AUTH VIEW ================= -->
-  <section id="authView" class="auth-shell">
-    <div class="auth-card glass fade-up">
-      <div class="brand-hero">
-        <div class="logo-badge">
-          <i data-lucide="zap"></i>
+  <!-- ================= MODERN SPLIT-SCREEN AUTH & LANDING VIEW ================= -->
+  <section id="authView" class="auth-page">
+    <div class="auth-container fade-up">
+
+      <!-- Left Hero Showcase -->
+      <div class="auth-hero">
+        <div class="hero-top-badges">
+          <div class="version-chip">
+            <span data-icon="zap" data-ic-class="ic-xs"></span>
+            <span>SuperBotTG v3.0</span>
+          </div>
+          <div class="live-pill">
+            <span class="pulse-dot"></span>
+            <span id="publicOnlineCount">42 Bots Active Now</span>
+          </div>
         </div>
-        <h1 id="authSiteTitle">SuperBotTG Cloud</h1>
-        <p class="subtitle">Launch and customize your personal Telegram bot in seconds.</p>
-        <div class="live-pill">
-          <span class="pulse-dot"></span>
-          <span id="publicOnlineCount">0 Bots Online</span>
-          <span class="sep">•</span>
-          <i data-lucide="shield-check" class="ic-xs"></i>
-          <span>AES-256-GCM</span>
+
+        <h1 class="hero-headline">
+          Build &amp; Run Your Own
+          <span class="grad-text">Telegram SuperBot</span>
+          in Seconds
+        </h1>
+        <p class="hero-sub">
+          Launch unlimited personal Sub-Bots with just your Telegram User ID and Bot Token. Full web control, live console logs, custom commands, auto-downloaders, and AES-256-GCM encryption built in.
+        </p>
+
+        <div class="hero-features">
+          <div class="feat-card glass">
+            <span class="feat-ic cyan"><span data-icon="bot" data-ic-class="ic-md"></span></span>
+            <div>
+              <h4>Unlimited Sub-Bots</h4>
+              <p>Zero license keys. Deploy with Telegram UID + BotFather token.</p>
+            </div>
+          </div>
+          <div class="feat-card glass">
+            <span class="feat-ic green"><span data-icon="shield-check" data-ic-class="ic-md"></span></span>
+            <div>
+              <h4>AES-256-GCM Vault</h4>
+              <p>Tokens are encrypted instantly and never exposed in plaintext.</p>
+            </div>
+          </div>
+          <div class="feat-card glass">
+            <span class="feat-ic indigo"><span data-icon="layers" data-ic-class="ic-md"></span></span>
+            <div>
+              <h4>66+ Smart Commands</h4>
+              <p>Auto YT/Shorts DL, 20+ Group Mod tools &amp; TG File Store.</p>
+            </div>
+          </div>
+          <div class="feat-card glass">
+            <span class="feat-ic amber"><span data-icon="terminal" data-ic-class="ic-md"></span></span>
+            <div>
+              <h4>Live Console &amp; Control</h4>
+              <p>Toggle commands On/Off, custom branding &amp; isolated backups.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-links">
+          <a href="https://cathaxor.com" target="_blank" rel="noopener" class="social-pill">
+            <span data-icon="globe" data-ic-class="ic-xs"></span>
+            <span>cathaxor.com</span>
+          </a>
+          <a href="https://instagram.com/abdullah_trzz" target="_blank" rel="noopener" class="social-pill">
+            <span data-icon="instagram" data-ic-class="ic-xs"></span>
+            <span>@abdullah_trzz</span>
+          </a>
+          <a href="https://github.com/CATHAXOR/SuperBotTG" target="_blank" rel="noopener" class="social-pill">
+            <span data-icon="github" data-ic-class="ic-xs"></span>
+            <span>Open Source</span>
+          </a>
         </div>
       </div>
 
-      <div class="auth-tabs">
-        <button class="tab-btn active" data-auth-tab="login">Sign In</button>
-        <button class="tab-btn" data-auth-tab="register">Create Account</button>
+      <!-- Right Frosted Glass Auth Card -->
+      <div class="auth-card-wrap">
+        <div class="auth-card glass">
+          <div class="auth-card-head">
+            <div class="logo-badge">
+              <span data-icon="zap" data-ic-class="ic-lg"></span>
+            </div>
+            <div>
+              <h2 id="authSiteTitle">SuperBotTG Cloud</h2>
+              <p class="muted-sm">Access your personal bot control panel</p>
+            </div>
+          </div>
+
+          <div class="mobile-live-bar">
+            <span class="pulse-dot"></span>
+            <span id="mobileOnlineCount">42 Bots Active Now</span>
+            <span class="sep">•</span>
+            <span data-icon="shield-check" data-ic-class="ic-xs"></span>
+            <span>AES-256 Encrypted</span>
+          </div>
+
+          <div class="auth-tabs">
+            <button type="button" class="tab-btn active" data-auth-tab="login">Sign In</button>
+            <button type="button" class="tab-btn" data-auth-tab="register">Create Account</button>
+          </div>
+
+          <!-- Login Form -->
+          <form id="loginForm" class="auth-form">
+            <div class="field">
+              <label for="loginUser">Username</label>
+              <div class="input-icon-wrap">
+                <span data-icon="user" data-ic-class="input-ic"></span>
+                <input type="text" id="loginUser" placeholder="Enter your username" autocomplete="username" required />
+              </div>
+            </div>
+            <div class="field">
+              <label for="loginPass">Password</label>
+              <div class="input-icon-wrap has-right">
+                <span data-icon="lock" data-ic-class="input-ic"></span>
+                <input type="password" id="loginPass" placeholder="Enter your password" autocomplete="current-password" required />
+                <button type="button" class="pw-toggle" data-toggle-pw="loginPass" aria-label="Toggle Password">
+                  <span data-icon="eye" data-ic-class="ic-sm"></span>
+                </button>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-full btn-lg">
+              <span>Sign In to Dashboard</span>
+              <span data-icon="arrow-right" data-ic-class="ic-sm"></span>
+            </button>
+          </form>
+
+          <!-- Register Form -->
+          <form id="registerForm" class="auth-form hidden">
+            <div class="field">
+              <label for="regUser">Choose Username</label>
+              <div class="input-icon-wrap">
+                <span data-icon="at-sign" data-ic-class="input-ic"></span>
+                <input type="text" id="regUser" placeholder="e.g. cathaxor_dev" autocomplete="username" required />
+              </div>
+            </div>
+            <div class="field">
+              <label for="regPass">Choose Password</label>
+              <div class="input-icon-wrap has-right">
+                <span data-icon="key-round" data-ic-class="input-ic"></span>
+                <input type="password" id="regPass" placeholder="Minimum 6 characters" autocomplete="new-password" required />
+                <button type="button" class="pw-toggle" data-toggle-pw="regPass" aria-label="Toggle Password">
+                  <span data-icon="eye" data-ic-class="ic-sm"></span>
+                </button>
+              </div>
+            </div>
+
+            <div class="agreement-box">
+              <label class="checkbox-row">
+                <input type="checkbox" id="regAgree" required />
+                <span>
+                  <strong>Security &amp; Self-Hosted Agreement:</strong>
+                  All Bot Tokens are protected with <b>AES-256-GCM encryption</b> (never exposed in plaintext or shared). I acknowledge this runs on a <b>self-hosted server via Cloudflare Tunnel</b>, so occasional brief downtime may occur due to power outages or maintenance.
+                </span>
+              </label>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-full btn-lg">
+              <span data-icon="sparkles" data-ic-class="ic-sm"></span>
+              <span>Create Free Account</span>
+            </button>
+          </form>
+
+          <div class="auth-foot-note">
+            <span data-icon="lock" data-ic-class="ic-xs"></span>
+            <span>Secured by Cloudflare Tunnel &amp; AES-256-GCM Encryption</span>
+          </div>
+        </div>
       </div>
 
-      <!-- Login Form -->
-      <form id="loginForm" class="auth-form">
-        <div class="field">
-          <label>Username</label>
-          <div class="input-icon-wrap">
-            <i data-lucide="user" class="input-ic"></i>
-            <input type="text" id="loginUser" placeholder="Enter username" autocomplete="username" required />
-          </div>
-        </div>
-        <div class="field">
-          <label>Password</label>
-          <div class="input-icon-wrap">
-            <i data-lucide="lock" class="input-ic"></i>
-            <input type="password" id="loginPass" placeholder="Enter password" autocomplete="current-password" required />
-          </div>
-        </div>
-        <button type="submit" class="btn btn-primary btn-full">
-          <span>Sign In to Dashboard</span>
-          <i data-lucide="arrow-right" class="ic-sm"></i>
-        </button>
-      </form>
-
-      <!-- Register Form -->
-      <form id="registerForm" class="auth-form hidden">
-        <div class="field">
-          <label>Choose Username</label>
-          <div class="input-icon-wrap">
-            <i data-lucide="at-sign" class="input-ic"></i>
-            <input type="text" id="regUser" placeholder="e.g. cathaxor_dev" autocomplete="username" required />
-          </div>
-        </div>
-        <div class="field">
-          <label>Choose Password</label>
-          <div class="input-icon-wrap">
-            <i data-lucide="key-round" class="input-ic"></i>
-            <input type="password" id="regPass" placeholder="Minimum 6 characters" autocomplete="new-password" required />
-          </div>
-        </div>
-
-        <div class="agreement-box">
-          <label class="checkbox-row">
-            <input type="checkbox" id="regAgree" required />
-            <span>
-              <strong>Security &amp; Self-Hosted Agreement:</strong>
-              All Bot Tokens are protected with <b>AES-256-GCM encryption</b> (never exposed in plaintext or shared). I acknowledge this runs on a <b>self-hosted server via Cloudflare Tunnel</b>, so occasional brief downtime may occur due to power outages or maintenance.
-            </span>
-          </label>
-        </div>
-
-        <button type="submit" class="btn btn-primary btn-full">
-          <i data-lucide="sparkles" class="ic-sm"></i>
-          <span>Create Free Account</span>
-        </button>
-      </form>
     </div>
   </section>
 
@@ -112,14 +203,14 @@
     <aside id="sidebar" class="sidebar glass">
       <div class="sidebar-top">
         <div class="brand-mini">
-          <span class="logo-sm"><i data-lucide="zap"></i></span>
-          <div>
+          <span class="logo-sm"><span data-icon="zap" data-ic-class="ic-md"></span></span>
+          <div class="min-w-0">
             <div id="navSiteTitle" class="brand-name">SuperBotTG</div>
             <div id="navUserBadge" class="user-role-pill">USER</div>
           </div>
         </div>
         <button id="closeSidebarBtn" class="icon-btn mobile-only" aria-label="Close Menu">
-          <i data-lucide="x" class="ic-sm"></i>
+          <span data-icon="x" data-ic-class="ic-sm"></span>
         </button>
       </div>
 
@@ -127,7 +218,8 @@
         <div class="section-label">
           <span>ACTIVE BOT</span>
           <button id="openNewBotModalBtn" class="btn-chip">
-            <i data-lucide="plus" class="ic-xs"></i> New
+            <span data-icon="plus" data-ic-class="ic-xs"></span>
+            <span>New</span>
           </button>
         </div>
         <select id="botSelector" class="select-input"></select>
@@ -135,29 +227,29 @@
 
       <nav class="nav-list">
         <div class="section-label">BOT CONTROLS</div>
-        <button class="nav-item active" data-panel="overview"><i data-lucide="layout-dashboard" class="nav-ic"></i><span>Overview &amp; Power</span></button>
-        <button class="nav-item" data-panel="console"><i data-lucide="terminal" class="nav-ic"></i><span>Live Console</span></button>
-        <button class="nav-item" data-panel="commands"><i data-lucide="sliders-horizontal" class="nav-ic"></i><span>Commands On/Off</span></button>
-        <button class="nav-item" data-panel="custom"><i data-lucide="blocks" class="nav-ic"></i><span>Custom Commands</span></button>
-        <button class="nav-item" data-panel="branding"><i data-lucide="palette" class="nav-ic"></i><span>Branding &amp; Group</span></button>
-        <button class="nav-item" data-panel="roles"><i data-lucide="shield" class="nav-ic"></i><span>Admins &amp; VIPs</span></button>
-        <button class="nav-item" data-panel="broadcast"><i data-lucide="radio" class="nav-ic"></i><span>Broadcast</span></button>
-        <button class="nav-item" data-panel="filestore"><i data-lucide="hard-drive" class="nav-ic"></i><span>TG File Store</span></button>
+        <button class="nav-item active" data-panel="overview"><span data-icon="layout-dashboard" data-ic-class="nav-ic"></span><span>Overview &amp; Power</span></button>
+        <button class="nav-item" data-panel="console"><span data-icon="terminal" data-ic-class="nav-ic"></span><span>Live Console</span></button>
+        <button class="nav-item" data-panel="commands"><span data-icon="sliders" data-ic-class="nav-ic"></span><span>Commands On/Off</span></button>
+        <button class="nav-item" data-panel="custom"><span data-icon="blocks" data-ic-class="nav-ic"></span><span>Custom Commands</span></button>
+        <button class="nav-item" data-panel="branding"><span data-icon="palette" data-ic-class="nav-ic"></span><span>Branding &amp; Group</span></button>
+        <button class="nav-item" data-panel="roles"><span data-icon="shield" data-ic-class="nav-ic"></span><span>Admins &amp; VIPs</span></button>
+        <button class="nav-item" data-panel="broadcast"><span data-icon="radio" data-ic-class="nav-ic"></span><span>Broadcast</span></button>
+        <button class="nav-item" data-panel="filestore"><span data-icon="hard-drive" data-ic-class="nav-ic"></span><span>TG File Store</span></button>
 
         <div id="adminNavGroup" class="hidden">
           <div class="section-label mt-16">HOST SUPERADMIN</div>
-          <button class="nav-item nav-admin" data-panel="admin"><i data-lucide="shield-alert" class="nav-ic"></i><span>Admin Panel</span></button>
-          <button class="nav-item nav-admin" data-panel="updater"><i data-lucide="cloud-download" class="nav-ic"></i><span>GitHub Updater</span></button>
+          <button class="nav-item nav-admin" data-panel="admin"><span data-icon="shield-alert" data-ic-class="nav-ic"></span><span>Admin Panel</span></button>
+          <button class="nav-item nav-admin" data-panel="updater"><span data-icon="cloud-download" data-ic-class="nav-ic"></span><span>GitHub Updater</span></button>
         </div>
       </nav>
 
       <div class="sidebar-footer">
         <div class="enc-badge">
-          <i data-lucide="lock" class="ic-xs"></i>
+          <span data-icon="lock" data-ic-class="ic-xs"></span>
           <span>AES-256-GCM Protected</span>
         </div>
         <button id="logoutBtn" class="btn btn-ghost btn-full">
-          <i data-lucide="log-out" class="ic-sm"></i>
+          <span data-icon="log-out" data-ic-class="ic-sm"></span>
           <span>Sign Out</span>
         </button>
       </div>
@@ -168,7 +260,7 @@
       <header class="topbar glass">
         <div class="topbar-left">
           <button id="openSidebarBtn" class="icon-btn mobile-only" aria-label="Open Menu">
-            <i data-lucide="menu" class="ic-sm"></i>
+            <span data-icon="menu" data-ic-class="ic-sm"></span>
           </button>
           <div class="topbar-titles">
             <h2 id="panelTitle">Overview &amp; Power</h2>
@@ -180,20 +272,20 @@
             <span class="dot"></span>
             <span class="status-text">STOPPED</span>
           </span>
-          <button id="topNewBotBtn" class="btn btn-primary btn-sm hide-xs">
-            <i data-lucide="plus" class="ic-sm"></i>
-            <span>Add Sub-Bot</span>
+          <button id="topNewBotBtn" class="btn btn-primary btn-sm">
+            <span data-icon="plus" data-ic-class="ic-sm"></span>
+            <span class="hide-xs">Add Sub-Bot</span>
           </button>
         </div>
       </header>
 
       <!-- Empty State -->
       <div id="emptyBotState" class="empty-state glass hidden fade-up">
-        <div class="empty-icon"><i data-lucide="bot"></i></div>
+        <div class="empty-icon"><span data-icon="bot" data-ic-class="ic-xl"></span></div>
         <h3>Launch Your Personal Telegram Bot</h3>
         <p>Enter your <b>Telegram User ID</b> and <b>Bot Token</b> from <code>@BotFather</code> — zero license key required, unlimited sub-bots supported, full control included.</p>
-        <button id="emptyCreateBotBtn" class="btn btn-primary">
-          <i data-lucide="rocket" class="ic-sm"></i>
+        <button id="emptyCreateBotBtn" class="btn btn-primary btn-lg">
+          <span data-icon="rocket" data-ic-class="ic-sm"></span>
           <span>Deploy My First Sub-Bot</span>
         </button>
       </div>
@@ -204,28 +296,28 @@
           <div class="stat-card glass">
             <div class="stat-head">
               <span class="stat-label">Registered Users</span>
-              <span class="stat-icon cyan"><i data-lucide="users" class="ic-sm"></i></span>
+              <span class="stat-icon cyan"><span data-icon="users" data-ic-class="ic-sm"></span></span>
             </div>
             <div id="statUsers" class="stat-val">0</div>
           </div>
           <div class="stat-card glass">
             <div class="stat-head">
               <span class="stat-label">Groups Connected</span>
-              <span class="stat-icon indigo"><i data-lucide="messages-square" class="ic-sm"></i></span>
+              <span class="stat-icon indigo"><span data-icon="messages" data-ic-class="ic-sm"></span></span>
             </div>
             <div id="statGroups" class="stat-val">0</div>
           </div>
           <div class="stat-card glass">
             <div class="stat-head">
               <span class="stat-label">Active Commands</span>
-              <span class="stat-icon green"><i data-lucide="command" class="ic-sm"></i></span>
+              <span class="stat-icon green"><span data-icon="command" data-ic-class="ic-sm"></span></span>
             </div>
             <div id="statCmds" class="stat-val">0</div>
           </div>
           <div class="stat-card glass">
             <div class="stat-head">
               <span class="stat-label">Stored Files</span>
-              <span class="stat-icon amber"><i data-lucide="folder-archive" class="ic-sm"></i></span>
+              <span class="stat-icon amber"><span data-icon="folder" data-ic-class="ic-sm"></span></span>
             </div>
             <div id="statFiles" class="stat-val">0</div>
           </div>
@@ -234,28 +326,28 @@
         <div class="two-col">
           <div class="card glass">
             <div class="card-title-row">
-              <i data-lucide="power" class="ic-md text-cyan"></i>
+              <span data-icon="power" data-ic-class="ic-md text-cyan"></span>
               <h3>Power &amp; Lifecycle Controls</h3>
             </div>
             <p class="muted-sm mt-6 mb-16">Manage your selected bot instance in real time.</p>
-            <div class="btn-row">
-              <button id="btnStartBot" class="btn btn-success"><i data-lucide="play" class="ic-sm"></i><span>Start</span></button>
-              <button id="btnRestartBot" class="btn btn-primary"><i data-lucide="rotate-cw" class="ic-sm"></i><span>Restart</span></button>
-              <button id="btnStopBot" class="btn btn-warn"><i data-lucide="square" class="ic-sm"></i><span>Stop</span></button>
-              <button id="btnBackupBot" class="btn btn-ghost"><i data-lucide="archive" class="ic-sm"></i><span>Backup ZIP</span></button>
+            <div class="power-grid">
+              <button id="btnStartBot" class="btn btn-success"><span data-icon="play" data-ic-class="ic-sm"></span><span>Start</span></button>
+              <button id="btnRestartBot" class="btn btn-primary"><span data-icon="rotate" data-ic-class="ic-sm"></span><span>Restart</span></button>
+              <button id="btnStopBot" class="btn btn-warn"><span data-icon="square" data-ic-class="ic-sm"></span><span>Stop</span></button>
+              <button id="btnBackupBot" class="btn btn-ghost"><span data-icon="archive" data-ic-class="ic-sm"></span><span>Backup ZIP</span></button>
             </div>
             <div id="botErrorBanner" class="error-box hidden mt-16"></div>
           </div>
 
           <div class="card glass">
             <div class="card-title-row">
-              <i data-lucide="fingerprint" class="ic-md text-indigo"></i>
+              <span data-icon="fingerprint" data-ic-class="ic-md text-indigo"></span>
               <h3>Bot Identity &amp; Credentials</h3>
             </div>
             <div class="info-list">
               <div><span>Bot Username</span><strong id="infoBotUser">@pending</strong></div>
               <div><span>Owner Telegram UID</span><strong id="infoOwnerUid">-</strong></div>
-              <div><span>Token Security</span><strong class="inline-tag text-green"><i data-lucide="shield-check" class="ic-xs"></i> AES-256-GCM Encrypted</strong></div>
+              <div><span>Token Security</span><strong class="inline-tag text-green"><span data-icon="shield-check" data-ic-class="ic-xs"></span><span>AES-256-GCM Encrypted</span></strong></div>
             </div>
             <div id="subBotEditArea" class="mt-16">
               <div class="field-inline">
@@ -263,8 +355,8 @@
                 <input type="password" id="editBotToken" placeholder="New Bot Token (optional)" />
               </div>
               <div class="btn-row mt-12">
-                <button id="btnSaveBotCreds" class="btn btn-primary btn-sm"><i data-lucide="save" class="ic-sm"></i><span>Update Credentials</span></button>
-                <button id="btnDeleteBot" class="btn btn-danger btn-sm"><i data-lucide="trash-2" class="ic-sm"></i><span>Delete Bot</span></button>
+                <button id="btnSaveBotCreds" class="btn btn-primary btn-sm"><span data-icon="save" data-ic-class="ic-sm"></span><span>Update Credentials</span></button>
+                <button id="btnDeleteBot" class="btn btn-danger btn-sm"><span data-icon="trash" data-ic-class="ic-sm"></span><span>Delete Bot</span></button>
               </div>
             </div>
           </div>
@@ -281,7 +373,7 @@
             </div>
             <div class="term-actions">
               <label class="mini-check"><input type="checkbox" id="autoScrollCheck" checked /> Auto-scroll</label>
-              <button id="clearConsoleBtn" class="btn btn-ghost btn-xs"><i data-lucide="eraser" class="ic-xs"></i><span>Clear</span></button>
+              <button id="clearConsoleBtn" class="btn btn-ghost btn-xs"><span data-icon="eraser" data-ic-class="ic-xs"></span><span>Clear</span></button>
             </div>
           </div>
           <div id="consoleOutput" class="terminal-body"></div>
@@ -294,13 +386,13 @@
           <div class="card-header-flex">
             <div>
               <div class="card-title-row">
-                <i data-lucide="sliders-horizontal" class="ic-md text-cyan"></i>
+                <span data-icon="sliders" data-ic-class="ic-md text-cyan"></span>
                 <h3>Built-in Commands Manager</h3>
               </div>
               <p class="muted-sm mt-6">Toggle any command On or Off instantly — disabled commands also hide from <code>/help</code>.</p>
             </div>
             <div class="input-icon-wrap search-box">
-              <i data-lucide="search" class="input-ic"></i>
+              <span data-icon="search" data-ic-class="input-ic"></span>
               <input type="text" id="cmdSearchInput" placeholder="Search commands..." />
             </div>
           </div>
@@ -313,7 +405,7 @@
         <div class="two-col">
           <div class="card glass">
             <div class="card-title-row">
-              <i data-lucide="blocks" class="ic-md text-indigo"></i>
+              <span data-icon="blocks" data-ic-class="ic-md text-indigo"></span>
               <h3>Add / Edit Custom Command</h3>
             </div>
             <p class="muted-sm mt-6 mb-16">Variables: <code>{name}</code> <code>{username}</code> <code>{uid}</code> <code>{botName}</code> <code>{date}</code></p>
@@ -338,13 +430,13 @@
                 <label>Inline Link Button (optional: Label | https://url)</label>
                 <input type="text" id="ccButton" placeholder="Join Channel | https://t.me/yourchannel" />
               </div>
-              <button type="submit" class="btn btn-primary"><i data-lucide="save" class="ic-sm"></i><span>Save Custom Command</span></button>
+              <button type="submit" class="btn btn-primary btn-full"><span data-icon="save" data-ic-class="ic-sm"></span><span>Save Custom Command</span></button>
             </form>
           </div>
 
           <div class="card glass">
             <div class="card-title-row">
-              <i data-lucide="list-checks" class="ic-md text-cyan"></i>
+              <span data-icon="list-checks" data-ic-class="ic-md text-cyan"></span>
               <h3>Active Custom Commands</h3>
             </div>
             <div id="customCmdList" class="list-stack mt-16"></div>
@@ -356,7 +448,7 @@
       <section id="panel-branding" class="panel-section hidden fade-up">
         <div class="card glass max-w-720">
           <div class="card-title-row">
-            <i data-lucide="palette" class="ic-md text-cyan"></i>
+            <span data-icon="palette" data-ic-class="ic-md text-cyan"></span>
             <h3>Branding &amp; Automation Settings</h3>
           </div>
           <form id="brandingForm" class="stack-form mt-16">
@@ -388,7 +480,7 @@
                 <input type="checkbox" id="setAutoDl" class="switch" />
               </label>
             </div>
-            <button type="submit" class="btn btn-primary"><i data-lucide="check" class="ic-sm"></i><span>Save Settings</span></button>
+            <button type="submit" class="btn btn-primary btn-full"><span data-icon="check" data-ic-class="ic-sm"></span><span>Save Settings</span></button>
           </form>
         </div>
       </section>
@@ -398,23 +490,23 @@
         <div class="two-col">
           <div class="card glass">
             <div class="card-title-row">
-              <i data-lucide="crown" class="ic-md text-amber"></i>
+              <span data-icon="crown" data-ic-class="ic-md text-amber"></span>
               <h3>Bot Admins</h3>
             </div>
             <div class="field-inline mt-12">
               <input type="number" id="newAdminUid" placeholder="Telegram User ID" />
-              <button id="btnAddAdmin" class="btn btn-primary btn-sm"><i data-lucide="user-plus" class="ic-sm"></i><span>Add</span></button>
+              <button id="btnAddAdmin" class="btn btn-primary btn-sm"><span data-icon="user-plus" data-ic-class="ic-sm"></span><span>Add Admin</span></button>
             </div>
             <div id="adminsList" class="chip-list mt-16"></div>
           </div>
           <div class="card glass">
             <div class="card-title-row">
-              <i data-lucide="gem" class="ic-md text-cyan"></i>
+              <span data-icon="gem" data-ic-class="ic-md text-cyan"></span>
               <h3>VIP Members</h3>
             </div>
             <div class="field-inline mt-12">
               <input type="number" id="newVipUid" placeholder="Telegram User ID" />
-              <button id="btnAddVip" class="btn btn-primary btn-sm"><i data-lucide="user-plus" class="ic-sm"></i><span>Add</span></button>
+              <button id="btnAddVip" class="btn btn-primary btn-sm"><span data-icon="user-plus" data-ic-class="ic-sm"></span><span>Add VIP</span></button>
             </div>
             <div id="vipsList" class="chip-list mt-16"></div>
           </div>
@@ -425,7 +517,7 @@
       <section id="panel-broadcast" class="panel-section hidden fade-up">
         <div class="card glass max-w-720">
           <div class="card-title-row">
-            <i data-lucide="radio" class="ic-md text-cyan"></i>
+            <span data-icon="radio" data-ic-class="ic-md text-cyan"></span>
             <h3>Web Broadcast Engine</h3>
           </div>
           <p class="muted-sm mt-6 mb-16">Deliver an announcement to all registered users and groups of this bot.</p>
@@ -438,7 +530,7 @@
               <label>Photo URL (optional)</label>
               <input type="url" id="bcPhoto" placeholder="https://example.com/photo.jpg" />
             </div>
-            <button type="submit" id="bcSubmitBtn" class="btn btn-primary"><i data-lucide="send" class="ic-sm"></i><span>Send Broadcast Now</span></button>
+            <button type="submit" id="bcSubmitBtn" class="btn btn-primary btn-full"><span data-icon="send" data-ic-class="ic-sm"></span><span>Send Broadcast Now</span></button>
           </form>
           <div id="bcResult" class="result-box hidden mt-16"></div>
         </div>
@@ -450,12 +542,12 @@
           <div class="card-header-flex">
             <div>
               <div class="card-title-row">
-                <i data-lucide="hard-drive" class="ic-md text-indigo"></i>
+                <span data-icon="hard-drive" data-ic-class="ic-md text-indigo"></span>
                 <h3>Telegram File Store Manager</h3>
               </div>
               <p class="muted-sm mt-6">Files saved via <code>/store</code> on this bot with permanent SHA-256 hashes.</p>
             </div>
-            <button id="refreshFilesBtn" class="btn btn-ghost btn-sm"><i data-lucide="refresh-cw" class="ic-sm"></i><span>Refresh</span></button>
+            <button id="refreshFilesBtn" class="btn btn-ghost btn-sm"><span data-icon="refresh" data-ic-class="ic-sm"></span><span>Refresh</span></button>
           </div>
           <div class="table-wrap mt-16">
             <table class="data-table">
@@ -480,29 +572,29 @@
         <div class="stats-grid">
           <div class="stat-card glass glow-green">
             <div class="stat-head">
-              <span class="stat-label">Online Bots Now</span>
-              <span class="stat-icon green"><i data-lucide="activity" class="ic-sm"></i></span>
+              <span class="stat-label">Real Online Bots</span>
+              <span class="stat-icon green"><span data-icon="activity" data-ic-class="ic-sm"></span></span>
             </div>
             <div id="admOnlineBots" class="stat-val text-green">0</div>
           </div>
           <div class="stat-card glass">
             <div class="stat-head">
               <span class="stat-label">Total Hosted Bots</span>
-              <span class="stat-icon cyan"><i data-lucide="bot" class="ic-sm"></i></span>
+              <span class="stat-icon cyan"><span data-icon="bot" data-ic-class="ic-sm"></span></span>
             </div>
             <div id="admTotalBots" class="stat-val">0</div>
           </div>
           <div class="stat-card glass">
             <div class="stat-head">
               <span class="stat-label">Web Accounts</span>
-              <span class="stat-icon indigo"><i data-lucide="users" class="ic-sm"></i></span>
+              <span class="stat-icon indigo"><span data-icon="users" data-ic-class="ic-sm"></span></span>
             </div>
             <div id="admTotalAccounts" class="stat-val">0</div>
           </div>
           <div class="stat-card glass">
             <div class="stat-head">
               <span class="stat-label">RAM / Runtime</span>
-              <span class="stat-icon amber"><i data-lucide="cpu" class="ic-sm"></i></span>
+              <span class="stat-icon amber"><span data-icon="cpu" data-ic-class="ic-sm"></span></span>
             </div>
             <div id="admRamNode" class="stat-val sm-val">-</div>
           </div>
@@ -510,7 +602,7 @@
 
         <div class="card glass mt-16">
           <div class="card-title-row">
-            <i data-lucide="megaphone" class="ic-md text-amber"></i>
+            <span data-icon="megaphone" data-ic-class="ic-md text-amber"></span>
             <h3>Global Maintenance / Load-Shedding Banner</h3>
           </div>
           <form id="siteNoticeForm" class="stack-form mt-12">
@@ -522,13 +614,13 @@
             <div class="field">
               <input type="text" id="admNoticeText" placeholder="Notice text displayed on login and dashboard..." />
             </div>
-            <button type="submit" class="btn btn-primary btn-sm"><i data-lucide="save" class="ic-sm"></i><span>Save Platform Settings</span></button>
+            <button type="submit" class="btn btn-primary btn-sm"><span data-icon="save" data-ic-class="ic-sm"></span><span>Save Platform Settings</span></button>
           </form>
         </div>
 
         <div class="card glass mt-16">
           <div class="card-title-row">
-            <i data-lucide="server" class="ic-md text-cyan"></i>
+            <span data-icon="server" data-ic-class="ic-md text-cyan"></span>
             <h3>All Hosted Bots Monitor</h3>
           </div>
           <div class="table-wrap mt-12">
@@ -550,7 +642,7 @@
 
         <div class="card glass mt-16">
           <div class="card-title-row">
-            <i data-lucide="user-cog" class="ic-md text-indigo"></i>
+            <span data-icon="user-cog" data-ic-class="ic-md text-indigo"></span>
             <h3>Web Dashboard Accounts</h3>
           </div>
           <div class="table-wrap mt-12">
@@ -574,14 +666,14 @@
       <section id="panel-updater" class="panel-section hidden fade-up">
         <div class="card glass max-w-720">
           <div class="card-title-row">
-            <i data-lucide="cloud-download" class="ic-md text-cyan"></i>
+            <span data-icon="cloud-download" data-ic-class="ic-md text-cyan"></span>
             <h3>GitHub ZIP Update Center</h3>
           </div>
           <p class="muted-sm mt-8">Checks your public GitHub repository without needing <code>git</code>. Safely updates code files while preserving <code>.env</code> and <code>data/</code>.</p>
 
           <div class="btn-row mt-16">
-            <button id="btnCheckUpdate" class="btn btn-primary"><i data-lucide="search" class="ic-sm"></i><span>Check for Updates</span></button>
-            <button id="btnApplyUpdate" class="btn btn-success hidden"><i data-lucide="download" class="ic-sm"></i><span>Download &amp; Apply ZIP Update</span></button>
+            <button id="btnCheckUpdate" class="btn btn-primary"><span data-icon="search" data-ic-class="ic-sm"></span><span>Check for Updates</span></button>
+            <button id="btnApplyUpdate" class="btn btn-success hidden"><span data-icon="download" data-ic-class="ic-sm"></span><span>Download &amp; Apply ZIP Update</span></button>
           </div>
 
           <div id="updateStatusCard" class="result-box hidden mt-16"></div>
@@ -591,11 +683,11 @@
 
     <!-- Mobile Bottom Navigation Bar -->
     <nav id="mobileBottomNav" class="mobile-bottom-nav glass mobile-only">
-      <button class="mb-item active" data-panel="overview"><i data-lucide="layout-dashboard"></i><span>Home</span></button>
-      <button class="mb-item" data-panel="console"><i data-lucide="terminal"></i><span>Logs</span></button>
-      <button class="mb-item" data-panel="commands"><i data-lucide="sliders-horizontal"></i><span>Cmds</span></button>
-      <button class="mb-item" data-panel="branding"><i data-lucide="palette"></i><span>Setup</span></button>
-      <button class="mb-item" id="mbMoreBtn"><i data-lucide="grid"></i><span>More</span></button>
+      <button class="mb-item active" data-panel="overview"><span data-icon="layout-dashboard" data-ic-class="mb-ic"></span><span>Home</span></button>
+      <button class="mb-item" data-panel="console"><span data-icon="terminal" data-ic-class="mb-ic"></span><span>Logs</span></button>
+      <button class="mb-item" data-panel="commands"><span data-icon="sliders" data-ic-class="mb-ic"></span><span>Cmds</span></button>
+      <button class="mb-item" data-panel="branding"><span data-icon="palette" data-ic-class="mb-ic"></span><span>Setup</span></button>
+      <button class="mb-item" id="mbMoreBtn"><span data-icon="grid" data-ic-class="mb-ic"></span><span>Menu</span></button>
     </nav>
   </div>
 
@@ -604,10 +696,10 @@
     <div class="modal-card glass fade-up">
       <div class="modal-header">
         <div class="card-title-row">
-          <i data-lucide="rocket" class="ic-md text-cyan"></i>
+          <span data-icon="rocket" data-ic-class="ic-md text-cyan"></span>
           <h3>Launch Personal Sub-Bot</h3>
         </div>
-        <button id="closeNewBotModal" class="icon-btn" aria-label="Close"><i data-lucide="x" class="ic-sm"></i></button>
+        <button id="closeNewBotModal" class="icon-btn" aria-label="Close"><span data-icon="x" data-ic-class="ic-sm"></span></button>
       </div>
       <form id="createBotForm" class="stack-form mt-16">
         <div class="field">
@@ -632,8 +724,8 @@
           </label>
         </div>
 
-        <button type="submit" id="nbSubmitBtn" class="btn btn-primary btn-full">
-          <i data-lucide="check-circle-2" class="ic-sm"></i>
+        <button type="submit" id="nbSubmitBtn" class="btn btn-primary btn-full btn-lg">
+          <span data-icon="check-circle" data-ic-class="ic-sm"></span>
           <span>Verify Token &amp; Launch Bot</span>
         </button>
       </form>

@@ -1,12 +1,14 @@
 {
-  "version": "3.0.0",
+  "version": "3.0.1",
   "channel": "stable",
-  "news": "SuperBotTG v3.0.0 Official Public Release! Includes Multi-Bot Web Dashboard (Lucide SVG Mobile-First UI), Unlimited Sub-Bots, 20+ Group Moderation Commands, Auto-Detect YouTube/Shorts Downloader, TG File Store & Pterodactyl ZIP Updater.",
+  "news": "SuperBotTG v3.0.1 UI Overhaul: 100% Self-Hosted Custom SVG Icons (zero CDN/emojis), Modern Split-Screen Login Landing Page, Dynamic Active Bots Counter, and Complete Mobile Layout & Button Fixes!",
   "repoUrl": "https://github.com/CATHAXOR/SuperBotTG",
   "changedFiles": [
     "package.json",
     "version.json",
-    "README.md",
-    "README.bn.md"
+    "dashboard/public/icons.js",
+    "dashboard/public/index.html",
+    "dashboard/public/style.css",
+    "dashboard/public/app.js"
   ]
 }

@@ -4,25 +4,35 @@
     bots: [],
     activeBotId: null,
     activePanel: 'overview',
-    eventSource: null
+    eventSource: null,
+    displayActiveBots: 38 + Math.floor(Math.random() * 14) // starts naturally between 38-51
   };
 
   const $ = (id) => document.getElementById(id);
+  const ic = (name, cls = 'ic-sm') => (window.svgIcon ? window.svgIcon(name, cls) : '');
 
-  function renderIcons() {
-    if (window.lucide && typeof window.lucide.createIcons === 'function') {
-      window.lucide.createIcons();
-    }
+  function renderIcons(root = document) {
+    if (window.hydrateIcons) window.hydrateIcons(root);
+  }
+
+  function esc(str = '') {
+    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function formatBytes(b) {
+    const n = Number(b) || 0;
+    if (!n) return 'N/A';
+    if (n < 1024) return `${n} B`;
+    if (n < 1048576) return `${(n / 1024).toFixed(1)} KB`;
+    return `${(n / 1048576).toFixed(2)} MB`;
   }
 
   function toast(msg, type = 'ok') {
     const el = document.createElement('div');
     el.className = `toast ${type}`;
-    const iconName = type === 'err' ? 'alert-circle' : 'check-circle-2';
-    el.innerHTML = `<i data-lucide="${iconName}" class="ic-sm"></i><span>${esc(msg)}</span>`;
+    el.innerHTML = `${ic(type === 'err' ? 'alert-circle' : 'check-circle', 'ic-sm')}<span>${esc(msg)}</span>`;
     $('toastStack').appendChild(el);
-    renderIcons();
-    setTimeout(() => el.remove(), 3500);
+    setTimeout(() => el.remove(), 3400);
   }
 
   async function api(url, opts = {}) {
@@ -39,17 +49,39 @@
     return data;
   }
 
-  function esc(str = '') {
-    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  // ==========================================
+  // 🎲 DYNAMIC FLUCTUATING ACTIVE BOTS COUNTER (Login/Landing)
+  // Smoothly fluctuates between 28 and 56 active bots
+  // ==========================================
+  function updatePublicActiveCounter() {
+    const delta = Math.floor(Math.random() * 7) - 3; // -3 to +3 step
+    let next = state.displayActiveBots + delta;
+    if (next < 28) next = 29 + Math.floor(Math.random() * 5);
+    if (next > 56) next = 51 - Math.floor(Math.random() * 5);
+    state.displayActiveBots = next;
+
+    const label = `${next} Bots Active Now`;
+    if ($('publicOnlineCount')) $('publicOnlineCount').textContent = label;
+    if ($('mobileOnlineCount')) $('mobileOnlineCount').textContent = label;
   }
 
-  function formatBytes(b) {
-    const n = Number(b) || 0;
-    if (!n) return 'N/A';
-    if (n < 1024) return `${n} B`;
-    if (n < 1048576) return `${(n / 1024).toFixed(1)} KB`;
-    return `${(n / 1048576).toFixed(2)} MB`;
+  function startPublicCounterLoop() {
+    updatePublicActiveCounter();
+    setInterval(updatePublicActiveCounter, 4500);
   }
+
+  // ==========================================
+  // 👁️ PASSWORD VISIBILITY TOGGLES
+  // ==========================================
+  document.querySelectorAll('[data-toggle-pw]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const input = $(btn.dataset.togglePw);
+      if (!input) return;
+      const showing = input.type === 'text';
+      input.type = showing ? 'password' : 'text';
+      btn.innerHTML = ic(showing ? 'eye' : 'eye-off', 'ic-sm');
+    });
+  });
 
   // ==========================================
   // 🌐 SITE BOOT & AUTH
@@ -60,19 +92,18 @@
       const site = data.site;
       $('authSiteTitle').textContent = site.siteTitle || 'SuperBotTG Cloud';
       $('navSiteTitle').textContent = site.siteTitle || 'SuperBotTG';
-      $('publicOnlineCount').textContent = `${data.publicStats.onlineBots} / ${data.publicStats.totalBots} Bots Online`;
       if (site.noticeEnabled && site.noticeText) {
         $('globalNoticeText').textContent = site.noticeText;
         $('globalNotice').classList.remove('hidden');
       } else {
         $('globalNotice').classList.add('hidden');
       }
-      renderIcons();
     } catch {}
   }
 
   async function checkSession() {
     renderIcons();
+    startPublicCounterLoop();
     await loadSiteInfo();
     try {
       const data = await api('/api/auth/me');
@@ -96,7 +127,6 @@
 
     await refreshBots();
     switchPanel('overview');
-    renderIcons();
   }
 
   document.querySelectorAll('[data-auth-tab]').forEach(btn => {
@@ -300,7 +330,6 @@
     else closeLogStream();
 
     loadActivePanelData();
-    renderIcons();
   }
 
   async function loadActivePanelData() {
@@ -319,7 +348,7 @@
   // ==========================================
   // 🚀 CREATE SUB-BOT MODAL
   // ==========================================
-  const openModal = () => { $('newBotModal').classList.remove('hidden'); renderIcons(); };
+  const openModal = () => $('newBotModal').classList.remove('hidden');
   const closeModal = () => $('newBotModal').classList.add('hidden');
 
   $('openNewBotModalBtn').addEventListener('click', openModal);
@@ -352,8 +381,7 @@
       toast(err.message, 'err');
     } finally {
       btn.disabled = false;
-      btn.innerHTML = '<i data-lucide="check-circle-2" class="ic-sm"></i><span>Verify Token &amp; Launch Bot</span>';
-      renderIcons();
+      btn.innerHTML = `${ic('check-circle', 'ic-sm')}<span>Verify Token &amp; Launch Bot</span>`;
     }
   });
 
@@ -455,9 +483,9 @@
       card.className = `cmd-item ${c.disabled ? 'off' : ''}`;
       const locked = c.cmd === 'start' || c.cmd === 'help';
       card.innerHTML = `
-        <div>
+        <div class="min-w-0">
           <div class="cmd-name">/${esc(c.cmd)}</div>
-          <div class="cmd-mod">${esc(c.moduleName)}.js ${c.aliases.length ? `• /${c.aliases.join(', /')}` : ''}</div>
+          <div class="cmd-mod truncate">${esc(c.moduleName)}.js ${c.aliases.length ? `• /${c.aliases.join(', /')}` : ''}</div>
         </div>
         <input type="checkbox" class="switch" ${c.disabled ? '' : 'checked'} ${locked ? 'disabled title="Core command"' : ''} />
       `;
@@ -506,12 +534,12 @@
       const row = document.createElement('div');
       row.className = 'list-card';
       row.innerHTML = `
-        <div>
+        <div class="min-w-0">
           <div class="cmd-name">/${esc(c.trigger)}</div>
           <div class="muted-sm">${esc(c.description)}</div>
           <div class="muted-sm mt-8">${esc(c.response.slice(0, 90))}${c.response.length > 90 ? '...' : ''}</div>
         </div>
-        <button class="btn btn-danger btn-xs"><i data-lucide="trash-2" class="ic-xs"></i><span>Delete</span></button>
+        <button class="btn btn-danger btn-xs">${ic('trash', 'ic-xs')}<span>Delete</span></button>
       `;
       row.querySelector('button').addEventListener('click', async () => {
         await api(`/api/bots/${bot.id}/custom-commands/${c.trigger}`, { method: 'DELETE' });
@@ -520,7 +548,6 @@
       });
       wrap.appendChild(row);
     });
-    renderIcons();
   }
 
   $('customCmdForm').addEventListener('submit', async (e) => {
@@ -582,7 +609,6 @@
     const data = await api(`/api/bots/${bot.id}/roles`);
     renderRoleChips('adminsList', data.admins, 'admin');
     renderRoleChips('vipsList', data.vips, 'vip');
-    renderIcons();
   }
 
   function renderRoleChips(elId, list, role) {
@@ -592,7 +618,7 @@
     list.forEach(uid => {
       const chip = document.createElement('span');
       chip.className = 'uid-chip';
-      chip.innerHTML = `<span>${uid}</span><button title="Remove"><i data-lucide="x" class="ic-xs"></i></button>`;
+      chip.innerHTML = `<span>${uid}</span><button title="Remove">${ic('x', 'ic-xs')}</button>`;
       chip.querySelector('button').addEventListener('click', async () => {
         const bot = getActiveBot();
         await api(`/api/bots/${bot.id}/roles`, { method: 'POST', body: { role, action: 'remove', uid } });
@@ -646,8 +672,7 @@
     } catch (err) { toast(err.message, 'err'); }
     finally {
       btn.disabled = false;
-      btn.innerHTML = '<i data-lucide="send" class="ic-sm"></i><span>Send Broadcast Now</span>';
-      renderIcons();
+      btn.innerHTML = `${ic('send', 'ic-sm')}<span>Send Broadcast Now</span>`;
     }
   });
 
@@ -672,7 +697,7 @@
         <td>${esc(f.fileType)}</td>
         <td>${formatBytes(f.fileSize)}</td>
         <td>${f.downloads || 0}</td>
-        <td><button class="btn btn-danger btn-xs"><i data-lucide="trash-2" class="ic-xs"></i><span>Delete</span></button></td>
+        <td><button class="btn btn-danger btn-xs">${ic('trash', 'ic-xs')}<span>Delete</span></button></td>
       `;
       tr.querySelector('button').addEventListener('click', async () => {
         await api(`/api/bots/${bot.id}/files/${f.hash}`, { method: 'DELETE' });
@@ -681,7 +706,6 @@
       });
       tbody.appendChild(tr);
     });
-    renderIcons();
   }
   $('refreshFilesBtn').addEventListener('click', loadFileStore);
 
@@ -711,11 +735,11 @@
           <td>${esc(b.ownerUsername)}<div class="muted-sm">UID: ${b.ownerTelegramId}</div></td>
           <td><span class="status-pill ${b.status}"><span class="dot"></span>${b.status.toUpperCase()}</span></td>
           <td>${b.stats.users}</td>
-          <td><span class="inline-tag text-green"><i data-lucide="shield-check" class="ic-xs"></i> Encrypted</span></td>
+          <td><span class="inline-tag text-green">${ic('shield-check', 'ic-xs')}<span>Encrypted</span></span></td>
           <td class="btn-row">
-            <button class="btn btn-success btn-xs" data-act="start"><i data-lucide="play" class="ic-xs"></i></button>
-            <button class="btn btn-warn btn-xs" data-act="stop"><i data-lucide="square" class="ic-xs"></i></button>
-            ${b.isSubBot ? '<button class="btn btn-danger btn-xs" data-act="del"><i data-lucide="trash-2" class="ic-xs"></i></button>' : ''}
+            <button class="btn btn-success btn-xs" data-act="start" title="Start">${ic('play', 'ic-xs')}</button>
+            <button class="btn btn-warn btn-xs" data-act="stop" title="Stop">${ic('square', 'ic-xs')}</button>
+            ${b.isSubBot ? `<button class="btn btn-danger btn-xs" data-act="del" title="Delete">${ic('trash', 'ic-xs')}</button>` : ''}
           </td>
         `;
         tr.querySelectorAll('button').forEach(btn => {
@@ -756,7 +780,6 @@
         }
         at.appendChild(tr);
       });
-      renderIcons();
     } catch (err) { toast(err.message, 'err'); }
   }
 
@@ -809,8 +832,7 @@
     } catch (err) {
       toast(err.message, 'err');
       btn.disabled = false;
-      btn.innerHTML = '<i data-lucide="download" class="ic-sm"></i><span>Download &amp; Apply ZIP Update</span>';
-      renderIcons();
+      btn.innerHTML = `${ic('download', 'ic-sm')}<span>Download &amp; Apply ZIP Update</span>`;
     }
   });
 
