@@ -1,12 +1,11 @@
 {
-  "version": "3.2.0",
+  "version": "3.3.0",
   "channel": "stable",
-  "news": "SuperBotTG v3.2.0 Web UI Redesign & Account Security: Fixed mobile username/password icon overlap & autofill styling, redesigned Auth & Create Account UI with inline keyboard-visible alerts, password strength meter, confirm password, in-app Change Password modal (Superadmin & Users), and automatic .env Superadmin password sync!",
+  "news": "SuperBotTG v3.3.0 White & Royal Blue Redesign + Bulletproof Mobile Login: Dual HttpOnly Cookie + Bearer Token authentication (fixes mobile Safari/WebView/Cloudflare login issues), Cloudflare Rocket Loader protection (data-cfasync=false), crisp White & Royal Blue Cloud SaaS UI, fixed mobile inputs, and in-app Superadmin Change Password!",
   "repoUrl": "https://github.com/CATHAXOR/SuperBotTG",
   "changedFiles": [
     "package.json",
     "version.json",
-    "core/auth.js",
     "dashboard/server.js",
     "dashboard/public/index.html",
     "dashboard/public/style.css",

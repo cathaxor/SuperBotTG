@@ -21,6 +21,23 @@ function parseCookies(req) {
     return out;
 }
 
+function extractSessionToken(req) {
+    // 1. Authorization: Bearer <token> (works 100% on mobile WebViews, Safari ITP & Cloudflare)
+    const authHeader = String(req.headers.authorization || '').trim();
+    if (authHeader.toLowerCase().startsWith('bearer ')) {
+        const bearer = authHeader.slice(7).trim();
+        if (bearer) return bearer;
+    }
+    // 2. HttpOnly Session Cookie
+    const cookies = parseCookies(req);
+    if (cookies[COOKIE_NAME]) return cookies[COOKIE_NAME];
+    // 3. Query param fallback for EventSource SSE & direct ZIP download links
+    if (req.query && typeof req.query.token === 'string' && req.query.token.trim()) {
+        return req.query.token.trim();
+    }
+    return null;
+}
+
 function setSessionCookie(req, res, token) {
     const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
     const isHttps = req.secure || forwardedProto === 'https';
@@ -58,11 +75,11 @@ function createDashboardApp() {
         }
     }));
 
-    // Auth middleware
+    // Auth middleware (supports BOTH Bearer token & HttpOnly cookie)
     const requireAuth = (req, res, next) => {
-        const cookies = parseCookies(req);
-        const user = auth.getAccountFromToken(cookies[COOKIE_NAME]);
-        if (!user) return res.status(401).json({ ok: false, error: 'Authentication required.' });
+        const token = extractSessionToken(req);
+        const user = auth.getAccountFromToken(token);
+        if (!user) return res.status(401).json({ ok: false, error: 'Authentication required. Please sign in again.' });
         req.user = user;
         next();
     };
@@ -102,16 +119,24 @@ function createDashboardApp() {
 
     app.post('/api/auth/register', (req, res) => {
         const result = auth.registerAccount(req.body || {});
-        if (!result.ok) return res.status(400).json(result);
+        if (!result.ok) {
+            console.log(`\x1b[33m[WEB-AUTH]\x1b[0m Register rejected: ${result.error}`);
+            return res.status(400).json(result);
+        }
         setSessionCookie(req, res, result.token);
-        res.json({ ok: true, user: result.user });
+        console.log(`\x1b[32m[WEB-AUTH]\x1b[0m New account registered: ${result.user.username}`);
+        res.json({ ok: true, user: result.user, token: result.token });
     });
 
     app.post('/api/auth/login', (req, res) => {
         const result = auth.loginAccount(req.body || {});
-        if (!result.ok) return res.status(401).json(result);
+        if (!result.ok) {
+            console.log(`\x1b[33m[WEB-AUTH]\x1b[0m Login failed for "${String(req.body?.username || '').slice(0, 32)}": ${result.error}`);
+            return res.status(401).json(result);
+        }
         setSessionCookie(req, res, result.token);
-        res.json({ ok: true, user: result.user });
+        console.log(`\x1b[32m[WEB-AUTH]\x1b[0m Login success: ${result.user.username} (${result.user.role})`);
+        res.json({ ok: true, user: result.user, token: result.token });
     });
 
     app.post('/api/auth/logout', (req, res) => {
@@ -120,8 +145,8 @@ function createDashboardApp() {
     });
 
     app.get('/api/auth/me', (req, res) => {
-        const cookies = parseCookies(req);
-        const user = auth.getAccountFromToken(cookies[COOKIE_NAME]);
+        const token = extractSessionToken(req);
+        const user = auth.getAccountFromToken(token);
         if (!user) return res.json({ ok: true, user: null });
         res.json({ ok: true, user });
     });
@@ -130,7 +155,8 @@ function createDashboardApp() {
         const result = auth.changeAccountCredentials(req.user.id, req.body || {});
         if (!result.ok) return res.status(400).json(result);
         setSessionCookie(req, res, result.token);
-        res.json({ ok: true, user: result.user });
+        console.log(`\x1b[36m[WEB-AUTH]\x1b[0m Credentials updated for: ${result.user.username}`);
+        res.json({ ok: true, user: result.user, token: result.token });
     });
 
     // ==========================================

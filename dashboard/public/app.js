@@ -1,6 +1,8 @@
 (() => {
+  const TOKEN_KEY = 'cathaxor_session_token';
   const state = {
     user: null,
+    token: null,
     bots: [],
     activeBotId: null,
     activePanel: 'overview',
@@ -8,6 +10,23 @@
     allowRegistration: true,
     displayActiveBots: 38 + Math.floor(Math.random() * 14) // starts naturally between 38-51
   };
+
+  function getSavedToken() {
+    if (state.token) return state.token;
+    try {
+      const t = window.localStorage.getItem(TOKEN_KEY);
+      if (t) { state.token = t; return t; }
+    } catch {}
+    return null;
+  }
+
+  function saveSessionToken(token) {
+    state.token = token || null;
+    try {
+      if (token) window.localStorage.setItem(TOKEN_KEY, token);
+      else window.localStorage.removeItem(TOKEN_KEY);
+    } catch {}
+  }
 
   const $ = (id) => document.getElementById(id);
   const ic = (name, cls = 'ic-sm') => (window.svgIcon ? window.svgIcon(name, cls) : '');
@@ -49,13 +68,19 @@
     txt.textContent = msg;
     box.classList.toggle('ok', type === 'ok');
     box.classList.remove('hidden');
+    try { box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch {}
   }
 
   async function api(url, opts = {}) {
+    const token = getSavedToken();
+    const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
+    if (token && !headers.Authorization) {
+      headers.Authorization = `Bearer ${token}`;
+    }
     const res = await fetch(url, {
-      headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
-      credentials: 'same-origin',
       ...opts,
+      headers,
+      credentials: 'same-origin',
       body: opts.body && typeof opts.body !== 'string' ? JSON.stringify(opts.body) : opts.body
     });
     const data = await res.json().catch(() => ({ ok: false, error: 'Invalid server response' }));
@@ -119,19 +144,19 @@
 
       if (val.length < 6 || score <= 1) {
         bar.style.width = '28%';
-        bar.style.background = '#f87171';
+        bar.style.background = '#dc2626';
         lbl.textContent = 'Too short / Weak';
-        lbl.style.color = '#fca5a5';
+        lbl.style.color = '#dc2626';
       } else if (score <= 3) {
         bar.style.width = '64%';
-        bar.style.background = '#fbbf24';
+        bar.style.background = '#d97706';
         lbl.textContent = 'Good password';
-        lbl.style.color = '#fcd34d';
+        lbl.style.color = '#d97706';
       } else {
         bar.style.width = '100%';
-        bar.style.background = '#34d399';
+        bar.style.background = '#059669';
         lbl.textContent = 'Strong password';
-        lbl.style.color = '#6ee7b7';
+        lbl.style.color = '#059669';
       }
     });
   }
@@ -173,8 +198,9 @@
     await loadSiteInfo();
     try {
       const data = await api('/api/auth/me');
-      if (data.user) enterDashboard(data.user);
+      if (data.user) await enterDashboard(data.user);
       else {
+        saveSessionToken(null);
         $('authView').classList.remove('hidden');
         $('appView').classList.add('hidden');
       }
@@ -192,7 +218,11 @@
     $('navUserBadge').textContent = `${user.displayName} • ${user.role.toUpperCase()}`;
     $('adminNavGroup').classList.toggle('hidden', user.role !== 'superadmin');
 
-    await refreshBots();
+    try {
+      await refreshBots();
+    } catch (err) {
+      toast(err.message || 'Could not load bots list.', 'err');
+    }
     switchPanel('overview');
   }
 
@@ -226,9 +256,10 @@
         method: 'POST',
         body: { username, password }
       });
+      if (data.token) saveSessionToken(data.token);
       toast('Welcome back!');
       $('loginForm').reset();
-      enterDashboard(data.user);
+      await enterDashboard(data.user);
     } catch (err) {
       showInlineAlert('authAlert', 'authAlertText', err.message);
       toast(err.message, 'err');
@@ -275,10 +306,11 @@
         method: 'POST',
         body: { username, password, agreedTerms }
       });
+      if (data.token) saveSessionToken(data.token);
       toast('Account created successfully!');
       $('registerForm').reset();
       if ($('pwStrengthBar')) $('pwStrengthBar').style.width = '0%';
-      enterDashboard(data.user);
+      await enterDashboard(data.user);
     } catch (err) {
       showInlineAlert('authAlert', 'authAlertText', err.message);
       toast(err.message, 'err');
@@ -292,6 +324,7 @@
     closeLogStream();
     closeSidebar();
     await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    saveSessionToken(null);
     state.user = null;
     state.bots = [];
     state.activeBotId = null;
@@ -352,6 +385,7 @@
         method: 'POST',
         body: { currentPassword, newUsername, newPassword }
       });
+      if (data.token) saveSessionToken(data.token);
       state.user = data.user;
       $('navUserBadge').textContent = `${data.user.displayName} • ${data.user.role.toUpperCase()}`;
       toast('Account credentials updated successfully!');
@@ -590,7 +624,9 @@
   $('btnBackupBot').addEventListener('click', () => {
     const bot = getActiveBot();
     if (!bot) return;
-    window.location.href = `/api/bots/${bot.id}/backup`;
+    const tok = getSavedToken();
+    const qs = tok ? `?token=${encodeURIComponent(tok)}` : '';
+    window.location.href = `/api/bots/${bot.id}/backup${qs}`;
     toast('Downloading isolated bot backup ZIP...');
   });
 
@@ -632,7 +668,9 @@
     const box = $('consoleOutput');
     box.innerHTML = '';
 
-    const es = new EventSource(`/api/bots/${bot.id}/logs/stream`);
+    const tok = getSavedToken();
+    const qs = tok ? `?token=${encodeURIComponent(tok)}` : '';
+    const es = new EventSource(`/api/bots/${bot.id}/logs/stream${qs}`);
     state.eventSource = es;
 
     es.onmessage = (ev) => {
@@ -953,7 +991,7 @@
           <td><b>${esc(a.displayName)}</b></td>
           <td><code>${esc(a.role)}</code></td>
           <td>${a.agreedTerms ? '<span class="text-green">Agreed</span>' : 'No'}</td>
-          <td>${a.banned ? '<span style="color:#f87171">Banned</span>' : '<span class="text-green">Active</span>'}</td>
+          <td>${a.banned ? '<span style="color:#dc2626;font-weight:600">Banned</span>' : '<span class="text-green" style="font-weight:600">Active</span>'}</td>
           <td>${a.role !== 'superadmin' ? `<button class="btn ${a.banned ? 'btn-success' : 'btn-danger'} btn-xs">${a.banned ? 'Unban' : 'Ban'}</button>` : '—'}</td>
         `;
         const b = tr.querySelector('button');
@@ -997,10 +1035,10 @@
         : '';
       box.innerHTML = `
         <div><b>Local Version:</b> <code>v${esc(data.localVersion)}</code> | <b>Remote Version:</b> <code>v${esc(data.remoteVersion)}</code></div>
-        <div class="mt-8">${data.updateAvailable ? '<b style="color:#fbbf24">New Update Available!</b>' : '<b class="text-green">You are on the latest version.</b>'}</div>
+        <div class="mt-8">${data.updateAvailable ? '<b style="color:#d97706">New Update Available!</b>' : '<b class="text-green">You are on the latest version.</b>'}</div>
         ${data.news ? `<div class="mt-8">${esc(data.news)}</div>` : ''}
         ${filesHtml}
-        <div class="mt-8"><a href="${esc(data.repoUrl)}" target="_blank" style="color:#22d3ee">${esc(data.repoUrl)}</a></div>
+        <div class="mt-8"><a href="${esc(data.repoUrl)}" target="_blank" style="color:#2563eb;font-weight:600">${esc(data.repoUrl)}</a></div>
       `;
       $('btnApplyUpdate').classList.remove('hidden');
     } catch (err) { box.innerHTML = esc(err.message); }
@@ -1022,5 +1060,9 @@
     }
   });
 
-  checkSession();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', checkSession);
+  } else {
+    checkSession();
+  }
 })();
