@@ -203,8 +203,8 @@ code {
 .auth-card-head h2 { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em; }
 
 .mobile-live-bar {
-  display: none; align-items: center; justify-content: center; gap: 7px;
-  margin-bottom: 16px; padding: 7px 12px; border-radius: 10px;
+  display: none; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px;
+  margin-bottom: 16px; padding: 8px 12px; border-radius: 10px;
   font-size: 0.74rem; font-weight: 600; color: #a7f3d0;
   background: rgba(52, 211, 153, 0.1); border: 1px solid rgba(52, 211, 153, 0.24);
 }
@@ -308,7 +308,7 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: 0.84rem; 
 /* ==========================================
    🖥️ DASHBOARD SHELL
    ========================================== */
-.app-shell { display: grid; grid-template-columns: 268px 1fr; min-height: 100vh; }
+.app-shell { display: grid; grid-template-columns: 268px minmax(0, 1fr); min-height: 100vh; width: 100%; }
 
 .sidebar {
   position: sticky; top: 0; height: 100vh;
@@ -576,17 +576,17 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: 0.84rem; 
 @media (max-width: 880px) {
   .mobile-only { display: inline-grid; place-items: center; }
   .mobile-bottom-nav.mobile-only { display: grid; }
-  .app-shell { grid-template-columns: 1fr; }
+  .app-shell { display: block; width: 100%; }
   .sidebar {
-    position: fixed; left: -292px; top: 0; width: 278px;
+    position: fixed; left: -296px; top: 0; width: 280px; max-width: 84vw;
     transition: left 0.26s var(--ease);
   }
   .sidebar.open { left: 0; }
-  .main-content { padding: 12px 12px calc(86px + env(safe-area-inset-bottom)); gap: 14px; }
-  .topbar { padding: 11px 12px; gap: 8px; }
-  .topbar-left h2 { font-size: 1rem; }
+  .main-content { padding: 12px 12px calc(88px + env(safe-area-inset-bottom)); gap: 14px; }
+  .topbar { padding: 10px 12px; gap: 8px; }
+  .topbar-left h2 { font-size: 0.98rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .card { padding: 16px; }
-  .terminal-body { height: 54vh; font-size: 0.74rem; }
+  .terminal-body { height: 52vh; font-size: 0.74rem; }
   .toast-stack { bottom: 78px; right: 12px; left: 12px; }
   .toast { width: 100%; justify-content: center; }
   input[type="text"], input[type="password"], input[type="number"], input[type="url"], textarea, .select-input { font-size: 16px; }
@@ -594,14 +594,22 @@ textarea { resize: vertical; font-family: var(--font-mono); font-size: 0.84rem; 
 
 @media (max-width: 560px) {
   .hide-xs { display: none !important; }
-  .auth-card { padding: 22px 18px; border-radius: 20px; }
+  #topNewBotBtn { width: 38px; height: 38px; padding: 0; min-height: 38px; }
+  .status-pill { padding: 5px 9px; font-size: 0.68rem; }
+  .auth-card { padding: 22px 16px; border-radius: 20px; }
   .stat-card { padding: 14px; }
-  .stat-val { font-size: 1.4rem; }
+  .stat-val { font-size: 1.38rem; }
+  .power-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .power-grid .btn { padding: 10px 8px; font-size: 0.82rem; white-space: normal; }
   .cmd-grid { grid-template-columns: 1fr; }
+  .card-header-flex { flex-direction: column; align-items: stretch; }
   .search-box { max-width: 100%; }
+  .list-card { flex-direction: column; align-items: stretch; }
+  .list-card .btn { align-self: flex-end; }
   .field-inline { flex-direction: column; align-items: stretch; }
   .field-inline input, .field-inline .btn { width: 100%; min-width: 0; }
   .btn-row .btn { flex: 1 1 auto; }
+  .info-list > div { flex-direction: column; align-items: flex-start; gap: 4px; }
   .modal-backdrop { padding: 0; align-items: end; }
-  .modal-card { border-radius: 22px 22px 0 0; max-width: 100%; padding: 22px 18px calc(22px + env(safe-area-inset-bottom)); }
+  .modal-card { border-radius: 22px 22px 0 0; max-width: 100%; padding: 20px 16px calc(22px + env(safe-area-inset-bottom)); }
 }

@@ -45,8 +45,17 @@ function createDashboardApp() {
     app.set('trust proxy', 1);
     app.use(express.json({ limit: '2mb' }));
 
-    // Static Dashboard UI
-    app.use(express.static(path.join(__dirname, 'public')));
+    // Static Dashboard UI with strict no-cache so Cloudflare/Mobile browsers NEVER serve stale mismatched CSS/JS
+    app.use(express.static(path.join(__dirname, 'public'), {
+        etag: false,
+        setHeaders: (res, filePath) => {
+            if (/\.(html|css|js)$/i.test(filePath)) {
+                res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+                res.setHeader('Pragma', 'no-cache');
+                res.setHeader('Expires', '0');
+            }
+        }
+    }));
 
     // Auth middleware
     const requireAuth = (req, res, next) => {

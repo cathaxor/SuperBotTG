@@ -1,14 +1,20 @@
 {
-  "version": "3.0.1",
+  "version": "3.1.0",
   "channel": "stable",
-  "news": "SuperBotTG v3.0.1 UI Overhaul: 100% Self-Hosted Custom SVG Icons (zero CDN/emojis), Modern Split-Screen Login Landing Page, Dynamic Active Bots Counter, and Complete Mobile Layout & Button Fixes!",
+  "news": "SuperBotTG v3.1.0: Fixed CSS/SVG caching & mobile UI perfection, added Group Auto-Kick, Anti-Flood, Badword Filter, Goodbye, Notes & Auto-Filters (/save, /filter), plus 12 new Smart Utility commands (/poll, /remind, /calc, /pass, /base64, /hash, /wiki, /quote, /choose, /coin, /dice, /id)!",
   "repoUrl": "https://github.com/CATHAXOR/SuperBotTG",
   "changedFiles": [
     "package.json",
     "version.json",
+    "core/botManager.js",
+    "dashboard/server.js",
     "dashboard/public/icons.js",
     "dashboard/public/index.html",
     "dashboard/public/style.css",
-    "dashboard/public/app.js"
+    "dashboard/public/app.js",
+    "commands/group.js",
+    "commands/notes.js",
+    "commands/extras.js",
+    "commands/help.js"
   ]
 }

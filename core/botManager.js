@@ -18,7 +18,7 @@ const SHARED_COMMAND_MODULES = [
     'encode', 'deepimg', 'igstalk', 'sora', 'ttstalk',
     'tts', 'anonchat', 'vault', 'filestore', 'text2voice',
     'userlist', 'broadcast', 'imgbb', 'qr', 'short',
-    'weather', 'obfuscator'
+    'weather', 'obfuscator', 'notes', 'extras'
 ];
 
 // Restricted strictly to Host Main Bot (never loaded on Sub-Bots)
