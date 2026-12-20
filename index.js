@@ -1,3 +1,7 @@
+// Start full stdout/stderr ANSI capture FIRST so startup banner & all logs stream to Web Console
+const consoleHub = require('./core/consoleHub');
+consoleHub.initConsoleCapture();
+
 const os = require('os');
 const fs = require('fs');
 const config = require('./config');

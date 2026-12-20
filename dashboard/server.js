@@ -4,6 +4,8 @@ const auth = require('../core/auth');
 const storage = require('../core/storage');
 const botManager = require('../core/botManager');
 const updater = require('../core/updater');
+const consoleHub = require('../core/consoleHub');
+const pkg = require('../package.json');
 
 const COOKIE_NAME = 'cathaxor_session';
 
@@ -62,6 +64,32 @@ function createDashboardApp() {
     // Essential for Cloudflare Tunnel / Reverse Proxy HTTPS & Real Client IPs
     app.set('trust proxy', 1);
     app.use(express.json({ limit: '2mb' }));
+
+    // Live Website Activity Logger (streams every page visit & API action to the Pterodactyl-style Web Console)
+    app.use((req, res, next) => {
+        consoleHub.recordHttpRequest();
+        const url = req.originalUrl || req.url || '/';
+        const pathOnly = url.split('?')[0];
+        // Skip noisy static asset & telemetry polling endpoints so console stays crisp & readable
+        const isSilent =
+            pathOnly === '/api/admin/console/stats' ||
+            pathOnly === '/api/admin/console/stream' ||
+            /^\/api\/bots\/[^/]+\/logs\/stream$/.test(pathOnly) ||
+            /\.(css|js|ico|png|svg|woff2?)$/i.test(pathOnly);
+
+        if (!isSilent) {
+            const start = Date.now();
+            res.on('finish', () => {
+                const ms = Date.now() - start;
+                const st = res.statusCode;
+                const stCol = st >= 500 ? '\x1b[31m' : (st >= 400 ? '\x1b[33m' : '\x1b[32m');
+                const ip = (req.headers['cf-connecting-ip'] || req.ip || '').replace(/^::ffff:/, '');
+                const ts = new Date().toLocaleTimeString('en-US', { hour12: false });
+                console.log(`\x1b[90m[${ts}]\x1b[0m \x1b[36m[WEB]\x1b[0m ${stCol}${st}\x1b[0m \x1b[1m${req.method}\x1b[0m ${pathOnly} \x1b[90m(${ms}ms • ${ip})\x1b[0m`);
+            });
+        }
+        next();
+    });
 
     // Static Dashboard UI with strict no-cache so Cloudflare/Mobile browsers NEVER serve stale mismatched CSS/JS
     app.use(express.static(path.join(__dirname, 'public'), {
@@ -405,6 +433,117 @@ function createDashboardApp() {
             const result = await updater.applyGitHubZipUpdate();
             res.json(result);
         } catch (err) {
+            res.status(500).json({ ok: false, error: err.message });
+        }
+    });
+
+    // ==========================================
+    // 💻 PTERODACTYL-STYLE FULL HOST LIVE CONSOLE (SUPERADMIN ONLY)
+    // ==========================================
+    app.get('/api/admin/console/stream', requireAuth, requireSuperadmin, (req, res) => {
+        res.setHeader('Content-Type', 'text/event-stream');
+        res.setHeader('Cache-Control', 'no-cache, no-transform');
+        res.setHeader('Connection', 'keep-alive');
+        res.setHeader('X-Accel-Buffering', 'no');
+        res.flushHeaders();
+
+        consoleHub.addSseClient(res);
+
+        const heartbeat = setInterval(() => {
+            try { res.write(': keepalive\n\n'); } catch {}
+        }, 15000);
+
+        req.on('close', () => {
+            clearInterval(heartbeat);
+            consoleHub.removeSseClient(res);
+        });
+    });
+
+    app.get('/api/admin/console/stats', requireAuth, requireSuperadmin, (req, res) => {
+        const bots = botManager.getAllBotsSummary();
+        const stats = consoleHub.getLiveStats({
+            onlineBots: bots.filter(b => b.status === 'running').length,
+            totalBots: bots.length,
+            version: pkg.version
+        });
+        res.json({ ok: true, stats });
+    });
+
+    app.post('/api/admin/console/command', requireAuth, requireSuperadmin, async (req, res) => {
+        const raw = String(req.body?.command || '').trim();
+        if (!raw) return res.status(400).json({ ok: false, error: 'Empty command.' });
+
+        console.log(`\x1b[34mcontainer@superbottg:~$\x1b[0m \x1b[1m${raw}\x1b[0m`);
+
+        const [cmdRaw, ...args] = raw.split(/\s+/);
+        const cmd = cmdRaw.toLowerCase();
+
+        try {
+            if (cmd === 'help') {
+                console.log(
+                    `\x1b[36m[CONSOLE COMMANDS]\x1b[0m\n` +
+                    `  \x1b[33mstatus\x1b[0m              Show live server CPU, RAM, Uptime & bots count\n` +
+                    `  \x1b[33mbots\x1b[0m                List all hosted bots & live status\n` +
+                    `  \x1b[33mstart <botId>\x1b[0m       Start a bot (e.g. start main)\n` +
+                    `  \x1b[33mstop <botId>\x1b[0m        Stop a bot\n` +
+                    `  \x1b[33mrestart <botId>\x1b[0m     Restart a bot (e.g. restart main)\n` +
+                    `  \x1b[33mreload <module>\x1b[0m     Hot-reload a command file (e.g. reload yt)\n` +
+                    `  \x1b[33mreloadall\x1b[0m           Hot-reload all discovered commands in commands/\n` +
+                    `  \x1b[33mdiag\x1b[0m                Show any command syntax/load errors\n` +
+                    `  \x1b[33mversion\x1b[0m             Show SuperBotTG & Node.js version\n` +
+                    `  \x1b[33mclear\x1b[0m               Clear server console log buffer`
+                );
+            } else if (cmd === 'status' || cmd === 'mem') {
+                const bots = botManager.getAllBotsSummary();
+                const s = consoleHub.getLiveStats({
+                    onlineBots: bots.filter(b => b.status === 'running').length,
+                    totalBots: bots.length
+                });
+                console.log(`\x1b[32m[STATUS]\x1b[0m SuperBotTG v${pkg.version} | Bots: ${s.onlineBots}/${s.totalBots} | CPU: ${s.cpuPercent}% | RAM: ${s.ramUsedMb}MB / ${s.totalRamMb}MB | HTTP Req: ${s.httpRequests} | Uptime: ${s.uptimeSec}s`);
+            } else if (cmd === 'version') {
+                console.log(`\x1b[36m[VERSION]\x1b[0m SuperBotTG v${pkg.version} | Node ${process.version} | PID ${process.pid}`);
+            } else if (cmd === 'bots') {
+                const bots = botManager.getAllBotsSummary();
+                bots.forEach(b => {
+                    const col = b.status === 'running' ? '\x1b[32m' : '\x1b[31m';
+                    console.log(`  • ${col}[${b.status.toUpperCase()}]\x1b[0m ${b.id} — @${b.botUsername} (Owner: ${b.ownerUsername}, Users: ${b.stats.users}, Cmds: ${b.stats.activeCommands}/${b.stats.totalCommands})`);
+                });
+            } else if (cmd === 'start' && args[0]) {
+                const r = await botManager.startBot(args[0]);
+                console.log(r.ok ? `\x1b[32m[OK]\x1b[0m Started bot "${args[0]}"` : `\x1b[31m[ERR]\x1b[0m ${r.error}`);
+            } else if (cmd === 'stop' && args[0]) {
+                const r = await botManager.stopBot(args[0]);
+                console.log(r.ok ? `\x1b[33m[STOP]\x1b[0m Stopped bot "${args[0]}"` : `\x1b[31m[ERR]\x1b[0m ${r.error}`);
+            } else if (cmd === 'restart' && args[0]) {
+                const r = await botManager.restartBot(args[0]);
+                console.log(r.ok ? `\x1b[32m[OK]\x1b[0m Restarted bot "${args[0]}"` : `\x1b[31m[ERR]\x1b[0m ${r.error}`);
+            } else if (cmd === 'reload' && args[0]) {
+                const modName = args[0].replace(/\.js$/, '');
+                botManager.hotReloadModule(modName, 'CONSOLE');
+            } else if (cmd === 'reloadall') {
+                const mods = botManager.discoverCommandModules(false);
+                let okCount = 0;
+                for (const m of mods) {
+                    const r = botManager.hotReloadModule(m, 'CONSOLE');
+                    if (r.ok) okCount++;
+                }
+                console.log(`\x1b[32m[CONSOLE]\x1b[0m Reloaded ${okCount}/${mods.length} command modules live.`);
+            } else if (cmd === 'diag') {
+                const diags = botManager.getCommandDiagnostics();
+                if (diags.length === 0) {
+                    console.log('\x1b[32m[DIAG]\x1b[0m All command modules are healthy (0 errors).');
+                } else {
+                    diags.forEach(d => console.log(`\x1b[31m[DIAG]\x1b[0m ${d.file}${d.line ? ':' + d.line : ''} → ${d.kind}: ${d.message}`));
+                }
+            } else if (cmd === 'clear') {
+                consoleHub.clearBuffer();
+                return res.json({ ok: true, cleared: true });
+            } else {
+                console.log(`\x1b[33m[CONSOLE]\x1b[0m Unknown command "${cmd}". Type "help" for available commands.`);
+            }
+            res.json({ ok: true });
+        } catch (err) {
+            console.error(`\x1b[31m[CONSOLE ERR]\x1b[0m ${err.message}`);
             res.status(500).json({ ok: false, error: err.message });
         }
     });

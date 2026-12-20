@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css?v=3.3.0" />
-  <script data-cfasync="false" src="/icons.js?v=3.3.0"></script>
+  <link rel="stylesheet" href="/style.css?v=3.4.0" />
+  <script data-cfasync="false" src="/icons.js?v=3.4.0"></script>
 </head>
 <body>
   <div class="bg-mesh" aria-hidden="true">
@@ -34,7 +34,7 @@
         <div class="hero-top-badges">
           <div class="version-chip">
             <span data-icon="zap" data-ic-class="ic-xs"></span>
-            <span>SuperBotTG v3.3</span>
+            <span>SuperBotTG v3.4</span>
           </div>
           <div class="live-pill">
             <span class="pulse-dot"></span>
@@ -395,20 +395,101 @@
         </div>
       </section>
 
-      <!-- ===== PANEL 2: LIVE CONSOLE ===== -->
+      <!-- ===== PANEL 2: PTERODACTYL-STYLE LIVE CONSOLE ===== -->
       <section id="panel-console" class="panel-section hidden fade-up">
-        <div class="card glass terminal-card">
+        <!-- Pterodactyl Top Header & Power Controls -->
+        <div class="card glass ptero-header-card">
+          <div class="ptero-header-left">
+            <div class="ptero-title-row">
+              <span class="ptero-live-dot" id="consoleStreamDot"></span>
+              <h3 id="consoleHeaderTitle">SuperBotTG Live Console</h3>
+              <span id="consoleStreamBadge" class="status-pill running"><span class="dot"></span><span>LIVE</span></span>
+            </div>
+            <div id="consoleModeTabs" class="ptero-mode-tabs hidden">
+              <button type="button" class="ptero-tab active" data-console-mode="host">
+                <span data-icon="server" data-ic-class="ic-xs"></span>
+                <span>Full Host Console (All Logs)</span>
+              </button>
+              <button type="button" class="ptero-tab" data-console-mode="bot">
+                <span data-icon="bot" data-ic-class="ic-xs"></span>
+                <span>Selected Bot Only</span>
+              </button>
+            </div>
+          </div>
+          <div class="ptero-power-row">
+            <button id="conStartBtn" class="btn btn-success btn-sm"><span data-icon="play" data-ic-class="ic-xs"></span><span>Start</span></button>
+            <button id="conRestartBtn" class="btn btn-primary btn-sm"><span data-icon="rotate" data-ic-class="ic-xs"></span><span>Restart</span></button>
+            <button id="conStopBtn" class="btn btn-danger btn-sm"><span data-icon="square" data-ic-class="ic-xs"></span><span>Stop</span></button>
+          </div>
+        </div>
+
+        <!-- Pterodactyl Live Telemetry Cards -->
+        <div id="pteroTelemetryGrid" class="ptero-stats-grid mt-12">
+          <div class="ptero-stat glass">
+            <div class="ptero-stat-ic blue"><span data-icon="clock" data-ic-class="ic-sm"></span></div>
+            <div class="min-w-0">
+              <div class="ptero-stat-lbl">UPTIME</div>
+              <div id="pteroUptime" class="ptero-stat-val">00h 00m 00s</div>
+            </div>
+          </div>
+          <div class="ptero-stat glass">
+            <div class="ptero-stat-ic indigo"><span data-icon="cpu" data-ic-class="ic-sm"></span></div>
+            <div class="min-w-0" style="flex:1">
+              <div class="ptero-stat-lbl">CPU LOAD</div>
+              <div id="pteroCpu" class="ptero-stat-val">0.0%</div>
+              <div class="ptero-bar"><div id="pteroCpuBar" class="ptero-bar-fill"></div></div>
+            </div>
+          </div>
+          <div class="ptero-stat glass">
+            <div class="ptero-stat-ic green"><span data-icon="hard-drive" data-ic-class="ic-sm"></span></div>
+            <div class="min-w-0" style="flex:1">
+              <div class="ptero-stat-lbl">MEMORY</div>
+              <div id="pteroRam" class="ptero-stat-val">0 MB</div>
+              <div class="ptero-bar"><div id="pteroRamBar" class="ptero-bar-fill green"></div></div>
+            </div>
+          </div>
+          <div class="ptero-stat glass">
+            <div class="ptero-stat-ic amber"><span data-icon="activity" data-ic-class="ic-sm"></span></div>
+            <div class="min-w-0">
+              <div class="ptero-stat-lbl">NETWORK / BOTS</div>
+              <div id="pteroNet" class="ptero-stat-val">0/0 • 0 req</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pterodactyl Terminal Window -->
+        <div class="card glass terminal-card mt-12">
           <div class="terminal-bar">
             <div class="term-left">
               <div class="term-dots"><span></span><span></span><span></span></div>
-              <span class="term-title">Live Bot Stream (SSE)</span>
+              <span id="termLabelText" class="term-title">container@superbottg — stdout / stderr</span>
             </div>
             <div class="term-actions">
+              <input type="text" id="consoleFilterInput" class="term-filter-input" placeholder="Filter logs..." />
               <label class="mini-check"><input type="checkbox" id="autoScrollCheck" checked /> Auto-scroll</label>
-              <button id="clearConsoleBtn" class="btn btn-ghost btn-xs"><span data-icon="eraser" data-ic-class="ic-xs"></span><span>Clear</span></button>
+              <button id="copyConsoleBtn" class="btn btn-ghost btn-xs" title="Copy Logs"><span data-icon="copy" data-ic-class="ic-xs"></span><span class="hide-xs">Copy</span></button>
+              <button id="downloadConsoleBtn" class="btn btn-ghost btn-xs" title="Download .log"><span data-icon="download" data-ic-class="ic-xs"></span><span class="hide-xs">.log</span></button>
+              <button id="clearConsoleBtn" class="btn btn-ghost btn-xs" title="Clear"><span data-icon="eraser" data-ic-class="ic-xs"></span><span class="hide-xs">Clear</span></button>
             </div>
           </div>
-          <div id="consoleOutput" class="terminal-body"></div>
+
+          <div id="consoleOutput" class="terminal-body ptero-terminal-body"></div>
+
+          <!-- Interactive Pterodactyl Command Prompt Bar (Superadmin Host Mode) -->
+          <div id="consoleCmdWrap" class="ptero-cmd-wrap hidden">
+            <div class="ptero-quick-cmds">
+              <button type="button" class="ptero-qchip" data-qcmd="help">help</button>
+              <button type="button" class="ptero-qchip" data-qcmd="status">status</button>
+              <button type="button" class="ptero-qchip" data-qcmd="bots">bots</button>
+              <button type="button" class="ptero-qchip" data-qcmd="diag">diag</button>
+              <button type="button" class="ptero-qchip" data-qcmd="reloadall">reloadall</button>
+            </div>
+            <form id="consoleCmdForm" class="ptero-cmd-bar">
+              <span class="ptero-prompt"><span data-icon="chevron-right" data-ic-class="ic-sm"></span></span>
+              <input type="text" id="consoleCmdInput" class="ptero-cmd-input" placeholder="Type a command (help, status, bots, reload yt, restart main)..." autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" />
+              <button type="submit" class="btn btn-primary btn-xs">Run</button>
+            </form>
+          </div>
         </div>
       </section>
 
@@ -852,6 +933,6 @@
   <!-- Toast Container -->
   <div id="toastStack" class="toast-stack"></div>
 
-  <script data-cfasync="false" src="/app.js?v=3.3.0"></script>
+  <script data-cfasync="false" src="/app.js?v=3.4.0"></script>
 </body>
 </html>

@@ -1,12 +1,15 @@
 {
-  "version": "3.3.0",
+  "version": "3.4.0",
   "channel": "stable",
-  "news": "SuperBotTG v3.3.0 White & Royal Blue Redesign + Bulletproof Mobile Login: Dual HttpOnly Cookie + Bearer Token authentication (fixes mobile Safari/WebView/Cloudflare login issues), Cloudflare Rocket Loader protection (data-cfasync=false), crisp White & Royal Blue Cloud SaaS UI, fixed mobile inputs, and in-app Superadmin Change Password!",
+  "news": "SuperBotTG v3.4.0 Pterodactyl-Style Full Live Console: Real-time full stdout/stderr ANSI color capture (core/consoleHub.js), live website HTTP request logging, live CPU/RAM/Uptime/Network telemetry cards, Start/Restart/Stop console power bar, interactive container@superbottg:~$ command prompt, log filtering, Copy & .log download!",
   "repoUrl": "https://github.com/CATHAXOR/SuperBotTG",
   "changedFiles": [
     "package.json",
     "version.json",
+    "index.js",
+    "core/consoleHub.js",
     "dashboard/server.js",
+    "dashboard/public/icons.js",
     "dashboard/public/index.html",
     "dashboard/public/style.css",
     "dashboard/public/app.js",

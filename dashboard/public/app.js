@@ -7,6 +7,11 @@
     activeBotId: null,
     activePanel: 'overview',
     eventSource: null,
+    consoleMode: 'host', // 'host' (Superadmin full stdout/stderr) | 'bot' (selected bot only)
+    consoleStatsTimer: null,
+    consoleLines: [],
+    cmdHistory: [],
+    cmdHistoryIdx: -1,
     allowRegistration: true,
     displayActiveBots: 38 + Math.floor(Math.random() * 14) // starts naturally between 38-51
   };
@@ -536,7 +541,8 @@
     closeSidebar();
 
     const isAdminTab = panel === 'admin' || panel === 'updater';
-    if (!getActiveBot() && !isAdminTab) {
+    const isSuperHostConsole = panel === 'console' && state.user?.role === 'superadmin';
+    if (!getActiveBot() && !isAdminTab && !isSuperHostConsole) {
       $('emptyBotState').classList.remove('hidden');
       closeLogStream();
       return;
@@ -546,8 +552,12 @@
     const target = $(`panel-${panel}`);
     if (target) target.classList.remove('hidden');
 
-    if (panel === 'console') openLogStream();
-    else closeLogStream();
+    if (panel === 'console') {
+      setupConsolePanel();
+      openLogStream();
+    } else {
+      closeLogStream();
+    }
 
     loadActivePanelData();
   }
@@ -557,7 +567,7 @@
     if (state.activePanel === 'custom' && bot) await loadCustomCommands();
     if (state.activePanel === 'roles' && bot) await loadRoles();
     if (state.activePanel === 'filestore' && bot) await loadFileStore();
-    if (state.activePanel === 'console' && bot) openLogStream();
+    if (state.activePanel === 'console' && state.consoleMode === 'bot' && bot) openLogStream();
     if (state.activePanel === 'admin') await loadAdminOverview();
   }
 
@@ -655,38 +665,302 @@
   });
 
   // ==========================================
-  // 💻 LIVE CONSOLE (CLOUDFLARE SSE)
+  // 💻 PTERODACTYL-STYLE LIVE CONSOLE (ANSI + FULL HOST STREAM + COMMANDS)
   // ==========================================
+  const ANSI_FG = {
+    30: '#475569', 31: '#f87171', 32: '#4ade80', 33: '#facc15',
+    34: '#60a5fa', 35: '#e879f9', 36: '#22d3ee', 37: '#e2e8f0',
+    90: '#64748b', 91: '#fca5a5', 92: '#86efac', 93: '#fde047',
+    94: '#93c5fd', 95: '#f0abfc', 96: '#67e8f9', 97: '#ffffff'
+  };
+  const ANSI_BG = {
+    40: '#0f172a', 41: '#dc2626', 42: '#16a34a', 43: '#ca8a04',
+    44: '#2563eb', 45: '#a21caf', 46: '#0891b2', 47: '#cbd5e1'
+  };
+
+  function stripAnsi(str = '') {
+    return String(str).replace(/\x1b\[[0-9;]*m/g, '');
+  }
+
+  function ansiToHtml(input = '') {
+    const raw = String(input);
+    const regex = /\x1b\[([0-9;]*)m/g;
+    let out = '';
+    let lastIndex = 0;
+    let openSpan = false;
+    let cur = { fg: '', bg: '', bold: false, dim: false };
+
+    const applyStyle = () => {
+      if (openSpan) { out += '</span>'; openSpan = false; }
+      const styles = [];
+      if (cur.fg) styles.push(`color:${cur.fg}`);
+      if (cur.bg) styles.push(`background:${cur.bg};padding:0 3px;border-radius:3px`);
+      if (cur.bold) styles.push('font-weight:700');
+      if (cur.dim) styles.push('opacity:0.7');
+      if (styles.length) {
+        out += `<span style="${styles.join(';')}">`;
+        openSpan = true;
+      }
+    };
+
+    let m;
+    while ((m = regex.exec(raw)) !== null) {
+      if (m.index > lastIndex) out += esc(raw.slice(lastIndex, m.index));
+      const codes = (m[1] || '0').split(';').map(n => parseInt(n, 10));
+      for (let i = 0; i < codes.length; i++) {
+        const c = codes[i];
+        if (c === 0 || Number.isNaN(c)) {
+          cur = { fg: '', bg: '', bold: false, dim: false };
+        } else if (c === 1) cur.bold = true;
+        else if (c === 2) cur.dim = true;
+        else if (c === 22) { cur.bold = false; cur.dim = false; }
+        else if (c === 39) cur.fg = '';
+        else if (c === 49) cur.bg = '';
+        else if (ANSI_FG[c]) cur.fg = ANSI_FG[c];
+        else if (ANSI_BG[c]) cur.bg = ANSI_BG[c];
+        else if (c === 38 && codes[i + 1] === 2 && i + 4 < codes.length) {
+          cur.fg = `rgb(${codes[i + 2]},${codes[i + 3]},${codes[i + 4]})`;
+          i += 4;
+        } else if (c === 48 && codes[i + 1] === 2 && i + 4 < codes.length) {
+          cur.bg = `rgb(${codes[i + 2]},${codes[i + 3]},${codes[i + 4]})`;
+          i += 4;
+        }
+      }
+      applyStyle();
+      lastIndex = regex.lastIndex;
+    }
+    if (lastIndex < raw.length) out += esc(raw.slice(lastIndex));
+    if (openSpan) out += '</span>';
+    return out;
+  }
+
+  function formatUptime(sec) {
+    const s = Math.max(0, Number(sec) || 0);
+    const d = Math.floor(s / 86400);
+    const h = Math.floor((s % 86400) / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const r = s % 60;
+    const p = (n) => String(n).padStart(2, '0');
+    return d > 0 ? `${d}d ${p(h)}h ${p(m)}m ${p(r)}s` : `${p(h)}h ${p(m)}m ${p(r)}s`;
+  }
+
+  function setStreamStatus(connected, label = 'LIVE') {
+    const dot = $('consoleStreamDot');
+    const badge = $('consoleStreamBadge');
+    if (dot) dot.classList.toggle('off', !connected);
+    if (badge) {
+      badge.className = `status-pill ${connected ? 'running' : 'stopped'}`;
+      badge.innerHTML = `<span class="dot"></span><span>${esc(label)}</span>`;
+    }
+  }
+
+  function setupConsolePanel() {
+    const isSuper = state.user?.role === 'superadmin';
+    if (!isSuper) state.consoleMode = 'bot';
+    if ($('consoleModeTabs')) $('consoleModeTabs').classList.toggle('hidden', !isSuper);
+    if ($('consoleCmdWrap')) $('consoleCmdWrap').classList.toggle('hidden', !(isSuper && state.consoleMode === 'host'));
+
+    document.querySelectorAll('[data-console-mode]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.consoleMode === state.consoleMode);
+    });
+
+    const bot = getActiveBot();
+    if (isSuper && state.consoleMode === 'host') {
+      if ($('consoleHeaderTitle')) $('consoleHeaderTitle').textContent = 'Host Server Full Console';
+      if ($('termLabelText')) $('termLabelText').textContent = 'container@superbottg — stdout / stderr / web / all bots';
+    } else {
+      if ($('consoleHeaderTitle')) $('consoleHeaderTitle').textContent = bot ? `@${bot.botUsername} Live Console` : 'Bot Live Console';
+      if ($('termLabelText')) $('termLabelText').textContent = bot ? `bot@${bot.botUsername} — live event stream` : 'bot — stream';
+    }
+  }
+
+  async function pollConsoleStats() {
+    const isSuper = state.user?.role === 'superadmin';
+    if (isSuper && state.consoleMode === 'host') {
+      try {
+        const data = await api('/api/admin/console/stats');
+        const s = data.stats;
+        if ($('pteroUptime')) $('pteroUptime').textContent = formatUptime(s.uptimeSec);
+        if ($('pteroCpu')) $('pteroCpu').textContent = `${s.cpuPercent}% (${s.cpuCores}c)`;
+        if ($('pteroCpuBar')) $('pteroCpuBar').style.width = `${Math.min(100, s.cpuPercent)}%`;
+        const ramPct = s.totalRamMb ? Math.min(100, (s.ramUsedMb / s.totalRamMb) * 100) : 0;
+        if ($('pteroRam')) $('pteroRam').textContent = `${s.ramUsedMb} MB / ${s.totalRamMb} MB`;
+        if ($('pteroRamBar')) $('pteroRamBar').style.width = `${Math.max(4, ramPct)}%`;
+        if ($('pteroNet')) $('pteroNet').textContent = `Bots ${s.onlineBots}/${s.totalBots} • ${s.httpRequests} req`;
+      } catch {}
+    } else {
+      const bot = getActiveBot();
+      if (!bot) return;
+      const upSec = bot.startedAt ? Math.floor((Date.now() - bot.startedAt) / 1000) : 0;
+      if ($('pteroUptime')) $('pteroUptime').textContent = bot.status === 'running' ? formatUptime(upSec) : 'STOPPED';
+      if ($('pteroCpu')) $('pteroCpu').textContent = bot.status.toUpperCase();
+      if ($('pteroCpuBar')) $('pteroCpuBar').style.width = bot.status === 'running' ? '100%' : '0%';
+      if ($('pteroRam')) $('pteroRam').textContent = `${bot.stats.activeCommands}/${bot.stats.totalCommands} cmds`;
+      if ($('pteroRamBar')) $('pteroRamBar').style.width = bot.stats.totalCommands ? `${(bot.stats.activeCommands / bot.stats.totalCommands) * 100}%` : '0%';
+      if ($('pteroNet')) $('pteroNet').textContent = `${bot.stats.users} users • ${bot.stats.groups} grp`;
+    }
+  }
+
+  function appendConsoleEntry(entry, isHostRaw) {
+    const box = $('consoleOutput');
+    if (!box) return;
+    const plain = isHostRaw ? stripAnsi(entry.raw || '') : `[${entry.ts}] [${entry.tag}] ${entry.message}`;
+    state.consoleLines.push(plain);
+    if (state.consoleLines.length > 600) state.consoleLines.shift();
+
+    const filter = ($('consoleFilterInput')?.value || '').trim().toLowerCase();
+    const line = document.createElement('div');
+    line.dataset.plain = plain.toLowerCase();
+    if (filter && !line.dataset.plain.includes(filter)) line.classList.add('hidden');
+
+    if (isHostRaw) {
+      line.className = `log-line ${entry.stream === 'stderr' ? 'stream-stderr' : ''}${filter && !line.dataset.plain.includes(filter) ? ' hidden' : ''}`;
+      line.innerHTML = ansiToHtml(entry.raw || '');
+    } else {
+      line.className = `log-line lvl-${entry.level || 'info'}${filter && !line.dataset.plain.includes(filter) ? ' hidden' : ''}`;
+      line.innerHTML = `<span class="log-ts">[${esc(entry.ts)}]</span><span class="log-tag">[${esc(entry.tag)}]</span><span>${esc(entry.message)}</span>`;
+    }
+
+    box.appendChild(line);
+    while (box.children.length > 600) box.removeChild(box.firstChild);
+    if ($('autoScrollCheck')?.checked) box.scrollTop = box.scrollHeight;
+  }
+
   function closeLogStream() {
     if (state.eventSource) { state.eventSource.close(); state.eventSource = null; }
+    if (state.consoleStatsTimer) { clearInterval(state.consoleStatsTimer); state.consoleStatsTimer = null; }
+    setStreamStatus(false, 'OFFLINE');
   }
 
   function openLogStream() {
     closeLogStream();
+    setupConsolePanel();
+
+    const isSuperHost = state.user?.role === 'superadmin' && state.consoleMode === 'host';
     const bot = getActiveBot();
-    if (!bot) return;
+    if (!isSuperHost && !bot) return;
+
     const box = $('consoleOutput');
     box.innerHTML = '';
+    state.consoleLines = [];
 
     const tok = getSavedToken();
     const qs = tok ? `?token=${encodeURIComponent(tok)}` : '';
-    const es = new EventSource(`/api/bots/${bot.id}/logs/stream${qs}`);
+    const streamUrl = isSuperHost
+      ? `/api/admin/console/stream${qs}`
+      : `/api/bots/${bot.id}/logs/stream${qs}`;
+
+    setStreamStatus(true, 'CONNECTING');
+    const es = new EventSource(streamUrl);
     state.eventSource = es;
+
+    es.onopen = () => setStreamStatus(true, 'LIVE');
+    es.onerror = () => setStreamStatus(false, 'RECONNECTING');
 
     es.onmessage = (ev) => {
       try {
         const entry = JSON.parse(ev.data);
-        const line = document.createElement('div');
-        line.className = `log-line lvl-${entry.level || 'info'}`;
-        line.innerHTML = `<span class="log-ts">[${esc(entry.ts)}]</span><span class="log-tag">[${esc(entry.tag)}]</span><span>${esc(entry.message)}</span>`;
-        box.appendChild(line);
-        while (box.children.length > 250) box.removeChild(box.firstChild);
-        if ($('autoScrollCheck').checked) box.scrollTop = box.scrollHeight;
+        appendConsoleEntry(entry, isSuperHost);
       } catch {}
     };
+
+    pollConsoleStats();
+    state.consoleStatsTimer = setInterval(pollConsoleStats, 2000);
   }
 
-  $('clearConsoleBtn').addEventListener('click', () => { $('consoleOutput').innerHTML = ''; });
+  // Console mode switch (Host Full Console vs Selected Bot)
+  document.querySelectorAll('[data-console-mode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.consoleMode = btn.dataset.consoleMode;
+      openLogStream();
+    });
+  });
+
+  // Console Power Buttons
+  $('conStartBtn').addEventListener('click', () => botPower('start'));
+  $('conRestartBtn').addEventListener('click', () => botPower('restart'));
+  $('conStopBtn').addEventListener('click', () => botPower('stop'));
+
+  // Console Filter, Copy, Download, Clear
+  if ($('consoleFilterInput')) {
+    $('consoleFilterInput').addEventListener('input', () => {
+      const q = ($('consoleFilterInput').value || '').trim().toLowerCase();
+      $('consoleOutput').querySelectorAll('.log-line').forEach(el => {
+        el.classList.toggle('hidden', Boolean(q) && !(el.dataset.plain || '').includes(q));
+      });
+    });
+  }
+
+  $('copyConsoleBtn').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(state.consoleLines.join('\n'));
+      toast('Console logs copied to clipboard!');
+    } catch {
+      toast('Could not copy automatically.', 'err');
+    }
+  });
+
+  $('downloadConsoleBtn').addEventListener('click', () => {
+    const blob = new Blob([state.consoleLines.join('\n')], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `superbottg-console-${Date.now()}.log`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    toast('Downloaded console .log file!');
+  });
+
+  $('clearConsoleBtn').addEventListener('click', () => {
+    $('consoleOutput').innerHTML = '';
+    state.consoleLines = [];
+  });
+
+  // Interactive Pterodactyl Command Prompt
+  async function runConsoleCommand(cmdText) {
+    const clean = String(cmdText || '').trim();
+    if (!clean) return;
+    state.cmdHistory.unshift(clean);
+    if (state.cmdHistory.length > 40) state.cmdHistory.pop();
+    state.cmdHistoryIdx = -1;
+
+    try {
+      const res = await api('/api/admin/console/command', {
+        method: 'POST',
+        body: { command: clean }
+      });
+      if (res.cleared) {
+        $('consoleOutput').innerHTML = '';
+        state.consoleLines = [];
+        toast('Server console buffer cleared.');
+      }
+    } catch (err) {
+      toast(err.message, 'err');
+    }
+  }
+
+  $('consoleCmdForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const inp = $('consoleCmdInput');
+    const cmd = inp.value;
+    inp.value = '';
+    await runConsoleCommand(cmd);
+  });
+
+  $('consoleCmdInput').addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowUp' && state.cmdHistory.length) {
+      e.preventDefault();
+      state.cmdHistoryIdx = Math.min(state.cmdHistory.length - 1, state.cmdHistoryIdx + 1);
+      $('consoleCmdInput').value = state.cmdHistory[state.cmdHistoryIdx] || '';
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      state.cmdHistoryIdx = Math.max(-1, state.cmdHistoryIdx - 1);
+      $('consoleCmdInput').value = state.cmdHistoryIdx === -1 ? '' : (state.cmdHistory[state.cmdHistoryIdx] || '');
+    }
+  });
+
+  document.querySelectorAll('[data-qcmd]').forEach(btn => {
+    btn.addEventListener('click', () => runConsoleCommand(btn.dataset.qcmd));
+  });
 
   // ==========================================
   // 🎛️ COMMANDS ON/OFF TOGGLES
