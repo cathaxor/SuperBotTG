@@ -1,0 +1,23 @@
+{
+  "version": "3.0.0-beta.1",
+  "channel": "beta",
+  "news": "Initial Public Beta Release of SuperBotTG! Includes Multi-Bot Web Dashboard, Unlimited Sub-Bots, Superadmin Panel, TG File Store, YouTube/Shorts Downloader & Pterodactyl ZIP Updater.",
+  "repoUrl": "https://github.com/CATHAXOR/SuperBotTG",
+  "changedFiles": [
+    "index.js",
+    "config.js",
+    "core/botManager.js",
+    "core/auth.js",
+    "core/cryptoUtil.js",
+    "core/storage.js",
+    "core/updater.js",
+    "dashboard/server.js",
+    "dashboard/public/index.html",
+    "dashboard/public/style.css",
+    "dashboard/public/app.js",
+    "commands/yt.js",
+    "commands/filestore.js",
+    "commands/help.js",
+    "security/gban.js"
+  ]
+}

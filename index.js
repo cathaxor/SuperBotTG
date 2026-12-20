@@ -1,0 +1,115 @@
+const os = require('os');
+const fs = require('fs');
+const config = require('./config');
+const pkg = require('./package.json');
+const botManager = require('./core/botManager');
+const { startDashboardServer } = require('./dashboard/server');
+
+const bootStart = Date.now();
+
+const c = {
+    reset: '\x1b[0m',
+    bold: '\x1b[1m',
+    dim: '\x1b[2m',
+    red: '\x1b[38;2;255;85;85m',
+    green: '\x1b[38;2;80;250;123m',
+    yellow: '\x1b[38;2;241;250;140m',
+    cyan: '\x1b[38;2;139;233;253m',
+    magenta: '\x1b[38;2;255;121;198m',
+    gray: '\x1b[38;2;98;114;164m',
+    bgBlue: '\x1b[48;2;139;233;253m\x1b[38;2;40;42;54m',
+    bgGreen: '\x1b[48;2;80;250;123m\x1b[38;2;40;42;54m',
+    bgRed: '\x1b[48;2;255;85;85m\x1b[38;2;248;248;242m',
+    bgYellow: '\x1b[48;2;241;250;140m\x1b[38;2;40;42;54m'
+};
+
+// ==========================================
+// ⚡ SYSTEM STARTUP BANNER
+// ==========================================
+console.log(`\n${c.bold}${c.cyan}   ____      _   _   _                     
+  / ___|__ _| |_| | | | __ ___  _____  _ __ 
+ | |   / _\` | __| |_| |/ _\` \\ \\/ / _ \\| '__|
+ | |__| (_| | |_|  _  | (_| |>  < (_) | |   
+  \\____\\__,_|\\__|_| |_|\\__,_/_/\\_\\___/|_|   ${c.reset}`);
+console.log(`${c.gray}╔══════════════════════════════════════════════════════════════╗${c.reset}`);
+console.log(`${c.gray}║${c.reset} ${c.bgBlue}${c.bold} CATHAXOR CLOUD v${pkg.version} ${c.reset}  ${c.dim}Node ${process.version} | ${os.platform()}/${os.arch()} | PID ${process.pid}${c.reset}`);
+console.log(`${c.gray}╚══════════════════════════════════════════════════════════════╝${c.reset}\n`);
+
+// ==========================================
+// 🛡️ MANDATORY SECURITY INTEGRITY CHECK (security/gban.js)
+// ==========================================
+const gbanPath = './security/gban.js';
+if (!fs.existsSync(gbanPath)) {
+    console.error(`\n${c.bgRed}${c.bold} [FATAL SECURITY ERROR] security/gban.js is missing! ${c.reset}`);
+    console.error(`${c.red}SuperBotTG requires security/gban.js to run. Process terminated.${c.reset}\n`);
+    process.exit(1);
+}
+
+let gbanModule;
+try {
+    gbanModule = require(gbanPath);
+    if (
+        !gbanModule ||
+        typeof gbanModule.enforceSecurityIntegrity !== 'function' ||
+        typeof gbanModule.isGloballyBanned !== 'function' ||
+        typeof gbanModule.printSecurityCredits !== 'function'
+    ) {
+        throw new Error('Corrupted or tampered security/gban.js exports.');
+    }
+    gbanModule.enforceSecurityIntegrity();
+} catch (err) {
+    console.error(`\n${c.bgRed}${c.bold} [FATAL SECURITY ERROR] ${err.message} ${c.reset}\n`);
+    process.exit(1);
+}
+
+(async () => {
+    // 1. Start Web Dashboard & Superadmin Panel (Cloudflare Tunnel / Pterodactyl ready)
+    startDashboardServer(config.web.port);
+
+    // 2. Start Main Bot (if BOT_TOKEN configured)
+    if (config.botToken) {
+        const mainRes = await botManager.startMainBot();
+        if (mainRes.ok) {
+            console.log(`${c.green}[✔]${c.reset} ${c.cyan}Main Bot Initialized${c.reset} ${c.dim}(${mainRes.loadedModules} modules, ${mainRes.commandCount} commands)${c.reset}`);
+        }
+    } else {
+        console.log(`${c.yellow}[WARN] BOT_TOKEN not set in .env — running Web Dashboard & Sub-Bots only.${c.reset}`);
+    }
+
+    // 3. Auto-boot saved Unlimited Sub-Bots
+    await botManager.bootSavedSubBots();
+    const allBots = botManager.getAllBotsSummary();
+    const onlineCount = allBots.filter(b => b.status === 'running').length;
+
+    const bootMs = Date.now() - bootStart;
+    console.log(`${c.gray}──────────────────────────────────────────────────────────────${c.reset}`);
+    console.log(
+        `${c.bgGreen}${c.bold} READY ${c.reset} ` +
+        `${c.cyan}Bots Online:${c.reset} ${c.green}${onlineCount}/${allBots.length}${c.reset}  ` +
+        `${c.gray}|${c.reset}  ${c.cyan}Web Port:${c.reset} ${c.yellow}${config.web.port}${c.reset}  ` +
+        `${c.gray}|${c.reset}  ${c.cyan}Boot:${c.reset} ${c.dim}${bootMs}ms${c.reset}`
+    );
+
+    // 4. Sync Security (gban.js) & Periodic GitHub Update Watcher
+    if (gbanModule) {
+        try {
+            await gbanModule.printSecurityCredits();
+            gbanModule.startPeriodicUpdateWatcher();
+        } catch (e) {
+            console.log(`${c.yellow}[WARN] Could not sync GBAN/Update feed: ${e.message}${c.reset}`);
+        }
+    }
+})();
+
+// ==========================================
+// 🚨 GLOBAL ERROR HANDLERS
+// ==========================================
+process.on('uncaughtException', (err) => {
+    console.error(`\n${c.bgRed}${c.bold} [FATAL EXCEPTION] ${c.reset}`);
+    console.error(`${c.red}${err.stack}${c.reset}`);
+});
+
+process.on('unhandledRejection', (reason) => {
+    console.error(`\n${c.bgYellow}${c.bold} [UNHANDLED REJECTION] ${c.reset}`);
+    console.error(`${c.yellow}${reason}${c.reset}`);
+});

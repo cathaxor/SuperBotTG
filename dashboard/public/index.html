@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CatHaxor Bot Cloud — Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="bg-mesh" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <!-- Global Load-Shedding / Maintenance Banner -->
+  <div id="globalNotice" class="global-notice hidden">
+    <span class="notice-dot"></span>
+    <span id="globalNoticeText"></span>
+  </div>
+
+  <!-- ================= AUTH VIEW ================= -->
+  <section id="authView" class="auth-shell">
+    <div class="auth-card glass">
+      <div class="brand-hero">
+        <div class="logo-badge">⚡</div>
+        <h1 id="authSiteTitle">CatHaxor Bot Cloud</h1>
+        <p class="subtitle">Launch &amp; fully customize your personal Telegram bot in seconds.</p>
+        <div class="live-pill">
+          <span class="pulse-dot"></span>
+          <span id="publicOnlineCount">0 Bots Online</span>
+          <span class="sep">•</span>
+          <span>AES-256-GCM Encrypted</span>
+        </div>
+      </div>
+
+      <div class="auth-tabs">
+        <button class="tab-btn active" data-auth-tab="login">Sign In</button>
+        <button class="tab-btn" data-auth-tab="register">Create Account</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="loginForm" class="auth-form">
+        <div class="field">
+          <label>Username</label>
+          <input type="text" id="loginUser" placeholder="Enter username" autocomplete="username" required />
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <input type="password" id="loginPass" placeholder="••••••••" autocomplete="current-password" required />
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Sign In to Dashboard →</button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="registerForm" class="auth-form hidden">
+        <div class="field">
+          <label>Choose Username</label>
+          <input type="text" id="regUser" placeholder="e.g. cathaxor_dev" autocomplete="username" required />
+        </div>
+        <div class="field">
+          <label>Choose Password</label>
+          <input type="password" id="regPass" placeholder="Minimum 6 characters" autocomplete="new-password" required />
+        </div>
+
+        <div class="agreement-box">
+          <label class="checkbox-row">
+            <input type="checkbox" id="regAgree" required />
+            <span>
+              <strong>Security &amp; Self-Hosted Agreement:</strong>
+              All Bot Tokens are protected with <b>AES-256-GCM encryption</b> (never exposed in plaintext or shared). I also understand this runs on a <b>self-hosted server via Cloudflare Tunnel</b>, so occasional brief downtime may occur due to power outages (load-shedding) or maintenance.
+            </span>
+          </label>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-full">Create Free Account ✨</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ================= MAIN DASHBOARD APP ================= -->
+  <div id="appView" class="app-shell hidden">
+    <!-- Sidebar -->
+    <aside id="sidebar" class="sidebar glass">
+      <div class="sidebar-top">
+        <div class="brand-mini">
+          <span class="logo-sm">⚡</span>
+          <div>
+            <div id="navSiteTitle" class="brand-name">CatHaxor Cloud</div>
+            <div id="navUserBadge" class="user-role-pill">USER</div>
+          </div>
+        </div>
+        <button id="closeSidebarBtn" class="icon-btn mobile-only">✕</button>
+      </div>
+
+      <div class="bot-selector-wrap">
+        <div class="section-label">
+          <span>ACTIVE BOT</span>
+          <button id="openNewBotModalBtn" class="btn-chip">+ New Bot</button>
+        </div>
+        <select id="botSelector" class="select-input"></select>
+      </div>
+
+      <nav class="nav-list">
+        <div class="section-label">BOT CONTROLS</div>
+        <button class="nav-item active" data-panel="overview"><span>📊</span> Overview &amp; Power</button>
+        <button class="nav-item" data-panel="console"><span>💻</span> Live Console</button>
+        <button class="nav-item" data-panel="commands"><span>🎛️</span> Commands On/Off</button>
+        <button class="nav-item" data-panel="custom"><span>🧩</span> Custom Commands</button>
+        <button class="nav-item" data-panel="branding"><span>🎨</span> Branding &amp; Group</button>
+        <button class="nav-item" data-panel="roles"><span>👑</span> Admins &amp; VIPs</button>
+        <button class="nav-item" data-panel="broadcast"><span>📢</span> Broadcast</button>
+        <button class="nav-item" data-panel="filestore"><span>🗄️</span> TG File Store</button>
+
+        <div id="adminNavGroup" class="hidden">
+          <div class="section-label mt-16">HOST SUPERADMIN</div>
+          <button class="nav-item nav-admin" data-panel="admin"><span>🛡️</span> Admin Panel</button>
+          <button class="nav-item nav-admin" data-panel="updater"><span>🔄</span> GitHub Updater</button>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="enc-badge">🔒 AES-256-GCM Protected</div>
+        <button id="logoutBtn" class="btn btn-ghost btn-full">Sign Out</button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="main-content">
+      <header class="topbar glass">
+        <div class="topbar-left">
+          <button id="openSidebarBtn" class="icon-btn mobile-only">☰</button>
+          <div>
+            <h2 id="panelTitle">Overview &amp; Power</h2>
+            <div id="activeBotSubtitle" class="muted-sm">Select or deploy a bot to begin</div>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <span id="botStatusBadge" class="status-pill stopped">● STOPPED</span>
+          <button id="topNewBotBtn" class="btn btn-primary btn-sm">+ Add Sub-Bot</button>
+        </div>
+      </header>
+
+      <!-- Empty State (when a new user has 0 sub-bots yet) -->
+      <div id="emptyBotState" class="empty-state glass hidden">
+        <div class="empty-icon">🤖</div>
+        <h3>Launch Your Personal Telegram Bot</h3>
+        <p>Just paste your <b>Telegram User ID</b> and <b>Bot Token</b> from <code>@BotFather</code> — no license key required, unlimited sub-bots supported, full customization included.</p>
+        <button id="emptyCreateBotBtn" class="btn btn-primary">🚀 Deploy My First Sub-Bot</button>
+      </div>
+
+      <!-- ===== PANEL 1: OVERVIEW & POWER ===== -->
+      <section id="panel-overview" class="panel-section">
+        <div class="stats-grid">
+          <div class="stat-card glass">
+            <div class="stat-label">Registered Users</div>
+            <div id="statUsers" class="stat-val">0</div>
+          </div>
+          <div class="stat-card glass">
+            <div class="stat-label">Groups Connected</div>
+            <div id="statGroups" class="stat-val">0</div>
+          </div>
+          <div class="stat-card glass">
+            <div class="stat-label">Active Commands</div>
+            <div id="statCmds" class="stat-val">0</div>
+          </div>
+          <div class="stat-card glass">
+            <div class="stat-label">Stored Files</div>
+            <div id="statFiles" class="stat-val">0</div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card glass">
+            <h3>⚡ Power &amp; Lifecycle Controls</h3>
+            <p class="muted-sm mb-16">Control only your selected bot instance in real time.</p>
+            <div class="btn-row">
+              <button id="btnStartBot" class="btn btn-success">▶ Start</button>
+              <button id="btnRestartBot" class="btn btn-primary">🔄 Restart</button>
+              <button id="btnStopBot" class="btn btn-warn">■ Stop</button>
+              <button id="btnBackupBot" class="btn btn-ghost">📦 Backup ZIP</button>
+            </div>
+            <div id="botErrorBanner" class="error-box hidden mt-16"></div>
+          </div>
+
+          <div class="card glass">
+            <h3>🔑 Bot Identity &amp; Credentials</h3>
+            <div class="info-list">
+              <div><span>Bot Username</span><strong id="infoBotUser">@pending</strong></div>
+              <div><span>Owner Telegram UID</span><strong id="infoOwnerUid">-</strong></div>
+              <div><span>Token Security</span><strong class="text-green">🔒 AES-256-GCM Encrypted</strong></div>
+            </div>
+            <div id="subBotEditArea" class="mt-16">
+              <div class="field-inline">
+                <input type="text" id="editOwnerUid" placeholder="New Owner Telegram UID" />
+                <input type="password" id="editBotToken" placeholder="New Bot Token (optional)" />
+              </div>
+              <div class="btn-row mt-12">
+                <button id="btnSaveBotCreds" class="btn btn-primary btn-sm">Update Credentials</button>
+                <button id="btnDeleteBot" class="btn btn-danger btn-sm">🗑️ Delete Bot</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== PANEL 2: LIVE CONSOLE ===== -->
+      <section id="panel-console" class="panel-section hidden">
+        <div class="card glass terminal-card">
+          <div class="terminal-bar">
+            <div class="term-dots"><span></span><span></span><span></span></div>
+            <div class="term-title">Live Bot Stream — Cloudflare SSE</div>
+            <div class="term-actions">
+              <label class="mini-check"><input type="checkbox" id="autoScrollCheck" checked /> Auto-scroll</label>
+              <button id="clearConsoleBtn" class="btn btn-ghost btn-xs">Clear</button>
+            </div>
+          </div>
+          <div id="consoleOutput" class="terminal-body"></div>
+        </div>
+      </section>
+
+      <!-- ===== PANEL 3: COMMANDS ON/OFF ===== -->
+      <section id="panel-commands" class="panel-section hidden">
+        <div class="card glass">
+          <div class="card-header-flex">
+            <div>
+              <h3>🎛️ Built-in Commands Manager</h3>
+              <p class="muted-sm">Toggle any command On or Off instantly — disabled commands also hide from <code>/help</code>.</p>
+            </div>
+            <input type="text" id="cmdSearchInput" class="search-input" placeholder="Search commands..." />
+          </div>
+          <div id="commandsGrid" class="cmd-grid mt-16"></div>
+        </div>
+      </section>
+
+      <!-- ===== PANEL 4: CUSTOM COMMANDS ===== -->
+      <section id="panel-custom" class="panel-section hidden">
+        <div class="two-col">
+          <div class="card glass">
+            <h3>🧩 Add / Edit Custom Command</h3>
+            <p class="muted-sm mb-16">Variables supported: <code>{name}</code>, <code>{username}</code>, <code>{uid}</code>, <code>{botName}</code>, <code>{date}</code></p>
+            <form id="customCmdForm" class="stack-form">
+              <div class="field">
+                <label>Command Trigger (without /)</label>
+                <input type="text" id="ccTrigger" placeholder="e.g. rules, price, support" required />
+              </div>
+              <div class="field">
+                <label>Short Description (shown in /help)</label>
+                <input type="text" id="ccDesc" placeholder="e.g. View group rules &amp; links" />
+              </div>
+              <div class="field">
+                <label>Response Message (HTML supported)</label>
+                <textarea id="ccResponse" rows="4" placeholder="Hello &lt;b&gt;{name}&lt;/b&gt;! Welcome to {botName}..." required></textarea>
+              </div>
+              <div class="field">
+                <label>Photo URL (optional)</label>
+                <input type="url" id="ccMedia" placeholder="https://example.com/banner.jpg" />
+              </div>
+              <div class="field">
+                <label>Inline Link Button (optional: Label | https://url)</label>
+                <input type="text" id="ccButton" placeholder="Join Channel | https://t.me/yourchannel" />
+              </div>
+              <button type="submit" class="btn btn-primary">💾 Save Custom Command</button>
+            </form>
+          </div>
+
+          <div class="card glass">
+            <h3>📜 Active Custom Commands</h3>
+            <div id="customCmdList" class="list-stack mt-16"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== PANEL 5: BRANDING & GROUP ===== -->
+      <section id="panel-branding" class="panel-section hidden">
+        <div class="card glass max-w-720">
+          <h3>🎨 Branding &amp; Behavior Settings</h3>
+          <form id="brandingForm" class="stack-form mt-16">
+            <div class="field">
+              <label>Bot Display Name</label>
+              <input type="text" id="setBotName" placeholder="My Awesome Bot" />
+            </div>
+            <div class="field">
+              <label>Custom Brand Footer</label>
+              <input type="text" id="setBrandFooter" placeholder="⚡ Powered by MyBrand" />
+            </div>
+            <div class="field">
+              <label>Group Welcome Message (HTML, supports {name}, {username}, {botName})</label>
+              <textarea id="setWelcomeMsg" rows="4"></textarea>
+            </div>
+            <div class="toggle-list">
+              <label class="toggle-row">
+                <div>
+                  <strong>Group Anti-Link Protection</strong>
+                  <div class="muted-sm">Automatically delete unauthorized links posted by non-admins in groups.</div>
+                </div>
+                <input type="checkbox" id="setAntiLink" class="switch" />
+              </label>
+              <label class="toggle-row">
+                <div>
+                  <strong>Auto Social Media Downloader (FB / IG / TikTok)</strong>
+                  <div class="muted-sm">Automatically detect and download FB, Instagram &amp; TikTok links sent in chat.</div>
+                </div>
+                <input type="checkbox" id="setAutoDl" class="switch" />
+              </label>
+            </div>
+            <button type="submit" class="btn btn-primary">💾 Save Settings</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ===== PANEL 6: ADMINS & VIPS ===== -->
+      <section id="panel-roles" class="panel-section hidden">
+        <div class="two-col">
+          <div class="card glass">
+            <h3>👑 Bot Admins</h3>
+            <div class="field-inline mt-12">
+              <input type="number" id="newAdminUid" placeholder="Telegram User ID" />
+              <button id="btnAddAdmin" class="btn btn-primary btn-sm">+ Add Admin</button>
+            </div>
+            <div id="adminsList" class="chip-list mt-16"></div>
+          </div>
+          <div class="card glass">
+            <h3>💎 VIP Members</h3>
+            <div class="field-inline mt-12">
+              <input type="number" id="newVipUid" placeholder="Telegram User ID" />
+              <button id="btnAddVip" class="btn btn-primary btn-sm">+ Add VIP</button>
+            </div>
+            <div id="vipsList" class="chip-list mt-16"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== PANEL 7: BROADCAST ===== -->
+      <section id="panel-broadcast" class="panel-section hidden">
+        <div class="card glass max-w-720">
+          <h3>📢 Web Broadcast Engine</h3>
+          <p class="muted-sm mb-16">Send an announcement to all registered users and groups of this bot.</p>
+          <form id="broadcastForm" class="stack-form">
+            <div class="field">
+              <label>Message Content (HTML supported)</label>
+              <textarea id="bcText" rows="5" placeholder="&lt;b&gt;Announcement!&lt;/b&gt;&#10;Hello everyone..." required></textarea>
+            </div>
+            <div class="field">
+              <label>Photo URL (optional)</label>
+              <input type="url" id="bcPhoto" placeholder="https://example.com/photo.jpg" />
+            </div>
+            <button type="submit" id="bcSubmitBtn" class="btn btn-primary">🚀 Send Broadcast Now</button>
+          </form>
+          <div id="bcResult" class="result-box hidden mt-16"></div>
+        </div>
+      </section>
+
+      <!-- ===== PANEL 8: TG FILE STORE ===== -->
+      <section id="panel-filestore" class="panel-section hidden">
+        <div class="card glass">
+          <div class="card-header-flex">
+            <div>
+              <h3>🗄️ Telegram File Store Manager</h3>
+              <p class="muted-sm">All files saved via <code>/store</code> on this bot with their SHA-256 hashes.</p>
+            </div>
+            <button id="refreshFilesBtn" class="btn btn-ghost btn-sm">🔄 Refresh</button>
+          </div>
+          <div class="table-wrap mt-16">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Hash ID</th>
+                  <th>File Name</th>
+                  <th>Type</th>
+                  <th>Size</th>
+                  <th>Downloads</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="filesTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== PANEL 9: SUPERADMIN ADMIN PANEL ===== -->
+      <section id="panel-admin" class="panel-section hidden">
+        <div class="stats-grid">
+          <div class="stat-card glass glow-green">
+            <div class="stat-label">🟢 Online Bots Now</div>
+            <div id="admOnlineBots" class="stat-val text-green">0</div>
+          </div>
+          <div class="stat-card glass">
+            <div class="stat-label">🤖 Total Hosted Bots</div>
+            <div id="admTotalBots" class="stat-val">0</div>
+          </div>
+          <div class="stat-card glass">
+            <div class="stat-label">👤 Registered Accounts</div>
+            <div id="admTotalAccounts" class="stat-val">0</div>
+          </div>
+          <div class="stat-card glass">
+            <div class="stat-label">💻 RAM / Node Runtime</div>
+            <div id="admRamNode" class="stat-val sm-val">-</div>
+          </div>
+        </div>
+
+        <div class="card glass mt-16">
+          <h3>📢 Global Load-Shedding / Maintenance Banner</h3>
+          <form id="siteNoticeForm" class="stack-form mt-12">
+            <div class="field-inline">
+              <input type="text" id="admSiteTitle" placeholder="Platform Title" />
+              <label class="mini-check"><input type="checkbox" id="admAllowReg" /> Allow New Registrations</label>
+              <label class="mini-check"><input type="checkbox" id="admNoticeEnabled" /> Show Global Banner</label>
+            </div>
+            <div class="field">
+              <input type="text" id="admNoticeText" placeholder="Notice text displayed on login &amp; dashboard..." />
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">Save Platform Settings</button>
+          </form>
+        </div>
+
+        <div class="card glass mt-16">
+          <h3>🤖 All Hosted Bots Monitor</h3>
+          <div class="table-wrap mt-12">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Bot</th>
+                  <th>Owner</th>
+                  <th>Status</th>
+                  <th>Users</th>
+                  <th>Token</th>
+                  <th>Controls</th>
+                </tr>
+              </thead>
+              <tbody id="admBotsTable"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card glass mt-16">
+          <h3>👥 Web Dashboard Accounts</h3>
+          <div class="table-wrap mt-12">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Username</th>
+                  <th>Role</th>
+                  <th>Terms Agreed</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="admAccountsTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== PANEL 10: GITHUB UPDATER (SUPERADMIN) ===== -->
+      <section id="panel-updater" class="panel-section hidden">
+        <div class="card glass max-w-720">
+          <h3>🔄 GitHub ZIP Update Center (Pterodactyl Node.js 24 Ready)</h3>
+          <p class="muted-sm mt-8">Checks your public GitHub repository without needing <code>git</code>. Safely updates code files while preserving <code>.env</code> and all user/sub-bot data in <code>data/</code>.</p>
+
+          <div class="btn-row mt-16">
+            <button id="btnCheckUpdate" class="btn btn-primary">🔍 Check GitHub for Updates</button>
+            <button id="btnApplyUpdate" class="btn btn-success hidden">⚡ Download &amp; Apply 1-Click ZIP Update</button>
+          </div>
+
+          <div id="updateStatusCard" class="result-box hidden mt-16"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ================= CREATE SUB-BOT MODAL ================= -->
+  <div id="newBotModal" class="modal-backdrop hidden">
+    <div class="modal-card glass">
+      <div class="modal-header">
+        <h3>🚀 Launch New Personal Sub-Bot</h3>
+        <button id="closeNewBotModal" class="icon-btn">✕</button>
+      </div>
+      <form id="createBotForm" class="stack-form mt-16">
+        <div class="field">
+          <label>Your Telegram User ID (Owner UID)</label>
+          <input type="number" id="nbOwnerUid" placeholder="e.g. 123456789 (Get from @userinfobot)" required />
+        </div>
+        <div class="field">
+          <label>Bot Token (from @BotFather)</label>
+          <input type="password" id="nbToken" placeholder="123456789:AAH..." required />
+        </div>
+        <div class="field">
+          <label>Custom Bot Name (optional)</label>
+          <input type="text" id="nbName" placeholder="e.g. My Personal Assistant" />
+        </div>
+
+        <div class="agreement-box">
+          <label class="checkbox-row">
+            <input type="checkbox" id="nbAgree" required />
+            <span>
+              I confirm my Bot Token will be stored with <b>AES-256-GCM encryption</b> (never exposed or leaked) and acknowledge occasional downtime may occur on this self-hosted Cloudflare Tunnel server.
+            </span>
+          </label>
+        </div>
+
+        <button type="submit" id="nbSubmitBtn" class="btn btn-primary btn-full">✨ Verify Token &amp; Launch Bot</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastStack" class="toast-stack"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

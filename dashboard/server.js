@@ -1,0 +1,386 @@
+const express = require('express');
+const path = require('path');
+const auth = require('../core/auth');
+const storage = require('../core/storage');
+const botManager = require('../core/botManager');
+const updater = require('../core/updater');
+
+const COOKIE_NAME = 'cathaxor_session';
+
+function parseCookies(req) {
+    const out = {};
+    const raw = req.headers.cookie;
+    if (!raw) return out;
+    raw.split(';').forEach(pair => {
+        const idx = pair.indexOf('=');
+        if (idx === -1) return;
+        const k = pair.slice(0, idx).trim();
+        const v = decodeURIComponent(pair.slice(idx + 1).trim());
+        out[k] = v;
+    });
+    return out;
+}
+
+function setSessionCookie(req, res, token) {
+    const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
+    const parts = [
+        `${COOKIE_NAME}=${encodeURIComponent(token)}`,
+        'Path=/',
+        'HttpOnly',
+        'SameSite=Lax',
+        `Max-Age=${7 * 24 * 60 * 60}`
+    ];
+    if (isHttps) parts.push('Secure');
+    res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+function clearSessionCookie(res) {
+    res.setHeader('Set-Cookie', `${COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
+}
+
+function createDashboardApp() {
+    const app = express();
+
+    // Essential for Cloudflare Tunnel / Reverse Proxy HTTPS & Real Client IPs
+    app.set('trust proxy', 1);
+    app.use(express.json({ limit: '2mb' }));
+
+    // Static Dashboard UI
+    app.use(express.static(path.join(__dirname, 'public')));
+
+    // Auth middleware
+    const requireAuth = (req, res, next) => {
+        const cookies = parseCookies(req);
+        const user = auth.getAccountFromToken(cookies[COOKIE_NAME]);
+        if (!user) return res.status(401).json({ ok: false, error: 'Authentication required.' });
+        req.user = user;
+        next();
+    };
+
+    const requireSuperadmin = (req, res, next) => {
+        if (!req.user || req.user.role !== 'superadmin') {
+            return res.status(403).json({ ok: false, error: 'Superadmin access required.' });
+        }
+        next();
+    };
+
+    const requireBotAccess = (req, res, next) => {
+        const botId = req.params.id;
+        const summary = botManager.getBotSummary(botId);
+        if (!summary) return res.status(404).json({ ok: false, error: 'Bot not found.' });
+        if (req.user.role !== 'superadmin' && summary.ownerAccountId !== req.user.id) {
+            return res.status(403).json({ ok: false, error: 'You do not have permission to manage this bot.' });
+        }
+        req.botSummary = summary;
+        next();
+    };
+
+    // ==========================================
+    // 🌐 PUBLIC SITE & AUTH ROUTES
+    // ==========================================
+    app.get('/api/site', (req, res) => {
+        const all = botManager.getAllBotsSummary();
+        res.json({
+            ok: true,
+            site: auth.getSiteSettings(),
+            publicStats: {
+                onlineBots: all.filter(b => b.status === 'running').length,
+                totalBots: all.length
+            }
+        });
+    });
+
+    app.post('/api/auth/register', (req, res) => {
+        const result = auth.registerAccount(req.body || {});
+        if (!result.ok) return res.status(400).json(result);
+        setSessionCookie(req, res, result.token);
+        res.json({ ok: true, user: result.user });
+    });
+
+    app.post('/api/auth/login', (req, res) => {
+        const result = auth.loginAccount(req.body || {});
+        if (!result.ok) return res.status(401).json(result);
+        setSessionCookie(req, res, result.token);
+        res.json({ ok: true, user: result.user });
+    });
+
+    app.post('/api/auth/logout', (req, res) => {
+        clearSessionCookie(res);
+        res.json({ ok: true });
+    });
+
+    app.get('/api/auth/me', (req, res) => {
+        const cookies = parseCookies(req);
+        const user = auth.getAccountFromToken(cookies[COOKIE_NAME]);
+        if (!user) return res.json({ ok: true, user: null });
+        res.json({ ok: true, user });
+    });
+
+    // ==========================================
+    // 🤖 USER & SUB-BOT ROUTES (UNLIMITED SUB-BOTS)
+    // ==========================================
+    app.get('/api/bots', requireAuth, (req, res) => {
+        res.json({ ok: true, bots: botManager.getBotsForAccount(req.user) });
+    });
+
+    app.post('/api/bots', requireAuth, async (req, res) => {
+        const { ownerTelegramId, botToken, botName, agreedTerms } = req.body || {};
+        if (!agreedTerms) {
+            return res.status(400).json({ ok: false, error: 'Please accept the Encryption & Self-Hosted Uptime Agreement.' });
+        }
+        const result = await botManager.createSubBot({
+            ownerAccountId: req.user.id,
+            ownerUsername: req.user.username,
+            ownerTelegramId,
+            botToken,
+            botName
+        });
+        if (!result.ok) return res.status(400).json(result);
+        res.json(result);
+    });
+
+    app.get('/api/bots/:id', requireAuth, requireBotAccess, (req, res) => {
+        res.json({ ok: true, bot: botManager.getBotSummary(req.params.id) });
+    });
+
+    app.post('/api/bots/:id/start', requireAuth, requireBotAccess, async (req, res) => {
+        res.json(await botManager.startBot(req.params.id));
+    });
+
+    app.post('/api/bots/:id/stop', requireAuth, requireBotAccess, async (req, res) => {
+        res.json(await botManager.stopBot(req.params.id));
+    });
+
+    app.post('/api/bots/:id/restart', requireAuth, requireBotAccess, async (req, res) => {
+        res.json(await botManager.restartBot(req.params.id));
+    });
+
+    app.patch('/api/bots/:id/config', requireAuth, requireBotAccess, async (req, res) => {
+        const result = await botManager.updateSubBotConfig(req.params.id, req.body || {});
+        if (!result.ok) return res.status(400).json(result);
+        res.json(result);
+    });
+
+    app.delete('/api/bots/:id', requireAuth, requireBotAccess, async (req, res) => {
+        const result = await botManager.deleteSubBot(req.params.id);
+        if (!result.ok) return res.status(400).json(result);
+        res.json(result);
+    });
+
+    // --- Bot Customization & Command Toggles ---
+    app.patch('/api/bots/:id/settings', requireAuth, requireBotAccess, (req, res) => {
+        const body = req.body || {};
+        const patch = {};
+        if (typeof body.botName === 'string') patch.botName = body.botName.trim().slice(0, 60) || 'My Bot';
+        if (typeof body.brandFooter === 'string') patch.brandFooter = body.brandFooter.trim().slice(0, 120);
+        if (typeof body.welcomeMessage === 'string') patch.welcomeMessage = body.welcomeMessage.slice(0, 1000);
+        if (typeof body.antiLink === 'boolean') patch.antiLink = body.antiLink;
+        if (typeof body.autoDownloader === 'boolean') patch.autoDownloader = body.autoDownloader;
+        if (Array.isArray(body.disabledCommands)) patch.disabledCommands = body.disabledCommands;
+
+        const settings = storage.saveBotSettings(req.params.id, patch);
+        botManager.pushBotLog(req.params.id, 'info', 'CFG', 'Bot settings updated from Web Dashboard.', req.params.id === 'main');
+        res.json({ ok: true, settings, bot: botManager.getBotSummary(req.params.id) });
+    });
+
+    // --- Custom Commands Builder ---
+    app.get('/api/bots/:id/custom-commands', requireAuth, requireBotAccess, (req, res) => {
+        res.json({ ok: true, commands: storage.getCustomCommands(req.params.id) });
+    });
+
+    app.post('/api/bots/:id/custom-commands', requireAuth, requireBotAccess, (req, res) => {
+        const { trigger, description, response, mediaUrl, buttons, enabled } = req.body || {};
+        const cleanTrigger = String(trigger || '').replace(/^\//, '').trim().toLowerCase();
+        if (!/^[a-z0-9_]{2,24}$/.test(cleanTrigger)) {
+            return res.status(400).json({ ok: false, error: 'Trigger must be 2–24 letters/numbers/underscore (e.g. rules, price).' });
+        }
+        if (!response && !mediaUrl) {
+            return res.status(400).json({ ok: false, error: 'Please provide a response message or image URL.' });
+        }
+
+        const list = storage.getCustomCommands(req.params.id).filter(c => c.trigger !== cleanTrigger);
+        const cleanButtons = Array.isArray(buttons)
+            ? buttons.filter(b => b && b.text && b.url && /^https?:\/\//i.test(b.url)).slice(0, 5)
+            : [];
+
+        list.push({
+            trigger: cleanTrigger,
+            description: String(description || 'Custom command').trim().slice(0, 100),
+            response: String(response || '').slice(0, 3500),
+            mediaUrl: mediaUrl && /^https?:\/\//i.test(mediaUrl) ? mediaUrl.trim() : '',
+            buttons: cleanButtons,
+            enabled: enabled !== false,
+            updatedAt: new Date().toISOString()
+        });
+
+        storage.saveCustomCommands(req.params.id, list);
+        botManager.pushBotLog(req.params.id, 'ok', 'CUSTOM', `Saved custom command /${cleanTrigger}`, req.params.id === 'main');
+        res.json({ ok: true, commands: list });
+    });
+
+    app.delete('/api/bots/:id/custom-commands/:trigger', requireAuth, requireBotAccess, (req, res) => {
+        const t = String(req.params.trigger || '').toLowerCase();
+        const list = storage.getCustomCommands(req.params.id).filter(c => c.trigger !== t);
+        storage.saveCustomCommands(req.params.id, list);
+        res.json({ ok: true, commands: list });
+    });
+
+    // --- Admin & VIP Manager ---
+    app.get('/api/bots/:id/roles', requireAuth, requireBotAccess, (req, res) => {
+        res.json({
+            ok: true,
+            admins: storage.readBotJson(req.params.id, 'admins.json', []),
+            vips: storage.readBotJson(req.params.id, 'vips.json', [])
+        });
+    });
+
+    app.post('/api/bots/:id/roles', requireAuth, requireBotAccess, (req, res) => {
+        const { role, action, uid } = req.body || {};
+        const targetUid = Number(uid);
+        if (!['admin', 'vip'].includes(role) || !['add', 'remove'].includes(action) || !targetUid || !Number.isInteger(targetUid)) {
+            return res.status(400).json({ ok: false, error: 'Invalid role, action, or Telegram UID.' });
+        }
+        const fileName = role === 'admin' ? 'admins.json' : 'vips.json';
+        let list = storage.readBotJson(req.params.id, fileName, []).map(Number);
+        if (action === 'add' && !list.includes(targetUid)) list.push(targetUid);
+        if (action === 'remove') list = list.filter(id => id !== targetUid);
+        storage.writeBotJson(req.params.id, fileName, list);
+        res.json({
+            ok: true,
+            admins: storage.readBotJson(req.params.id, 'admins.json', []),
+            vips: storage.readBotJson(req.params.id, 'vips.json', [])
+        });
+    });
+
+    // --- Web Broadcast ---
+    app.post('/api/bots/:id/broadcast', requireAuth, requireBotAccess, async (req, res) => {
+        const { text, photoUrl } = req.body || {};
+        if (!text && !photoUrl) {
+            return res.status(400).json({ ok: false, error: 'Please enter a broadcast message or photo URL.' });
+        }
+        const result = await botManager.broadcastFromWeb(req.params.id, { text, photoUrl });
+        if (!result.ok) return res.status(400).json(result);
+        res.json(result);
+    });
+
+    // --- TG File Store Manager ---
+    app.get('/api/bots/:id/files', requireAuth, requireBotAccess, (req, res) => {
+        const store = storage.readBotJson(req.params.id, 'filestore.json', { files: {} });
+        const list = Object.values(store.files || {}).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+        res.json({ ok: true, files: list });
+    });
+
+    app.delete('/api/bots/:id/files/:hash', requireAuth, requireBotAccess, (req, res) => {
+        const hash = String(req.params.hash || '').toUpperCase();
+        const store = storage.readBotJson(req.params.id, 'filestore.json', { files: {} });
+        if (store.files && store.files[hash]) {
+            delete store.files[hash];
+            storage.writeBotJson(req.params.id, 'filestore.json', store);
+        }
+        res.json({ ok: true });
+    });
+
+    // --- Per-Bot Isolated Backup ZIP Download ---
+    app.get('/api/bots/:id/backup', requireAuth, requireBotAccess, (req, res) => {
+        try {
+            const buf = storage.createBotBackupBuffer(req.params.id);
+            res.setHeader('Content-Type', 'application/zip');
+            res.setHeader('Content-Disposition', `attachment; filename="${req.params.id}_backup_${Date.now()}.zip"`);
+            res.send(buf);
+        } catch (err) {
+            res.status(500).json({ ok: false, error: err.message });
+        }
+    });
+
+    // --- Live Console Logs (Cloudflare-Safe SSE Stream) ---
+    app.get('/api/bots/:id/logs/stream', requireAuth, requireBotAccess, (req, res) => {
+        const rt = botManager.getRuntime(req.params.id);
+        res.setHeader('Content-Type', 'text/event-stream');
+        res.setHeader('Cache-Control', 'no-cache, no-transform');
+        res.setHeader('Connection', 'keep-alive');
+        res.setHeader('X-Accel-Buffering', 'no'); // Prevents Cloudflare / Nginx buffering
+        res.flushHeaders();
+
+        if (rt) {
+            // Send existing log history immediately
+            rt.logs.forEach(entry => {
+                res.write(`data: ${JSON.stringify(entry)}\n\n`);
+            });
+            rt.sseClients.add(res);
+        }
+
+        // 15-second heartbeat keeps SSE alive through Cloudflare Tunnel (100s timeout)
+        const heartbeat = setInterval(() => {
+            try { res.write(': keepalive\n\n'); } catch {}
+        }, 15000);
+
+        req.on('close', () => {
+            clearInterval(heartbeat);
+            if (rt) rt.sseClients.delete(res);
+        });
+    });
+
+    // ==========================================
+    // 🛡️ SUPERADMIN ADMIN PANEL ROUTES
+    // ==========================================
+    app.get('/api/admin/overview', requireAuth, requireSuperadmin, (req, res) => {
+        const accounts = auth.listAllAccounts();
+        const bots = botManager.getAllBotsSummary();
+        const telemetry = botManager.getGlobalTelemetry(accounts.length);
+        res.json({
+            ok: true,
+            telemetry,
+            bots,
+            accounts,
+            site: auth.getSiteSettings()
+        });
+    });
+
+    app.post('/api/admin/accounts/:id/ban', requireAuth, requireSuperadmin, (req, res) => {
+        const { banned } = req.body || {};
+        const result = auth.setAccountBanned(req.params.id, banned);
+        if (!result.ok) return res.status(400).json(result);
+        res.json(result);
+    });
+
+    app.patch('/api/admin/site', requireAuth, requireSuperadmin, (req, res) => {
+        const body = req.body || {};
+        const patch = {};
+        if (typeof body.siteTitle === 'string') patch.siteTitle = body.siteTitle.trim().slice(0, 60) || 'CatHaxor Bot Cloud';
+        if (typeof body.noticeEnabled === 'boolean') patch.noticeEnabled = body.noticeEnabled;
+        if (typeof body.noticeText === 'string') patch.noticeText = body.noticeText.trim().slice(0, 400);
+        if (typeof body.allowRegistration === 'boolean') patch.allowRegistration = body.allowRegistration;
+        res.json({ ok: true, site: auth.updateSiteSettings(patch) });
+    });
+
+    app.get('/api/admin/update/check', requireAuth, requireSuperadmin, async (req, res) => {
+        res.json(await updater.checkForUpdates());
+    });
+
+    app.post('/api/admin/update/apply', requireAuth, requireSuperadmin, async (req, res) => {
+        try {
+            const result = await updater.applyGitHubZipUpdate();
+            res.json(result);
+        } catch (err) {
+            res.status(500).json({ ok: false, error: err.message });
+        }
+    });
+
+    // Fallback to SPA index.html
+    app.get('*', (req, res) => {
+        res.sendFile(path.join(__dirname, 'public', 'index.html'));
+    });
+
+    return app;
+}
+
+function startDashboardServer(port) {
+    const app = createDashboardApp();
+    // Bind 0.0.0.0 so Pterodactyl & Cloudflare Tunnel can reach it cleanly
+    const server = app.listen(port, '0.0.0.0', () => {
+        console.log(`\x1b[32m[✔]\x1b[0m \x1b[36mWeb Dashboard & Admin Panel\x1b[0m listening on \x1b[33mhttp://0.0.0.0:${port}\x1b[0m \x1b[90m(Cloudflare Tunnel Ready)\x1b[0m`);
+    });
+    return { app, server };
+}
+
+module.exports = { createDashboardApp, startDashboardServer };

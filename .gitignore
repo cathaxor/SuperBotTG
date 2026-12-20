@@ -1,0 +1,23 @@
+# Environment & Secrets
+.env
+.env.local
+
+# Dependencies
+node_modules/
+
+# Runtime User Data & Sub-Bots (NEVER push to public GitHub)
+data/
+admins.json
+vips.json
+users.json
+groups.json
+vault.json
+filestore.json
+autoreset.json
+
+# Logs, Backups & Temp
+*.zip
+*.log
+temp/
+cato_reply_*.txt
+CatHaxor_Protected_*.js

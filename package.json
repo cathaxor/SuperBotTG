@@ -1,0 +1,29 @@
+{
+  "name": "superbottg",
+  "version": "3.0.0-beta.1",
+  "description": "SuperBotTG (Beta) — Modular Telegram Multi-Bot Platform with Web Dashboard, Unlimited Sub-Bots, TG File Store, YTDL & GitHub ZIP Updater",
+  "main": "index.js",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CATHAXOR/SuperBotTG.git"
+  },
+  "homepage": "https://github.com/CATHAXOR/SuperBotTG#readme",
+  "bugs": {
+    "url": "https://github.com/CATHAXOR/SuperBotTG/issues"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node index.js"
+  },
+  "dependencies": {
+    "@distube/ytdl-core": "^4.16.12",
+    "adm-zip": "^0.5.17",
+    "axios": "^1.7.9",
+    "express": "^4.21.2",
+    "javascript-obfuscator": "^5.4.1",
+    "nayan-media-downloaders": "^0.1.8",
+    "node-telegram-bot-api": "^0.66.0"
+  },
+  "author": "CatHaxor (Abdulla Tech 49)",
+  "license": "MIT"
+}
