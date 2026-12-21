@@ -29,49 +29,871 @@ function saveMarketDb(db) {
 }
 
 // ==========================================
-// 🧩 8 LIVE-VERIFIED OFFICIAL 1-CLICK PLUGINS
+// 🧩 13 LIVE-VERIFIED OFFICIAL 1-CLICK PLUGINS
 // Every external API below was live-tested (HTTP 200) or runs 100% natively offline!
 // ==========================================
 const OFFICIAL_PLUGINS = [
     {
         id: 'prayertimes',
-        name: 'BD Prayer Times & Hijri',
+        name: 'Prayer Times & Next Namaz',
         category: 'Islamic',
         icon: 'clock',
-        commands: ['prayer', 'namaz'],
+        commands: ['prayer', 'namaz', 'nextprayer'],
         author: 'SuperBotTG Official',
         verified: true,
-        description: 'Live daily prayer times (Fajr, Dhuhr, Asr, Maghrib, Isha) + Hijri calendar for Dhaka & any city via AlAdhan API.',
+        description: 'Live daily prayer times (Imsak/Sehri, Fajr, Dhuhr, Asr, Maghrib/Iftar, Isha), Hijri date & exact Next Prayer lookup for any city via AlAdhan API.',
         code: `const { http, escapeHtml, getFooter, safeEdit } = require('../core/cmdHelper');
 
+async function fetchTimings(cityQuery) {
+    const raw = (cityQuery || 'Dhaka').trim();
+    if (raw.includes(',')) {
+        const parts = raw.split(',').map(s => s.trim()).filter(Boolean);
+        const res = await http.get(\`https://api.aladhan.com/v1/timingsByCity?city=\${encodeURIComponent(parts[0])}&country=\${encodeURIComponent(parts[1] || 'Bangladesh')}&method=1\`, { timeout: 30000 });
+        if (res.data?.data?.timings) return res.data.data;
+    }
+    try {
+        const res = await http.get(\`https://api.aladhan.com/v1/timingsByAddress?address=\${encodeURIComponent(raw)}&method=1\`, { timeout: 30000 });
+        if (res.data?.data?.timings) return res.data.data;
+    } catch {}
+    const res2 = await http.get(\`https://api.aladhan.com/v1/timingsByCity?city=\${encodeURIComponent(raw)}&country=Bangladesh&method=1\`, { timeout: 30000 });
+    return res2.data?.data;
+}
+
+function buildPrayerText(city, d, bot) {
+    const t = d.timings;
+    const hijri = d.date?.hijri ? \`\${d.date.hijri.day} \${d.date.hijri.month?.en || ''} \${d.date.hijri.year} AH\` : '';
+    const greg = d.date?.readable || '';
+    return (
+        \`🕌 <b>PRAYER TIMES — \${escapeHtml(city.toUpperCase())}</b>\\n\` +
+        \`📅 \${escapeHtml(greg)}\${hijri ? \` · <i>\${escapeHtml(hijri)}</i>\` : ''}\\n\\n\` +
+        \`<blockquote>🌙 <b>Imsak (Sehri):</b> <code>\${t.Imsak || t.Fajr}</code>\\n\` +
+        \`🌅 <b>Fajr:</b> <code>\${t.Fajr}</code>\\n\` +
+        \`☀️ <b>Sunrise:</b> <code>\${t.Sunrise}</code>\\n\` +
+        \`🕛 <b>Dhuhr:</b> <code>\${t.Dhuhr}</code>\\n\` +
+        \`🌤️ <b>Asr:</b> <code>\${t.Asr}</code>\\n\` +
+        \`🌇 <b>Maghrib (Iftar):</b> <code>\${t.Maghrib}</code>\\n\` +
+        \`🌃 <b>Isha:</b> <code>\${t.Isha}</code></blockquote>\\n\\n\` +
+        \`<i>AlAdhan API • \${getFooter(bot)}</i>\`
+    );
+}
+
 module.exports = (bot) => {
-    bot.onText(/^\\/(prayer|namaz)(?:\\s+(.+))?$/i, async (msg, match) => {
+    bot.onText(/^\\/(prayer|namaz)(?:@[a-zA-Z0-9_]+)?(?:\\s+(.+))?$/i, async (msg, match) => {
         const chatId = msg.chat.id;
-        const city = (match[2] || 'Dhaka').trim();
+        const city = (match[2] || 'Dhaka').trim().slice(0, 45);
         const wait = await bot.sendMessage(chatId, \`🕌 <i>Fetching prayer times for \${escapeHtml(city)}...</i>\`, {
             parse_mode: 'HTML',
             reply_to_message_id: msg.message_id
         });
         try {
-            const res = await http.get(\`https://api.aladhan.com/v1/timingsByCity?city=\${encodeURIComponent(city)}&country=Bangladesh&method=1\`, { timeout: 60000 });
-            const d = res.data?.data;
+            const d = await fetchTimings(city);
             if (!d?.timings) throw new Error('City not found');
-            const t = d.timings;
-            const hijri = d.date?.hijri ? \`\${d.date.hijri.day} \${d.date.hijri.month?.en || ''} \${d.date.hijri.year} AH\` : '';
-            const greg = d.date?.readable || '';
-            const out =
-                \`🕌 <b>PRAYER TIMES — \${escapeHtml(city.toUpperCase())}</b>\\n\` +
-                \`📅 \${escapeHtml(greg)}\${hijri ? \` · <i>\${escapeHtml(hijri)}</i>\` : ''}\\n\\n\` +
-                \`<blockquote>🌅 <b>Fajr (Sehri End):</b> <code>\${t.Fajr}</code>\\n\` +
-                \`☀️ <b>Sunrise:</b> <code>\${t.Sunrise}</code>\\n\` +
-                \`🕛 <b>Dhuhr:</b> <code>\${t.Dhuhr}</code>\\n\` +
-                \`🌤️ <b>Asr:</b> <code>\${t.Asr}</code>\\n\` +
-                \`🌇 <b>Maghrib (Iftar):</b> <code>\${t.Maghrib}</code>\\n\` +
-                \`🌙 <b>Isha:</b> <code>\${t.Isha}</code></blockquote>\\n\\n\` +
-                \`<i>\${getFooter(bot)}</i>\`;
-            await safeEdit(bot, chatId, wait.message_id, out);
+            const out = buildPrayerText(city, d, bot);
+            const kb = {
+                inline_keyboard: [[
+                    { text: '⏭ Next Prayer', callback_data: \`pr_next_\${city.slice(0, 40)}\` },
+                    { text: '🔄 Refresh', callback_data: \`pr_ref_\${city.slice(0, 40)}\` }
+                ]]
+            };
+            await safeEdit(bot, chatId, wait.message_id, out, { reply_markup: kb });
         } catch {
             await safeEdit(bot, chatId, wait.message_id, \`❌ <b>Could not load prayer times</b> for <code>\${escapeHtml(city)}</code>.\`);
+        }
+    });
+
+    bot.onText(/^\\/nextprayer(?:@[a-zA-Z0-9_]+)?(?:\\s+(.+))?$/i, async (msg, match) => {
+        const chatId = msg.chat.id;
+        const city = (match[1] || 'Dhaka, Bangladesh').trim().slice(0, 50);
+        const wait = await bot.sendMessage(chatId, \`⏳ <i>Checking next prayer for \${escapeHtml(city)}...</i>\`, {
+            parse_mode: 'HTML',
+            reply_to_message_id: msg.message_id
+        });
+        try {
+            const res = await http.get(\`https://api.aladhan.com/v1/nextPrayerByAddress?address=\${encodeURIComponent(city)}&method=1\`, { timeout: 30000 });
+            const d = res.data?.data;
+            const entries = Object.entries(d?.timings || {});
+            if (!entries.length) throw new Error('No data');
+            const [name, time] = entries[0];
+            const hijri = d.date?.hijri ? \`\${d.date.hijri.day} \${d.date.hijri.month?.en || ''} \${d.date.hijri.year} AH\` : '';
+            const out =
+                \`⏳ <b>NEXT PRAYER — \${escapeHtml(city.toUpperCase())}</b>\\n\\n\` +
+                \`<blockquote>🕌 <b>Upcoming Waqt:</b> <b>\${escapeHtml(name)}</b>\\n\` +
+                \`🕒 <b>Time:</b> <code>\${escapeHtml(time)}</code>\\n\` +
+                \`📅 <b>Date:</b> \${escapeHtml(d.date?.readable || '')}\${hijri ? \` (\${escapeHtml(hijri)})\` : ''}</blockquote>\\n\\n\` +
+                \`<i>AlAdhan API • \${getFooter(bot)}</i>\`;
+            await safeEdit(bot, chatId, wait.message_id, out);
+        } catch {
+            await safeEdit(bot, chatId, wait.message_id, \`❌ <b>Could not find next prayer</b> for <code>\${escapeHtml(city)}</code>.\`);
+        }
+    });
+
+    bot.on('callback_query', async (query) => {
+        const data = query.data || '';
+        if (!data.startsWith('pr_') || !query.message) return;
+        const chatId = query.message.chat.id;
+        const msgId = query.message.message_id;
+
+        if (data.startsWith('pr_next_')) {
+            const city = data.slice(8) || 'Dhaka';
+            try {
+                const res = await http.get(\`https://api.aladhan.com/v1/nextPrayerByAddress?address=\${encodeURIComponent(city)}&method=1\`, { timeout: 25000 });
+                const entries = Object.entries(res.data?.data?.timings || {});
+                if (!entries.length) throw new Error('No data');
+                const [name, time] = entries[0];
+                await bot.answerCallbackQuery(query.id, { text: \`Next Prayer in \${city}: \${name} at \${time}\`, show_alert: true }).catch(() => {});
+            } catch {
+                await bot.answerCallbackQuery(query.id, { text: 'Could not check next prayer right now.', show_alert: true }).catch(() => {});
+            }
+        } else if (data.startsWith('pr_ref_')) {
+            const city = data.slice(7) || 'Dhaka';
+            await bot.answerCallbackQuery(query.id, { text: 'Refreshing...' }).catch(() => {});
+            try {
+                const d = await fetchTimings(city);
+                if (!d?.timings) return;
+                const kb = {
+                    inline_keyboard: [[
+                        { text: '⏭ Next Prayer', callback_data: \`pr_next_\${city.slice(0, 40)}\` },
+                        { text: '🔄 Refresh', callback_data: \`pr_ref_\${city.slice(0, 40)}\` }
+                    ]]
+                };
+                await safeEdit(bot, chatId, msgId, buildPrayerText(city, d, bot), { reply_markup: kb });
+            } catch {}
+        }
+    });
+};
+`
+    },
+    {
+        id: 'prayercal',
+        name: 'Monthly Prayer & Ramadan Calendar',
+        category: 'Islamic',
+        icon: 'calendar',
+        commands: ['prayermonth', 'ramadan'],
+        author: 'SuperBotTG Official',
+        verified: true,
+        description: 'Full paginated monthly Sehri (Imsak), Fajr, Dhuhr, Asr, Maghrib (Iftar) & Isha timetable for any city via AlAdhan Calendar API.',
+        code: `const { http, escapeHtml, getFooter, safeEdit } = require('../core/cmdHelper');
+
+const calCache = new Map();
+
+function stripTz(t) {
+    return String(t || '').replace(/\\s*\\([^)]*\\)/g, '').trim();
+}
+
+function renderCalPage(entry, page, bot) {
+    const perPage = 6;
+    const totalPages = Math.max(1, Math.ceil(entry.days.length / perPage));
+    const p = Math.max(0, Math.min(page, totalPages - 1));
+    const slice = entry.days.slice(p * perPage, (p + 1) * perPage);
+
+    const rows = slice.map(d => {
+        const g = d.date?.gregorian;
+        const h = d.date?.hijri;
+        const t = d.timings || {};
+        const dayStr = \`\${g?.day || ''} \${(g?.month?.en || '').slice(0, 3)}\`;
+        const hijriStr = h ? \`\${h.day} \${(h.month?.en || '').slice(0, 6)}\` : '';
+        return (
+            \`<b>\${escapeHtml(dayStr)}</b> <i>(\${escapeHtml(hijriStr)})</i>\\n\` +
+            \`<code>Sehri \${stripTz(t.Imsak)} | Fajr \${stripTz(t.Fajr)} | Iftar \${stripTz(t.Maghrib)}</code>\\n\` +
+            \`<code>Dhuhr \${stripTz(t.Dhuhr)} | Asr \${stripTz(t.Asr)} | Isha \${stripTz(t.Isha)}</code>\`
+        );
+    }).join('\\n\\n');
+
+    const text =
+        \`🗓️ <b>MONTHLY PRAYER SCHEDULE — \${escapeHtml(entry.city.toUpperCase())}</b>\\n\` +
+        \`📆 \${escapeHtml(entry.monthLabel)} · Page \${p + 1}/\${totalPages}\\n\\n\` +
+        \`<blockquote>\${rows}</blockquote>\\n\\n\` +
+        \`<i>AlAdhan Calendar API • \${getFooter(bot)}</i>\`;
+
+    const nav = [];
+    if (p > 0) nav.push({ text: '◀ Prev', callback_data: \`pcal_\${entry.key}_\${p - 1}\` });
+    nav.push({ text: \`📄 \${p + 1}/\${totalPages}\`, callback_data: 'pcal_noop' });
+    if (p < totalPages - 1) nav.push({ text: 'Next ▶', callback_data: \`pcal_\${entry.key}_\${p + 1}\` });
+
+    return { text, reply_markup: { inline_keyboard: [nav] } };
+}
+
+module.exports = (bot) => {
+    bot.onText(/^\\/(prayermonth|ramadan)(?:@[a-zA-Z0-9_]+)?(?:\\s+(.+))?$/i, async (msg, match) => {
+        const chatId = msg.chat.id;
+        const args = (match[2] || '').trim().split(/\\s+/).filter(Boolean);
+        const now = new Date();
+        let city = 'Dhaka';
+        let month = now.getMonth() + 1;
+        let year = now.getFullYear();
+
+        if (args.length >= 1) {
+            const nums = args.filter(a => /^\\d+$/.test(a));
+            const words = args.filter(a => !/^\\d+$/.test(a));
+            if (words.length) city = words.join(' ');
+            if (nums.length >= 1) {
+                const mVal = parseInt(nums[0], 10);
+                if (mVal >= 1 && mVal <= 12) month = mVal;
+            }
+            if (nums.length >= 2) {
+                const yVal = parseInt(nums[1], 10);
+                if (yVal >= 2000 && yVal <= 2100) year = yVal;
+            }
+        }
+
+        const wait = await bot.sendMessage(chatId, \`🗓️ <i>Loading monthly timetable for \${escapeHtml(city)} (\${month}/\${year})...</i>\`, {
+            parse_mode: 'HTML',
+            reply_to_message_id: msg.message_id
+        });
+
+        try {
+            let days = null;
+            if (city.includes(',')) {
+                const [c, co] = city.split(',').map(s => s.trim());
+                const res = await http.get(\`https://api.aladhan.com/v1/calendarByCity/\${year}/\${month}?city=\${encodeURIComponent(c)}&country=\${encodeURIComponent(co || 'Bangladesh')}&method=1\`, { timeout: 30000 });
+                days = res.data?.data;
+            } else {
+                try {
+                    const res = await http.get(\`https://api.aladhan.com/v1/calendarByAddress/\${year}/\${month}?address=\${encodeURIComponent(city)}&method=1\`, { timeout: 30000 });
+                    days = res.data?.data;
+                } catch {
+                    const res2 = await http.get(\`https://api.aladhan.com/v1/calendarByCity/\${year}/\${month}?city=\${encodeURIComponent(city)}&country=Bangladesh&method=1\`, { timeout: 30000 });
+                    days = res2.data?.data;
+                }
+            }
+            if (!Array.isArray(days) || !days.length) throw new Error('No calendar data');
+
+            const key = Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 5);
+            const firstMonth = days[0]?.date?.gregorian?.month?.en || \`Month \${month}\`;
+            const entry = { key, city, monthLabel: \`\${firstMonth} \${year}\`, days, createdAt: Date.now() };
+            calCache.set(key, entry);
+            if (calCache.size > 30) calCache.delete(calCache.keys().next().value);
+
+            const todayPage = (month === now.getMonth() + 1 && year === now.getFullYear())
+                ? Math.floor((now.getDate() - 1) / 6)
+                : 0;
+            const rendered = renderCalPage(entry, todayPage, bot);
+            await safeEdit(bot, chatId, wait.message_id, rendered.text, { reply_markup: rendered.reply_markup });
+        } catch {
+            await safeEdit(bot, chatId, wait.message_id, \`❌ <b>Could not fetch monthly calendar</b> for <code>\${escapeHtml(city)}</code>.\\n<i>Usage: <code>/prayermonth Dhaka 3 2026</code></i>\`);
+        }
+    });
+
+    bot.on('callback_query', async (query) => {
+        const data = query.data || '';
+        if (!data.startsWith('pcal_') || !query.message) return;
+        if (data === 'pcal_noop') return bot.answerCallbackQuery(query.id).catch(() => {});
+        const parts = data.split('_');
+        const entry = calCache.get(parts[1]);
+        const page = parseInt(parts[2], 10) || 0;
+        if (!entry) return bot.answerCallbackQuery(query.id, { text: 'Schedule expired — run /prayermonth again!', show_alert: true }).catch(() => {});
+        await bot.answerCallbackQuery(query.id).catch(() => {});
+        const rendered = renderCalPage(entry, page, bot);
+        await safeEdit(bot, query.message.chat.id, query.message.message_id, rendered.text, { reply_markup: rendered.reply_markup });
+    });
+};
+`
+    },
+    {
+        id: 'qibla',
+        name: 'Qibla Direction & Live Compass',
+        category: 'Islamic',
+        icon: 'compass',
+        commands: ['qibla'],
+        author: 'SuperBotTG Official',
+        verified: true,
+        description: 'Get exact Qibla bearing angle, distance to Kaaba & official AlAdhan Compass PNG image for any city, coordinates, or Telegram Location!',
+        code: `const { http, escapeHtml, getFooter, safeEdit } = require('../core/cmdHelper');
+
+function toCardinal(deg) {
+    const dirs = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+    return dirs[Math.round(((deg % 360) / 22.5)) % 16];
+}
+
+function kaabaDistanceKm(lat1, lon1) {
+    const R = 6371;
+    const lat2 = 21.4225, lon2 = 39.8262;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+    return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+}
+
+module.exports = (bot) => {
+    bot.onText(/^\\/qibla(?:@[a-zA-Z0-9_]+)?(?:\\s+(.+))?$/i, async (msg, match) => {
+        const chatId = msg.chat.id;
+        const input = (match[1] || '').trim();
+        const loc = msg.reply_to_message?.location;
+
+        const wait = await bot.sendMessage(chatId, '🧭 <i>Calculating Qibla direction &amp; generating compass...</i>', {
+            parse_mode: 'HTML',
+            reply_to_message_id: msg.message_id
+        });
+
+        try {
+            let lat, lng, label;
+            if (loc) {
+                lat = loc.latitude;
+                lng = loc.longitude;
+                label = \`Location (\${lat.toFixed(4)}, \${lng.toFixed(4)})\`;
+            } else if (/^-?\\d+(?:\\.\\d+)?[\\s,]+-?\\d+(?:\\.\\d+)?$/.test(input)) {
+                const [a, b] = input.split(/[\\s,]+/).map(Number);
+                lat = a;
+                lng = b;
+                label = \`Coordinates (\${lat.toFixed(4)}, \${lng.toFixed(4)})\`;
+            } else {
+                const city = input || 'Dhaka';
+                const geo = await http.get(\`https://geocoding-api.open-meteo.com/v1/search?name=\${encodeURIComponent(city)}&count=1&language=en&format=json\`, { timeout: 20000 });
+                const first = geo.data?.results?.[0];
+                if (!first) throw new Error('City not found');
+                lat = first.latitude;
+                lng = first.longitude;
+                label = [first.name, first.country].filter(Boolean).join(', ');
+            }
+
+            const qRes = await http.get(\`https://api.aladhan.com/v1/qibla/\${lat}/\${lng}\`, { timeout: 25000 });
+            const dir = Number(qRes.data?.data?.direction);
+            if (Number.isNaN(dir)) throw new Error('Qibla API error');
+
+            const card = toCardinal(dir);
+            const dist = kaabaDistanceKm(lat, lng).toLocaleString('en-US');
+            const caption =
+                \`🧭 <b>QIBLA DIRECTION — \${escapeHtml(label)}</b>\\n\\n\` +
+                \`<blockquote>🕋 <b>Qibla Angle:</b> <code>\${dir.toFixed(2)}°</code> (<b>\${card}</b> from True North)\\n\` +
+                \`📍 <b>Coordinates:</b> <code>\${lat.toFixed(4)}, \${lng.toFixed(4)}</code>\\n\` +
+                \`📏 <b>Distance to Kaaba:</b> <code>\${dist} km</code></blockquote>\\n\\n\` +
+                \`<i>AlAdhan Qibla API • \${getFooter(bot)}</i>\`;
+
+            try {
+                const imgRes = await http.get(\`https://api.aladhan.com/v1/qibla/\${lat}/\${lng}/compass\`, {
+                    responseType: 'arraybuffer',
+                    timeout: 30000
+                });
+                await bot.sendPhoto(chatId, Buffer.from(imgRes.data), {
+                    caption,
+                    parse_mode: 'HTML',
+                    reply_to_message_id: msg.message_id
+                }, { filename: 'qibla_compass.png', contentType: 'image/png' });
+                bot.deleteMessage(chatId, wait.message_id).catch(() => {});
+            } catch {
+                await safeEdit(bot, chatId, wait.message_id, caption);
+            }
+        } catch {
+            await safeEdit(bot, chatId, wait.message_id, '❌ <b>Location not found.</b>\\n<i>Try: <code>/qibla Dhaka</code>, <code>/qibla London</code>, or <code>/qibla 23.81 90.41</code></i>');
+        }
+    });
+};
+`
+    },
+    {
+        id: 'asmaulhusna',
+        name: '99 Names of Allah (Asma Al-Husna)',
+        category: 'Islamic',
+        icon: 'star',
+        commands: ['asma', '99names'],
+        author: 'SuperBotTG Official',
+        verified: true,
+        description: 'Interactive Explorer for all 99 Names of Allah (Arabic, Transliteration & Meaning) with Prev/Next, Random, Search & Directory via AlAdhan API.',
+        code: `const { http, escapeHtml, getFooter, safeEdit } = require('../core/cmdHelper');
+
+let cachedNames = null;
+
+async function getAllNames() {
+    if (Array.isArray(cachedNames) && cachedNames.length === 99) return cachedNames;
+    const res = await http.get('https://api.aladhan.com/v1/asmaAlHusna', { timeout: 25000 });
+    if (Array.isArray(res.data?.data) && res.data.data.length) {
+        cachedNames = res.data.data;
+        return cachedNames;
+    }
+    throw new Error('Failed to load Asma Al-Husna');
+}
+
+function renderSingleName(item, bot) {
+    const n = Number(item.number);
+    const prev = n > 1 ? n - 1 : 99;
+    const next = n < 99 ? n + 1 : 1;
+    const text =
+        \`✨ <b>ASMA AL-HUSNA — #\${n} of 99</b>\\n\\n\` +
+        \`<blockquote><b>\${escapeHtml(item.name)}</b>\\n\\n\` +
+        \`🔤 <b>Transliteration:</b> <code>\${escapeHtml(item.transliteration)}</code>\\n\` +
+        \`📖 <b>Meaning:</b> \${escapeHtml(item.en?.meaning || '')}</blockquote>\\n\\n\` +
+        \`<i>AlAdhan API • \${getFooter(bot)}</i>\`;
+
+    const reply_markup = {
+        inline_keyboard: [
+            [
+                { text: '◀ Prev', callback_data: \`asma_n_\${prev}\` },
+                { text: '🎲 Random', callback_data: 'asma_rand' },
+                { text: 'Next ▶', callback_data: \`asma_n_\${next}\` }
+            ],
+            [
+                { text: '📜 Browse All (1–99)', callback_data: \`asma_p_\${Math.floor((n - 1) / 10)}\` }
+            ]
+        ]
+    };
+    return { text, reply_markup };
+}
+
+function renderListPage(all, page, bot) {
+    const perPage = 10;
+    const totalPages = Math.ceil(all.length / perPage);
+    const p = Math.max(0, Math.min(page, totalPages - 1));
+    const slice = all.slice(p * perPage, (p + 1) * perPage);
+
+    const rows = slice.map(x =>
+        \`<b>\${x.number}.</b> \${escapeHtml(x.name)} — <b>\${escapeHtml(x.transliteration)}</b> (<i>\${escapeHtml(x.en?.meaning || '')}</i>)\`
+    ).join('\\n');
+
+    const text =
+        \`📜 <b>99 NAMES OF ALLAH (ASMA AL-HUSNA)</b>\\n\` +
+        \`Page \${p + 1}/\${totalPages} · <i>Send <code>/asma 1</code> to view details</i>\\n\\n\` +
+        \`<blockquote>\${rows}</blockquote>\\n\\n\` +
+        \`<i>AlAdhan API • \${getFooter(bot)}</i>\`;
+
+    const nav = [];
+    if (p > 0) nav.push({ text: '◀ Prev', callback_data: \`asma_p_\${p - 1}\` });
+    nav.push({ text: '🎲 Random', callback_data: 'asma_rand' });
+    if (p < totalPages - 1) nav.push({ text: 'Next ▶', callback_data: \`asma_p_\${p + 1}\` });
+
+    return { text, reply_markup: { inline_keyboard: [nav] } };
+}
+
+module.exports = (bot) => {
+    bot.onText(/^\\/(asma|99names)(?:@[a-zA-Z0-9_]+)?(?:\\s+(.+))?$/i, async (msg, match) => {
+        const chatId = msg.chat.id;
+        const cmd = match[1].toLowerCase();
+        const arg = (match[2] || '').trim();
+
+        const wait = await bot.sendMessage(chatId, '✨ <i>Loading Asma Al-Husna...</i>', {
+            parse_mode: 'HTML',
+            reply_to_message_id: msg.message_id
+        });
+
+        try {
+            const all = await getAllNames();
+
+            if (cmd === '99names' && (!arg || /^\\d+$/.test(arg))) {
+                const page = arg ? Math.max(0, parseInt(arg, 10) - 1) : 0;
+                const view = renderListPage(all, page, bot);
+                return safeEdit(bot, chatId, wait.message_id, view.text, { reply_markup: view.reply_markup });
+            }
+
+            if (!arg || arg.toLowerCase() === 'random') {
+                const item = arg ? all[Math.floor(Math.random() * all.length)] : all[0];
+                const view = renderSingleName(item, bot);
+                return safeEdit(bot, chatId, wait.message_id, view.text, { reply_markup: view.reply_markup });
+            }
+
+            if (/^\\d+$/.test(arg)) {
+                const num = parseInt(arg, 10);
+                const item = all.find(x => Number(x.number) === num);
+                if (!item) return safeEdit(bot, chatId, wait.message_id, '⚠️ Please enter a number between <code>1</code> and <code>99</code>.');
+                const view = renderSingleName(item, bot);
+                return safeEdit(bot, chatId, wait.message_id, view.text, { reply_markup: view.reply_markup });
+            }
+
+            const q = arg.toLowerCase();
+            const matches = all.filter(x =>
+                String(x.transliteration || '').toLowerCase().includes(q) ||
+                String(x.en?.meaning || '').toLowerCase().includes(q) ||
+                String(x.name || '').includes(arg)
+            ).slice(0, 10);
+
+            if (!matches.length) {
+                return safeEdit(bot, chatId, wait.message_id, \`❌ No match found for <code>\${escapeHtml(arg)}</code>. Try <code>/asma mercy</code> or <code>/asma 1</code>.\`);
+            }
+
+            const rows = matches.map(x =>
+                \`<b>#\${x.number}</b> \${escapeHtml(x.name)} — <b>\${escapeHtml(x.transliteration)}</b> (<i>\${escapeHtml(x.en?.meaning || '')}</i>)\`
+            ).join('\\n');
+            await safeEdit(bot, chatId, wait.message_id, \`🔍 <b>ASMA AL-HUSNA SEARCH: "\${escapeHtml(arg)}"</b>\\n\\n<blockquote>\${rows}</blockquote>\\n\\n<i>AlAdhan API • \${getFooter(bot)}</i>\`);
+        } catch {
+            await safeEdit(bot, chatId, wait.message_id, '❌ <b>Could not load Asma Al-Husna right now.</b>');
+        }
+    });
+
+    bot.on('callback_query', async (query) => {
+        const data = query.data || '';
+        if (!data.startsWith('asma_') || !query.message) return;
+        try {
+            const all = await getAllNames();
+            await bot.answerCallbackQuery(query.id).catch(() => {});
+            let view;
+            if (data === 'asma_rand') {
+                view = renderSingleName(all[Math.floor(Math.random() * all.length)], bot);
+            } else if (data.startsWith('asma_n_')) {
+                const num = parseInt(data.slice(7), 10) || 1;
+                view = renderSingleName(all.find(x => Number(x.number) === num) || all[0], bot);
+            } else if (data.startsWith('asma_p_')) {
+                const page = parseInt(data.slice(7), 10) || 0;
+                view = renderListPage(all, page, bot);
+            }
+            if (view) {
+                await safeEdit(bot, query.message.chat.id, query.message.message_id, view.text, { reply_markup: view.reply_markup });
+            }
+        } catch {
+            await bot.answerCallbackQuery(query.id, { text: 'Error loading data.' }).catch(() => {});
+        }
+    });
+};
+`
+    },
+    {
+        id: 'hijri',
+        name: 'Hijri Calendar, Converter & Holidays',
+        category: 'Islamic',
+        icon: 'calendar',
+        commands: ['hijri', 'gtoh', 'htog', 'holidays', 'islamicmonths'],
+        author: 'SuperBotTG Official',
+        verified: true,
+        description: 'Live Hijri date hub, Gregorian ⇄ Hijri converter (/gtoh, /htog), Next Islamic Holiday, Special Days & all 12 Islamic Months via AlAdhan API.',
+        code: `const { http, escapeHtml, getFooter, safeEdit } = require('../core/cmdHelper');
+
+function todayDDMMYYYY() {
+    const d = new Date();
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    return \`\${dd}-\${mm}-\${d.getFullYear()}\`;
+}
+
+function hijriTabsKb(active) {
+    const mk = (id, label) => ({ text: \`\${active === id ? '• ' : ''}\${label}\`, callback_data: \`hj_\${id}\` });
+    return {
+        inline_keyboard: [
+            [mk('today', '📅 Today'), mk('next', '🌙 Next Holiday')],
+            [mk('months', '📜 12 Months'), mk('special', '✨ Special Days')]
+        ]
+    };
+}
+
+async function buildTodayCard(bot) {
+    const [gRes, nRes] = await Promise.all([
+        http.get(\`https://api.aladhan.com/v1/gToH/\${todayDDMMYYYY()}\`, { timeout: 25000 }),
+        http.get('https://api.aladhan.com/v1/nextHijriHoliday', { timeout: 25000 }).catch(() => null)
+    ]);
+    const d = gRes.data?.data;
+    const h = d?.hijri;
+    const g = d?.gregorian;
+    const nh = nRes?.data?.data?.hijri;
+    const nextStr = nh?.holidays?.length
+        ? \`\${nh.holidays.join(', ')} — \${nh.day} \${nh.month?.en} \${nh.year} AH\`
+        : '';
+
+    return (
+        \`🌙 <b>ISLAMIC HIJRI CALENDAR</b>\\n\\n\` +
+        \`<blockquote>🕌 <b>Hijri Date:</b> <code>\${escapeHtml(h.day)} \${escapeHtml(h.month?.en || '')} \${escapeHtml(h.year)} AH</code>\\n\` +
+        \`🔤 <b>Arabic:</b> \${escapeHtml(h.weekday?.ar || '')} · \${escapeHtml(h.month?.ar || '')}\\n\` +
+        \`📅 <b>Gregorian:</b> <code>\${escapeHtml(g.weekday?.en || '')}, \${escapeHtml(g.day)} \${escapeHtml(g.month?.en || '')} \${escapeHtml(g.year)}</code>\` +
+        (nextStr ? \`\\n🎉 <b>Next Holiday:</b> \${escapeHtml(nextStr)}\` : '') +
+        \`</blockquote>\\n\\n\` +
+        \`💡 <b>Converters:</b> <code>/gtoh 21-12-2026</code> · <code>/htog 01-09-1448</code>\\n\` +
+        \`<i>AlAdhan Calendar API • \${getFooter(bot)}</i>\`
+    );
+}
+
+async function buildMonthsCard(bot) {
+    const res = await http.get('https://api.aladhan.com/v1/islamicMonths', { timeout: 25000 });
+    const list = Object.values(res.data?.data || {});
+    const rows = list.map(m => \`<b>\${m.number}.</b> \${escapeHtml(m.en)} — <code>\${escapeHtml(m.ar)}</code>\`).join('\\n');
+    return \`📜 <b>12 ISLAMIC (HIJRI) MONTHS</b>\\n\\n<blockquote>\${rows}</blockquote>\\n\\n<i>AlAdhan API • \${getFooter(bot)}</i>\`;
+}
+
+async function buildNextHolidayCard(bot) {
+    const res = await http.get('https://api.aladhan.com/v1/nextHijriHoliday', { timeout: 25000 });
+    const d = res.data?.data;
+    const h = d?.hijri;
+    const g = d?.gregorian;
+    const names = (h?.holidays || []).join(', ') || 'Upcoming Islamic Event';
+    return (
+        \`🌙 <b>NEXT ISLAMIC HOLIDAY</b>\\n\\n\` +
+        \`<blockquote>🎉 <b>Event:</b> <b>\${escapeHtml(names)}</b>\\n\` +
+        \`🕌 <b>Hijri Date:</b> <code>\${escapeHtml(h?.day || '')} \${escapeHtml(h?.month?.en || '')} \${escapeHtml(h?.year || '')} AH</code>\\n\` +
+        \`📅 <b>Gregorian:</b> <code>\${escapeHtml(g?.weekday?.en || '')}, \${escapeHtml(g?.day || '')} \${escapeHtml(g?.month?.en || '')} \${escapeHtml(g?.year || '')}</code></blockquote>\\n\\n\` +
+        \`<i>AlAdhan API • \${getFooter(bot)}</i>\`
+    );
+}
+
+async function buildSpecialDaysCard(bot) {
+    const res = await http.get('https://api.aladhan.com/v1/specialDays', { timeout: 25000 });
+    const list = (res.data?.data || []).slice(0, 15);
+    const rows = list.map(s => \`• <b>\${s.day}/\${s.month} AH</b> — \${escapeHtml(s.name)}\`).join('\\n');
+    return \`✨ <b>SPECIAL ISLAMIC DAYS</b>\\n\\n<blockquote>\${rows}</blockquote>\\n\\n<i>AlAdhan API • \${getFooter(bot)}</i>\`;
+}
+
+module.exports = (bot) => {
+    bot.onText(/^\\/hijri(?:@[a-zA-Z0-9_]+)?$/i, async (msg) => {
+        const wait = await bot.sendMessage(msg.chat.id, '🌙 <i>Loading Hijri calendar...</i>', {
+            parse_mode: 'HTML',
+            reply_to_message_id: msg.message_id
+        });
+        try {
+            const text = await buildTodayCard(bot);
+            await safeEdit(bot, msg.chat.id, wait.message_id, text, { reply_markup: hijriTabsKb('today') });
+        } catch {
+            await safeEdit(bot, msg.chat.id, wait.message_id, '❌ <b>Could not fetch Hijri date right now.</b>');
+        }
+    });
+
+    bot.onText(/^\\/(gtoh|htog)(?:@[a-zA-Z0-9_]+)?(?:\\s+([\\d-]+))?$/i, async (msg, match) => {
+        const mode = match[1].toLowerCase();
+        const dateStr = (match[2] || '').trim();
+        if (!/^\\d{1,2}-\\d{1,2}-\\d{4}$/.test(dateStr)) {
+            const ex = mode === 'gtoh' ? '/gtoh 21-12-2026' : '/htog 01-09-1448';
+            return bot.sendMessage(msg.chat.id, \`📅 <b>DATE CONVERTER</b>\\n› <b>Usage:</b> <code>\${ex}</code> (DD-MM-YYYY)\`, {
+                parse_mode: 'HTML',
+                reply_to_message_id: msg.message_id
+            });
+        }
+        const wait = await bot.sendMessage(msg.chat.id, '🔄 <i>Converting date...</i>', {
+            parse_mode: 'HTML',
+            reply_to_message_id: msg.message_id
+        });
+        try {
+            const ep = mode === 'gtoh' ? 'gToH' : 'hToG';
+            const res = await http.get(\`https://api.aladhan.com/v1/\${ep}/\${encodeURIComponent(dateStr)}\`, { timeout: 25000 });
+            const d = res.data?.data;
+            const h = d?.hijri;
+            const g = d?.gregorian;
+            const out =
+                \`🔄 <b>DATE CONVERSION RESULT</b>\\n\\n\` +
+                \`<blockquote>📅 <b>Gregorian:</b> <code>\${escapeHtml(g.weekday?.en || '')}, \${escapeHtml(g.day)} \${escapeHtml(g.month?.en || '')} \${escapeHtml(g.year)}</code>\\n\` +
+                \`🕌 <b>Hijri:</b> <code>\${escapeHtml(h.day)} \${escapeHtml(h.month?.en || '')} \${escapeHtml(h.year)} AH</code> (\${escapeHtml(h.month?.ar || '')})</blockquote>\\n\\n\` +
+                \`<i>AlAdhan API • \${getFooter(bot)}</i>\`;
+            await safeEdit(bot, msg.chat.id, wait.message_id, out);
+        } catch {
+            await safeEdit(bot, msg.chat.id, wait.message_id, '❌ <b>Invalid date.</b> Use <code>DD-MM-YYYY</code> format.');
+        }
+    });
+
+    bot.onText(/^\\/holidays(?:@[a-zA-Z0-9_]+)?$/i, async (msg) => {
+        const wait = await bot.sendMessage(msg.chat.id, '🌙 <i>Fetching upcoming Islamic holiday...</i>', { parse_mode: 'HTML', reply_to_message_id: msg.message_id });
+        try {
+            const text = await buildNextHolidayCard(bot);
+            await safeEdit(bot, msg.chat.id, wait.message_id, text, { reply_markup: hijriTabsKb('next') });
+        } catch {
+            await safeEdit(bot, msg.chat.id, wait.message_id, '❌ <b>Could not fetch Islamic holidays.</b>');
+        }
+    });
+
+    bot.onText(/^\\/islamicmonths(?:@[a-zA-Z0-9_]+)?$/i, async (msg) => {
+        const wait = await bot.sendMessage(msg.chat.id, '📜 <i>Loading 12 Islamic months...</i>', { parse_mode: 'HTML', reply_to_message_id: msg.message_id });
+        try {
+            const text = await buildMonthsCard(bot);
+            await safeEdit(bot, msg.chat.id, wait.message_id, text, { reply_markup: hijriTabsKb('months') });
+        } catch {
+            await safeEdit(bot, msg.chat.id, wait.message_id, '❌ <b>Could not load Islamic months.</b>');
+        }
+    });
+
+    bot.on('callback_query', async (query) => {
+        const data = query.data || '';
+        if (!data.startsWith('hj_') || !query.message) return;
+        const tab = data.slice(3);
+        await bot.answerCallbackQuery(query.id).catch(() => {});
+        try {
+            let text;
+            if (tab === 'today') text = await buildTodayCard(bot);
+            else if (tab === 'next') text = await buildNextHolidayCard(bot);
+            else if (tab === 'months') text = await buildMonthsCard(bot);
+            else if (tab === 'special') text = await buildSpecialDaysCard(bot);
+            if (text) await safeEdit(bot, query.message.chat.id, query.message.message_id, text, { reply_markup: hijriTabsKb(tab) });
+        } catch {}
+    });
+};
+`
+    },
+    {
+        id: 'quran',
+        name: 'Al-Quran Studio (Arabic, Bangla & Audio)',
+        category: 'Islamic',
+        icon: 'book-open',
+        commands: ['quran', 'ayah', 'surah'],
+        author: 'SuperBotTG Official',
+        verified: true,
+        description: 'Read any Quran Ayah or Surah in Uthmani Arabic, Bangla & English with 1-tap Mishary Alafasy Tilawat Audio, Random Ayah & Search via AlQuran Cloud (AlAdhan Network).',
+        code: `const { http, escapeHtml, getFooter, truncate, safeEdit } = require('../core/cmdHelper');
+
+let surahListCache = null;
+
+async function getSurahList() {
+    if (Array.isArray(surahListCache) && surahListCache.length === 114) return surahListCache;
+    const res = await http.get('https://api.alquran.cloud/v1/surah', { timeout: 25000 });
+    if (Array.isArray(res.data?.data)) {
+        surahListCache = res.data.data;
+        return surahListCache;
+    }
+    throw new Error('Surah list unavailable');
+}
+
+async function fetchAyahView(ref, bot) {
+    const url = \`https://api.alquran.cloud/v1/ayah/\${encodeURIComponent(ref)}/editions/quran-uthmani,bn.bengali,en.asad,ar.alafasy\`;
+    const res = await http.get(url, { timeout: 30000 });
+    const eds = res.data?.data;
+    if (!Array.isArray(eds) || eds.length < 3) throw new Error('Ayah not found');
+
+    const [ar, bn, en, audio] = eds;
+    const absNum = Number(ar.number);
+    const surah = ar.surah || {};
+    const prev = absNum > 1 ? absNum - 1 : 6236;
+    const next = absNum < 6236 ? absNum + 1 : 1;
+
+    const text =
+        \`📖 <b>AL-QURAN — \${escapeHtml(surah.englishName || '')} (\${surah.number}:\${ar.numberInSurah})</b>\\n\` +
+        \`<i>\${escapeHtml(surah.name || '')} • \${escapeHtml(surah.revelationType || '')} • Juz \${ar.juz || '-'}</i>\\n\\n\` +
+        \`<blockquote><b>\${escapeHtml(ar.text)}</b>\\n\\n\` +
+        \`🇧🇩 <b>বাংলা:</b> \${escapeHtml(truncate(bn.text, 900))}\\n\\n\` +
+        \`🌐 <b>English:</b> <i>\${escapeHtml(truncate(en.text, 900))}</i></blockquote>\\n\\n\` +
+        \`<i>AlQuran Cloud (AlAdhan Network) • \${getFooter(bot)}</i>\`;
+
+    const kb = [
+        [
+            { text: '◀ Prev', callback_data: \`qr_a_\${prev}\` },
+            { text: '🎲 Random', callback_data: 'qr_rand' },
+            { text: 'Next ▶', callback_data: \`qr_a_\${next}\` }
+        ]
+    ];
+    if (audio?.audio) {
+        kb.unshift([{ text: '🎧 Play Tilawat (Alafasy)', callback_data: \`qr_aud_\${absNum}\` }]);
+    }
+    return { text, reply_markup: { inline_keyboard: kb }, audioUrl: audio?.audio || '', title: \`\${surah.englishName || 'Quran'} \${surah.number}:\${ar.numberInSurah}\` };
+}
+
+function renderSurahIndex(list, page, bot) {
+    const perPage = 15;
+    const totalPages = Math.ceil(list.length / perPage);
+    const p = Math.max(0, Math.min(page, totalPages - 1));
+    const slice = list.slice(p * perPage, (p + 1) * perPage);
+
+    const rows = slice.map(s =>
+        \`<b>\${s.number}.</b> \${escapeHtml(s.englishName)} (\${escapeHtml(s.name)}) · <code>\${s.numberOfAyahs} Ayahs</code>\`
+    ).join('\\n');
+
+    const text =
+        \`📚 <b>AL-QURAN — 114 SURAHS</b> (Page \${p + 1}/\${totalPages})\\n\` +
+        \`<i>Read any Surah: <code>/surah 1</code> or Ayah: <code>/quran 2:255</code></i>\\n\\n\` +
+        \`<blockquote>\${rows}</blockquote>\\n\\n\` +
+        \`<i>AlQuran Cloud • \${getFooter(bot)}</i>\`;
+
+    const nav = [];
+    if (p > 0) nav.push({ text: '◀ Prev', callback_data: \`qr_sp_\${p - 1}\` });
+    nav.push({ text: \`📄 \${p + 1}/\${totalPages}\`, callback_data: 'qr_noop' });
+    if (p < totalPages - 1) nav.push({ text: 'Next ▶', callback_data: \`qr_sp_\${p + 1}\` });
+
+    return { text, reply_markup: { inline_keyboard: [nav] } };
+}
+
+module.exports = (bot) => {
+    bot.onText(/^\\/(quran|ayah)(?:@[a-zA-Z0-9_]+)?(?:\\s+(.+))?$/i, async (msg, match) => {
+        const chatId = msg.chat.id;
+        const arg = (match[2] || '').trim();
+
+        const wait = await bot.sendMessage(chatId, '📖 <i>Fetching from Al-Quran Cloud...</i>', {
+            parse_mode: 'HTML',
+            reply_to_message_id: msg.message_id
+        });
+
+        try {
+            if (/^search\\s+/i.test(arg)) {
+                const kw = arg.replace(/^search\\s+/i, '').trim();
+                const res = await http.get(\`https://api.alquran.cloud/v1/search/\${encodeURIComponent(kw)}/all/en.asad\`, { timeout: 25000 });
+                const matches = (res.data?.data?.matches || []).slice(0, 6);
+                if (!matches.length) return safeEdit(bot, chatId, wait.message_id, \`❌ No Quran matches found for <code>\${escapeHtml(kw)}</code>.\`);
+                const rows = matches.map(m =>
+                    \`<b>\${escapeHtml(m.surah?.englishName || '')} (\${m.surah?.number}:\${m.numberInSurah})</b>\\n<i>\${escapeHtml(truncate(m.text, 180))}</i>\`
+                ).join('\\n\\n');
+                return safeEdit(bot, chatId, wait.message_id, \`🔍 <b>QURAN SEARCH: "\${escapeHtml(kw)}"</b> (\${res.data.data.count} matches)\\n\\n<blockquote>\${rows}</blockquote>\\n\\n<i>Open any verse: <code>/quran 2:255</code></i>\`);
+            }
+
+            const ref = (!arg || arg.toLowerCase() === 'random')
+                ? String(Math.floor(Math.random() * 6236) + 1)
+                : arg;
+            const view = await fetchAyahView(ref, bot);
+            await safeEdit(bot, chatId, wait.message_id, view.text, { reply_markup: view.reply_markup });
+        } catch {
+            await safeEdit(bot, chatId, wait.message_id, '❌ <b>Ayah not found.</b>\\n<i>Examples: <code>/quran 2:255</code>, <code>/quran random</code>, or <code>/quran search mercy</code></i>');
+        }
+    });
+
+    bot.onText(/^\\/surah(?:@[a-zA-Z0-9_]+)?(?:\\s+(\\d+))?$/i, async (msg, match) => {
+        const chatId = msg.chat.id;
+        const num = match[1] ? parseInt(match[1], 10) : null;
+
+        const wait = await bot.sendMessage(chatId, '📚 <i>Loading Surah from Al-Quran Cloud...</i>', {
+            parse_mode: 'HTML',
+            reply_to_message_id: msg.message_id
+        });
+
+        try {
+            if (!num) {
+                const list = await getSurahList();
+                const view = renderSurahIndex(list, 0, bot);
+                return safeEdit(bot, chatId, wait.message_id, view.text, { reply_markup: view.reply_markup });
+            }
+            if (num < 1 || num > 114) {
+                return safeEdit(bot, chatId, wait.message_id, '⚠️ Enter a Surah number between <code>1</code> and <code>114</code>.');
+            }
+            const res = await http.get(\`https://api.alquran.cloud/v1/surah/\${num}/editions/quran-uthmani,bn.bengali\`, { timeout: 30000 });
+            const [ar, bn] = res.data?.data || [];
+            if (!ar?.ayahs?.length) throw new Error('Surah unavailable');
+
+            const limit = Math.min(ar.ayahs.length, 7);
+            const blocks = [];
+            for (let i = 0; i < limit; i++) {
+                blocks.push(\`<b>[\${num}:\${ar.ayahs[i].numberInSurah}]</b> \${escapeHtml(ar.ayahs[i].text)}\\n🇧🇩 <i>\${escapeHtml(bn.ayahs[i]?.text || '')}</i>\`);
+            }
+            const more = ar.ayahs.length > limit ? \`\\n\\n<i>Showing first \${limit} of \${ar.ayahs.length} Ayahs — read any verse with <code>/quran \${num}:\${limit + 1}</code></i>\` : '';
+            const out =
+                \`📖 <b>SURAH \${escapeHtml(ar.englishName.toUpperCase())} (\${escapeHtml(ar.name)})</b>\\n\` +
+                \`<i>#\${ar.number} • \${escapeHtml(ar.englishNameTranslation)} • \${ar.numberOfAyahs} Ayahs (\${escapeHtml(ar.revelationType)})</i>\\n\\n\` +
+                \`<blockquote>\${truncate(blocks.join('\\n\\n'), 3200)}</blockquote>\${more}\\n\\n\` +
+                \`<i>AlQuran Cloud • \${getFooter(bot)}</i>\`;
+
+            const firstAbs = ar.ayahs[0].number;
+            const kb = {
+                inline_keyboard: [[
+                    { text: '📖 Open Ayah 1 (Full + Audio)', callback_data: \`qr_a_\${firstAbs}\` },
+                    { text: '📚 All 114 Surahs', callback_data: 'qr_sp_0' }
+                ]]
+            };
+            await safeEdit(bot, chatId, wait.message_id, out, { reply_markup: kb });
+        } catch {
+            await safeEdit(bot, chatId, wait.message_id, '❌ <b>Could not load Surah right now.</b>');
+        }
+    });
+
+    bot.on('callback_query', async (query) => {
+        const data = query.data || '';
+        if (!data.startsWith('qr_') || !query.message) return;
+        if (data === 'qr_noop') return bot.answerCallbackQuery(query.id).catch(() => {});
+        const chatId = query.message.chat.id;
+        const msgId = query.message.message_id;
+
+        try {
+            if (data === 'qr_rand' || data.startsWith('qr_a_')) {
+                const ref = data === 'qr_rand' ? String(Math.floor(Math.random() * 6236) + 1) : data.slice(5);
+                await bot.answerCallbackQuery(query.id, { text: 'Loading Ayah...' }).catch(() => {});
+                const view = await fetchAyahView(ref, bot);
+                return safeEdit(bot, chatId, msgId, view.text, { reply_markup: view.reply_markup });
+            }
+            if (data.startsWith('qr_aud_')) {
+                const ref = data.slice(7);
+                await bot.answerCallbackQuery(query.id, { text: '🎧 Sending Mishary Alafasy Tilawat...' }).catch(() => {});
+                const res = await http.get(\`https://api.alquran.cloud/v1/ayah/\${encodeURIComponent(ref)}/ar.alafasy\`, { timeout: 25000 });
+                const d = res.data?.data;
+                if (!d?.audio) return;
+                const audioRes = await http.get(d.audio, { responseType: 'arraybuffer', timeout: 30000 });
+                await bot.sendAudio(chatId, Buffer.from(audioRes.data), {
+                    caption: \`🎧 <b>\${escapeHtml(d.surah?.englishName || 'Al-Quran')} (\${d.surah?.number}:\${d.numberInSurah})</b>\\n<i>Reciter: Mishary Rashid Alafasy</i>\`,
+                    parse_mode: 'HTML',
+                    title: \`\${d.surah?.englishName || 'Quran'} \${d.surah?.number}:\${d.numberInSurah}\`,
+                    performer: 'Mishary Rashid Alafasy'
+                }, { filename: \`ayah_\${ref}.mp3\`, contentType: 'audio/mpeg' });
+                return;
+            }
+            if (data.startsWith('qr_sp_')) {
+                const page = parseInt(data.slice(6), 10) || 0;
+                await bot.answerCallbackQuery(query.id).catch(() => {});
+                const list = await getSurahList();
+                const view = renderSurahIndex(list, page, bot);
+                return safeEdit(bot, chatId, msgId, view.text, { reply_markup: view.reply_markup });
+            }
+        } catch {
+            await bot.answerCallbackQuery(query.id, { text: 'Temporarily unavailable, try again.' }).catch(() => {});
         }
     });
 };

@@ -36,20 +36,25 @@
 | **🎨 Pro White-Blue Dashboard UI** | Executive Workspace Hero Banner (`Open in Telegram ↗`), **`Ctrl+K` Global Quick Command Palette**, Theme Accent Switcher (`Royal Blue` / `Ocean Sky` / `Indigo Pro`), Commands Filter Pills (`All` / `Enabled` / `Disabled`), and 1-click Copy Hash & Share Link in File Store Manager — zero lag on Mobile & PC. |
 | **🗄️ Smart File Store Button Wizard** | Send `/file` or `/store` to open an interactive category & **⚡ Auto-Detect** button wizard (`Document`, `Video`, `Photo`, `Audio/Voice`, `GIF/Sticker`), batch/album staging queue, **`📝 Add / Edit Note`** button, **`✅ Done & Save`**, **`🔍 Find by Hash`**, and filtered `/myfiles` cards. |
 | **📩 Custom Command Request System** | Users request tailored custom commands right from the Marketplace — triggers an **instant Telegram alert to Admin `OWNER_ID`** + live **Superadmin Request Inbox** with status tracking, Admin replies (notifies requester on Telegram), and **1-click Code in Studio**. |
-| **🏪 Plugin & Bot Marketplace** | 1-click install/disable **8 live-verified Official Plugins**, publish/install **Community Command Packs**, and showcase hosted bots in the **Community Bot Directory** with live online status & Featured badges. |
+| **🏪 Plugin & Bot Marketplace** | 1-click install/disable **13 live-verified Official Plugins** (including the full **AlAdhan & Al-Quran Islamic Suite**), publish/install **Community Command Packs**, and showcase hosted bots in the **Community Bot Directory** with live online status & Featured badges. |
 | **💻 Web Code Studio (Superadmin IDE)** | Browse, create, edit, delete, and live hot-reload `commands/*.js` directly in the browser with `vm.Script` syntax diagnostics & zero downtime. |
 | **🖥️ Pterodactyl-Style Live Console** | TrueColor ANSI `stdout`/`stderr` log streaming, live HTTP request monitor, real-time CPU/RAM/Uptime telemetry cards, and an interactive `container@superbottg:~$` terminal bar. |
 | **🤖 Native Bot `/` Menu & Modern Telemetry** | Auto-syncs Telegram's native bottom-left `/` Command Menu on boot (`setMyCommands`), interactive `<blockquote>` `/stats` & `/ping` monitor tabs (`Overview` / `Hardware` / `Bot Info`), and paginated `/help`. |
 
 ---
 
-## 🧩 Official 1-Click Marketplace Plugins (Live-Verified)
+## 🧩 Official 1-Click Marketplace Plugins (13 Live-Verified)
 
 Every external API used by Official Plugins is verified live (or runs 100% natively offline):
 
 | Plugin | Commands | Description |
 | :--- | :--- | :--- |
-| **BD Prayer Times & Hijri** | `/prayer`, `/namaz` | Daily Fajr–Isha prayer timings & Hijri date for Dhaka or any city (AlAdhan API) |
+| **Prayer Times & Next Namaz** | `/prayer`, `/namaz`, `/nextprayer` | Daily Imsak/Sehri, Fajr–Isha prayer times, Hijri date & exact Next Prayer lookup (AlAdhan API) |
+| **Monthly Prayer & Ramadan Calendar** | `/prayermonth`, `/ramadan` | Paginated monthly Sehri, Fajr, Dhuhr, Asr, Iftar & Isha timetable for any city (AlAdhan Calendar API) |
+| **Qibla Direction & Live Compass** | `/qibla` | Exact Qibla angle, Kaaba distance & official live PNG Compass for any city/coordinates (AlAdhan Qibla API) |
+| **99 Names of Allah (Asma Al-Husna)** | `/asma`, `/99names` | Interactive 99 Names viewer with Arabic, Transliteration, Meanings, Random & Search (AlAdhan API) |
+| **Hijri Calendar, Converter & Holidays** | `/hijri`, `/gtoh`, `/htog`, `/holidays`, `/islamicmonths` | Live Hijri date, Gregorian ⇄ Hijri converter, Next Holiday, Special Days & 12 Islamic Months (AlAdhan API) |
+| **Al-Quran Studio (Arabic, Bangla & Audio)** | `/quran`, `/ayah`, `/surah` | Read any Ayah/Surah in Arabic, বাংলা & English + 1-tap Mishary Alafasy Tilawat Audio & Search (AlQuran Cloud) |
 | **Live Crypto Tracker** | `/crypto`, `/btc` | Real-time BTC, ETH, TON, SOL, BNB & USDT prices in **USD & BDT** (CoinGecko) |
 | **Currency FX Converter** | `/rate`, `/fx` | Live global currency conversion (USD, BDT, EUR, GBP, SAR, INR — ExchangeRate API) |
 | **Tech & Dev News** | `/technews`, `/hn` | Top trending developer & startup stories from HackerNews |
