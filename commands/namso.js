@@ -1,12 +1,12 @@
 module.exports = (bot) => {
     // কমান্ড: /namso <BIN|MM|YY|CVV> <Amount>
-    bot.onText(/\/namso\s+(.+)/, async (msg, match) => {
+    bot.onText(/^\/namso(?:@[a-zA-Z0-9_]+)?\s+(.+)$/i, async (msg, match) => {
         const chatId = msg.chat.id;
         
         // ইনপুট থেকে BIN এবং Amount আলাদা করা
-        let args = match[1].trim().split(' ');
+        let args = match[1].trim().split(/\s+/);
         let inputFormat = args[0]; // যেমন: 453590|12|2028|rnd
-        let amount = args[1] ? parseInt(args[1]) : 10; 
+        let amount = parseInt(args[1], 10) || 10; 
 
         if (amount > 20) amount = 20;
         if (amount < 1) amount = 1;

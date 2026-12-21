@@ -4,7 +4,7 @@ module.exports = (bot) => {
     // TOOL-X STYLE COMMAND
     // Command: /toolx
     // ==========================================
-    bot.onText(/\/toolx/, (msg) => {
+    bot.onText(/^\/toolx(?:@[a-zA-Z0-9_]+)?$/i, (msg) => {
         const chatId = msg.chat.id;
         sendMainMenu(bot, chatId, msg.message_id);
     });
@@ -13,11 +13,12 @@ module.exports = (bot) => {
     // BUTTON HANDLER (CALLBACK)
     // ==========================================
     bot.on('callback_query', async (query) => {
-        const chatId = query.message.chat.id;
-        const data = query.data;
-        const msgId = query.message.message_id;
+        const data = query.data || '';
+        if (!data.startsWith('tx_') || !query.message) return;
 
-        if (!data.startsWith('tx_')) return;
+        const chatId = query.message.chat.id;
+        const msgId = query.message.message_id;
+        bot.answerCallbackQuery(query.id).catch(() => {});
 
         // 1. Main Menu Categories
         if (data === 'tx_main') {

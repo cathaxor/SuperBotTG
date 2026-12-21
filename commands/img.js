@@ -11,16 +11,15 @@ module.exports = (bot) => {
     // ==========================================
     // 1. COMMAND HANDLER: /img
     // ==========================================
-    bot.onText(/\/img/, async (msg) => {
+    bot.onText(/^\/img(?:@[a-zA-Z0-9_]+)?$/i, async (msg) => {
         const chatId = msg.chat.id;
-// ফাইলের bot.onText এর ঠিক নিচেই এটি বসাবেন:
-const userId = msg.from.id;
-if (!bot.isVipOrAdmin(userId)) {
-    return bot.sendMessage(chatId, "⚠️ <b>Access Denied!</b>\nOnly VIP users can use this command.", { parse_mode: "HTML" });
-}
+        const userId = msg.from.id;
+        if (typeof bot.isVipOrAdmin === 'function' && !bot.isVipOrAdmin(userId)) {
+            return bot.sendMessage(chatId, "⚠️ <b>Access Denied!</b>\nOnly VIP users can use this command.", { parse_mode: "HTML" });
+        }
         
         if (!msg.reply_to_message || !msg.reply_to_message.photo) {
-            return bot.sendMessage(chatId, "❌ এই কমান্ডটি কাজ করতে হলে আপনাকে একটি ছবির (Photo) রিপ্লাইয়ে `/img` লিখতে হবে।");
+            return bot.sendMessage(chatId, "❌ এই কমান্ডটি কাজ করতে হলে আপনাকে একটি ছবির (Photo) রিপ্লাইয়ে <code>/img</code> লিখতে হবে।", { parse_mode: "HTML" });
         }
 
         try {
@@ -43,7 +42,7 @@ if (!bot.isVipOrAdmin(userId)) {
                 }
             };
 
-            bot.sendMessage(chatId, "📸 **Image Tools Menu**\nঅপশন সিলেক্ট করুন:", { parse_mode: "Markdown", ...options });
+            bot.sendMessage(chatId, "📸 <b>Image Tools Menu</b>\nঅপশন সিলেক্ট করুন:", { parse_mode: "HTML", ...options });
 
         } catch (error) {
             console.error(error);
@@ -55,16 +54,15 @@ if (!bot.isVipOrAdmin(userId)) {
     // 2. BUTTON HANDLER
     // ==========================================
     bot.on('callback_query', async (query) => {
+        const data = query.data || '';
+        if (!data.startsWith('img_') || !query.message) return;
         const chatId = query.message.chat.id;
-        const data = query.data;
 
-        if (!data.startsWith('img_')) return;
-
-        bot.answerCallbackQuery(query.id, { text: "Processing... Please wait ⏳" });
+        bot.answerCallbackQuery(query.id, { text: "Processing... Please wait ⏳" }).catch(() => {});
 
         const fileLink = userImages[chatId];
         if (!fileLink) {
-            return bot.sendMessage(chatId, "❌ সেশন এক্সপায়ার হয়ে গেছে। আবার `/img` কমান্ড দিন।");
+            return bot.sendMessage(chatId, "❌ সেশন এক্সপায়ার হয়ে গেছে। আবার <code>/img</code> কমান্ড দিন।", { parse_mode: "HTML" });
         }
 
         try {
@@ -194,7 +192,8 @@ async function processOCR(bot, chatId, url, replyId) {
         bot.sendChatAction(chatId, 'typing');
         const res = await axios.get(url, { timeout: 120000 });
         if (res.data && res.data.text) {
-            await bot.sendMessage(chatId, `📄 **Extracted Text:**\n\n\`${res.data.text}\``, { parse_mode: "Markdown", reply_to_message_id: replyId });
+            const safeTxt = String(res.data.text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').slice(0, 3800);
+            await bot.sendMessage(chatId, `📄 <b>Extracted Text:</b>\n\n<pre>${safeTxt}</pre>`, { parse_mode: "HTML", reply_to_message_id: replyId });
         } else {
             bot.sendMessage(chatId, "❌ টেক্সট পাওয়া যায়নি।", { reply_to_message_id: replyId });
         }

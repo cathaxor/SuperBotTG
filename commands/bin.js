@@ -2,7 +2,7 @@ const axios = require('axios');
 
 module.exports = (bot) => {
     // কমান্ড: /bin <6-8 digit> অথবা /bininfo <6-8 digit>
-    bot.onText(/\/(bin|bininfo)\s+([0-9]{6,8})/, async (msg, match) => {
+    bot.onText(/^\/(bin|bininfo)(?:@[a-zA-Z0-9_]+)?\s+([0-9]{6,8})$/i, async (msg, match) => {
         const chatId = msg.chat.id;
         const binInput = match[2].trim();
 
@@ -71,7 +71,7 @@ module.exports = (bot) => {
     });
 
     // ভুল ফরম্যাটের জন্য ওয়ার্নিং
-    bot.onText(/\/(bin|bininfo)$/, (msg) => {
+    bot.onText(/^\/(bin|bininfo)(?:@[a-zA-Z0-9_]+)?$/i, (msg) => {
         bot.sendMessage(msg.chat.id, "❌ <b>Invalid format!</b>\n<i>Please provide a 6 or 8 digit BIN.</i>\n👉 <b>Example:</b> <code>/bin 453590</code>", { parse_mode: 'HTML' });
     });
 };

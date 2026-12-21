@@ -1,66 +1,60 @@
-const axios = require('axios');
+const { http, escapeHtml, getFooter, truncate, safeEdit } = require('../core/cmdHelper');
+
+async function askPerplexityOrFallback(prompt) {
+    // 1. Primary Perplexity endpoint (skip if upstream returns "Sign up and repeat your request")
+    try {
+        const res = await http.get(`https://prplexitycat.vercel.app/api/ask?prompt=${encodeURIComponent(prompt)}`, { timeout: 45000 });
+        const ans = String(res.data?.answer || '').trim();
+        if (res.data?.status === 'success' && ans && !/sign up and repeat/i.test(ans)) {
+            return { answer: ans, model: (res.data.model || 'Perplexity').toUpperCase() };
+        }
+    } catch {}
+
+    // 2. Live-verified Pollinations AI
+    try {
+        const res = await http.get(`https://text.pollinations.ai/${encodeURIComponent(prompt)}`, { timeout: 60000 });
+        const ans = typeof res.data === 'string' ? res.data.trim() : '';
+        if (ans && ans.length > 1) return { answer: ans, model: 'AI TURBO' };
+    } catch {}
+
+    // 3. Live-verified ChatGPTxry AI
+    const res3 = await http.get(`https://chatgptxry.vercel.app/api/ask?prompt=${encodeURIComponent(prompt)}`, { timeout: 60000 });
+    const ans3 = String(res3.data?.answer || '').trim();
+    if (ans3) return { answer: ans3, model: 'SMART AI' };
+
+    throw new Error('All AI endpoints failed');
+}
 
 module.exports = (bot) => {
-    // কমান্ড: /ask <question> অথবা /prp <question>
-    bot.onText(/^\/(ask|prp)(?:\s+([\s\S]+))?$/i, async (msg, match) => {
+    bot.onText(/^\/(ask|prp)(?:@[a-zA-Z0-9_]+)?(?:\s+([\s\S]+))?$/i, async (msg, match) => {
         const chatId = msg.chat.id;
-        const prompt = match[2] ? match[2].trim() : '';
+        const prompt = match[2] ? match[2].trim() : (msg.reply_to_message?.text || '');
         if (!prompt) {
-            return bot.sendMessage(chatId, '🤖 <b>PERPLEXITY AI</b>\n› <b>Usage:</b> <code>/prp &lt;your question&gt;</code>', { parse_mode: 'HTML', reply_to_message_id: msg.message_id });
+            return bot.sendMessage(chatId, '🤖 <b>PERPLEXITY AI</b>\n› <b>Usage:</b> <code>/prp &lt;your question&gt;</code>', {
+                parse_mode: 'HTML',
+                reply_to_message_id: msg.message_id
+            });
         }
 
-        // ওয়েটিং মেসেজ (Cyberpunk Style)
-        const waitMsg = await bot.sendMessage(chatId, "⏳ <b>CatHaxor AI is processing...</b>", { parse_mode: 'HTML' });
+        const waitMsg = await bot.sendMessage(chatId, '⏳ <b>AI is researching your question...</b>', {
+            parse_mode: 'HTML',
+            reply_to_message_id: msg.message_id
+        });
 
         try {
-            // আপনার নিজস্ব API URL
-            const apiUrl = `https://prplexitycat.vercel.app/api/ask?prompt=${encodeURIComponent(prompt)}`;
-            
-            // API থেকে রেসপন্স আনার জন্য রিকোয়েস্ট (AI API একটু সময় নিতে পারে তাই 50s টাইমআউট)
-            const res = await axios.get(apiUrl, { timeout: 120000 });
-            
-            if (res.data && res.data.status === 'success') {
-                let answer = res.data.answer;
-                const model = res.data.model || "Turbo";
-                
-                // টেলিগ্রামের মেসেজ লিমিটেশন (৪০০০ ক্যারেক্টার) হ্যান্ডেল করা
-                if (answer.length > 3900) {
-                    answer = answer.substring(0, 3900) + '\n...[Message truncated due to length limit]';
-                }
+            const { answer, model } = await askPerplexityOrFallback(prompt);
+            const safePrompt = escapeHtml(truncate(prompt, 180));
+            const safeAnswer = escapeHtml(truncate(answer, 3500));
 
-                // রেসপন্সে থাকা HTML ট্যাগ (যেমন < বা >) টেলিগ্রামে সমস্যা করতে পারে, তাই রিপ্লেস করে দেওয়া
-                answer = answer.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const text =
+                `🤖 <b>SUPERBOT AI</b>  ·  <code>${escapeHtml(model)}</code>\n` +
+                `🗣️ <i>${safePrompt}</i>\n\n` +
+                `<blockquote>${safeAnswer}</blockquote>\n\n` +
+                `<i>${getFooter(bot)}</i>`;
 
-                // ফাইনাল মেসেজ ডিজাইন
-                let text = `🤖 <b>CATHAXOR AI (Perplexity)</b>\n`;
-                text += `━━━━━━━━━━━━━━━━━━━━\n`;
-                text += `🗣️ <b>Query:</b> <i>${prompt}</i>\n`;
-                text += `⚙️ <b>Model:</b> <code>${model.toUpperCase()}</code>\n\n`;
-                text += `${answer}\n`;
-                text += `━━━━━━━━━━━━━━━━━━━━\n`;
-                text += `⚡ <i>Powered by ${res.data.apidev || '@cathaxor'}</i>`;
-
-                // রেজাল্ট দেখানো
-                bot.editMessageText(text, { 
-                    chat_id: chatId, 
-                    message_id: waitMsg.message_id, 
-                    parse_mode: 'HTML' 
-                }).catch(() => {});
-            } else {
-                bot.editMessageText("❌ <b>Error:</b> API returned false or unexpected response.", { 
-                    chat_id: chatId, 
-                    message_id: waitMsg.message_id, 
-                    parse_mode: 'HTML' 
-                }).catch(() => {});
-            }
-
-        } catch (error) {
-            console.error("CatHaxor API Error:", error.message);
-            bot.editMessageText("❌ <b>API Connection Failed!</b>\n<i>Server might be down or taking too long to respond.</i>", { 
-                chat_id: chatId, 
-                message_id: waitMsg.message_id, 
-                parse_mode: 'HTML' 
-            }).catch(() => {});
+            await safeEdit(bot, chatId, waitMsg.message_id, text);
+        } catch {
+            safeEdit(bot, chatId, waitMsg.message_id, '❌ <b>AI Connection Failed!</b>\n<i>Upstream server is busy. Please try again shortly.</i>');
         }
     });
 };

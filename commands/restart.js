@@ -2,12 +2,13 @@ const config = require('../config'); // Config ফাইল থেকে Owner I
 
 module.exports = (bot) => {
     // কমান্ড: /restart বা /reboot
-    bot.onText(/\/(restart|reboot)/, async (msg) => {
+    bot.onText(/^\/(restart|reboot)(?:@[a-zA-Z0-9_]+)?$/i, async (msg) => {
         const chatId = msg.chat.id;
         const userId = msg.from.id;
 
         // 🔒 PERMISSION CHECK (শুধুমাত্র Owner এর জন্য)
-        if (Number(userId) !== config.ownerId) {
+        const isOwner = typeof bot.isOwner === 'function' ? bot.isOwner(userId) : Number(userId) === Number(config.ownerId);
+        if (!isOwner) {
             return bot.sendMessage(chatId, "❌ <b>Access Denied!</b>\n<i>Only the Bot Owner can use this command.</i>", { parse_mode: 'HTML' });
         }
 

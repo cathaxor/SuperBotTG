@@ -1,94 +1,104 @@
-const axios = require('axios');
+const { http, escapeHtml, getFooter, safeEdit, safeDelete, sendPhotoSmart } = require('../core/cmdHelper');
+
+const decodeHtmlEntities = (str = '') =>
+    String(str)
+        .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => {
+            try { return String.fromCodePoint(parseInt(hex, 16)); } catch { return ''; }
+        })
+        .replace(/&#(\d+);/g, (_, dec) => {
+            try { return String.fromCodePoint(parseInt(dec, 10)); } catch { return ''; }
+        })
+        .replace(/&amp;/g, '&')
+        .replace(/&quot;/g, '"')
+        .replace(/&#039;|&apos;/g, "'")
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>');
 
 module.exports = (bot) => {
-    
-    // কমান্ড: /igstalk <username> অথবা /ig <username> অথবা /instagram <username>
-    bot.onText(/^\/(igstalk|ig|instagram)(?:\s+(.+))?/, async (msg, match) => {
+    bot.onText(/^\/(igstalk|ig|instagram)(?:@[a-zA-Z0-9_]+)?(?:\s+(.+))?$/i, async (msg, match) => {
         const chatId = msg.chat.id;
         const messageId = msg.message_id;
-        const username = match[2];
+        const rawUser = match[2] ? match[2].trim() : '';
 
-        // যদি ইউজার কোনো ইউজারনেম না দেয়
-        if (!username) {
-            let text = `⚠️ <b>Missing Username!</b>\n`;
-            text += `👉 <b>Usage:</b> <code>/igstalk &lt;username&gt;</code>\n`;
-            text += `<i>Example: <code>/igstalk abdulla_trzz</code></i>`;
-            
-            return bot.sendMessage(chatId, text, {
-                parse_mode: 'HTML',
-                reply_to_message_id: messageId
-            });
+        if (!rawUser) {
+            return bot.sendMessage(
+                chatId,
+                `📸 <b>INSTAGRAM PROFILE LOOKUP</b>\n› <b>Usage:</b> <code>/igstalk &lt;username&gt;</code>\n› <b>Example:</b> <code>/igstalk abdullah_trzz</code>`,
+                { parse_mode: 'HTML', reply_to_message_id: messageId }
+            );
         }
 
-        // নামের আগে '@' থাকলে রিমুভ করা
-        const cleanUsername = username.replace('@', '').trim();
+        const cleanUsername = rawUser.replace(/^@+/, '').split(/\s+/)[0].replace(/[^a-zA-Z0-9._]/g, '');
+        if (!cleanUsername) {
+            return bot.sendMessage(chatId, '⚠️ <b>Invalid Instagram username.</b>', { parse_mode: 'HTML', reply_to_message_id: messageId });
+        }
 
-        const waitMsg = await bot.sendMessage(chatId, "🕵️‍♂️ <b>Stalking Instagram Target...</b>\n<i>Bypassing Meta servers, please wait...</i>", {
+        const waitMsg = await bot.sendMessage(chatId, `🔍 <i>Fetching Instagram profile @${escapeHtml(cleanUsername)}...</i>`, {
             parse_mode: 'HTML',
             reply_to_message_id: messageId
         });
 
         try {
-            const apiUrl = `https://api.giftedtech.co.ke/api/stalk/igstalk?apikey=gifted&username=${encodeURIComponent(cleanUsername)}`;
-            const response = await axios.get(apiUrl, { timeout: 90000 });
+            const profileUrl = `https://www.instagram.com/${encodeURIComponent(cleanUsername)}/`;
+            const res = await http.get(profileUrl, {
+                timeout: 30000,
+                headers: {
+                    'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
+                    'Accept-Language': 'en-US,en;q=0.9'
+                }
+            });
+            const html = String(res.data || '');
+            const pickMeta = (prop) => {
+                const m = html.match(new RegExp(`<meta[^>]+property=["']${prop}["'][^>]+content=["']([^"']+)["']`, 'i')) ||
+                          html.match(new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+property=["']${prop}["']`, 'i'));
+                return m ? decodeHtmlEntities(m[1]) : '';
+            };
 
-            // API রেসপন্স ভ্যালিডেশন
-            if (!response.data || !response.data.success || !response.data.result) {
-                throw new Error("Target not found or API is down.");
+            const ogTitle = pickMeta('og:title');
+            const ogDesc = pickMeta('og:description');
+            const ogImage = pickMeta('og:image');
+
+            if (!ogDesc || !/Followers/i.test(ogDesc)) {
+                throw new Error('Profile not found or restricted');
             }
 
-            const data = response.data.result;
+            // Parse "684M Followers, 189 Following, 8,686 Posts - ..."
+            const statsMatch = ogDesc.match(/([\d.,]+[KMB]?)\s+Followers,\s+([\d.,]+[KMB]?)\s+Following,\s+([\d.,]+[KMB]?)\s+Posts/i);
+            const followers = statsMatch ? statsMatch[1] : 'N/A';
+            const following = statsMatch ? statsMatch[2] : 'N/A';
+            const posts = statsMatch ? statsMatch[3] : 'N/A';
 
-            // HTML এরর এড়াতে স্পেশাল ক্যারেক্টার ফিল্টার করা
-            const safeName = (data.full_name || "Unknown").replace(/</g, '&lt;').replace(/>/g, '&gt;');
-            const safeBio = (data.description || "No bio available").replace(/</g, '&lt;').replace(/>/g, '&gt;');
-            
-            // প্রাইভেট অ্যাকাউন্ট কিনা চেক করা
-            const isPrivate = data.is_private ? "🔒 Yes (Private Account)" : "🔓 No (Public Account)";
+            // Extract display name from "Display Name (@username) • Instagram photos and videos"
+            let displayName = cleanUsername;
+            const nameMatch = ogTitle.match(/^(.+?)\s*\(@/i);
+            if (nameMatch && nameMatch[1].trim()) displayName = nameMatch[1].trim();
 
-            // সুন্দর ইনফরমেশন কার্ড তৈরি করা
-            let captionText = `📸 <b>INSTAGRAM STALKER OS</b>\n`;
-            captionText += `━━━━━━━━━━━━━━━━━━━━━━\n`;
-            captionText += `👤 <b>Name:</b> ${safeName}\n`;
-            captionText += `🔖 <b>Username:</b> @${data.username}\n`;
-            captionText += `━━━━━━━━━━━━━━━━━━━━━━\n`;
-            captionText += `📊 <b>Total Posts:</b> ${data.posts}\n`;
-            captionText += `👥 <b>Followers:</b> ${data.followers}\n`;
-            captionText += `🫂 <b>Following:</b> ${data.following}\n`;
-            captionText += `━━━━━━━━━━━━━━━━━━━━━━\n`;
-            captionText += `📝 <b>Bio:</b> \n<i>${safeBio}</i>\n`;
-            captionText += `━━━━━━━━━━━━━━━━━━━━━━\n`;
-            captionText += `🔐 <b>Privacy:</b> ${isPrivate}\n`;
-            captionText += `━━━━━━━━━━━━━━━━━━━━━━\n`;
-            captionText += `⚡ <i>Stalked by CatHaxor System</i>`;
+            const captionText =
+                `📸 <b>INSTAGRAM PROFILE</b>  ·  <code>@${escapeHtml(cleanUsername)}</code>\n\n` +
+                `<blockquote>👤 <b>Name:</b> ${escapeHtml(displayName)}\n` +
+                `👥 <b>Followers:</b> <code>${escapeHtml(followers)}</code>\n` +
+                `🫂 <b>Following:</b> <code>${escapeHtml(following)}</code>\n` +
+                `📊 <b>Posts:</b> <code>${escapeHtml(posts)}</code></blockquote>\n\n` +
+                `<i>${getFooter(bot)}</i>`;
 
-            await bot.editMessageText("📤 <b>Data extracted! Fetching high-res avatar...</b>", {
-                chat_id: chatId,
-                message_id: waitMsg.message_id,
-                parse_mode: "HTML"
-            });
-
-            // টার্গেটের প্রোফাইল পিকচারসহ ইনফো সেন্ড করা
-            await bot.sendPhoto(chatId, data.avatar, {
+            const opts = {
                 caption: captionText,
                 parse_mode: 'HTML',
                 reply_to_message_id: messageId,
-                reply_markup: {
-                    inline_keyboard: [[{ text: '👨‍💻 CATHAXOR DEV', url: 'https://t.me/cathaxor' }]]
-                }
-            });
+                reply_markup: { inline_keyboard: [[{ text: '📸 Open on Instagram ↗', url: profileUrl }]] }
+            };
 
-            // সাকসেস হলে ওয়েটিং মেসেজটি ডিলিট করে দেওয়া
-            await bot.deleteMessage(chatId, waitMsg.message_id).catch(() => {});
+            if (ogImage && /^https?:\/\//i.test(ogImage)) {
+                try {
+                    await sendPhotoSmart(bot, chatId, ogImage, opts);
+                    safeDelete(bot, chatId, waitMsg.message_id);
+                    return;
+                } catch {}
+            }
 
-        } catch (error) {
-            console.error("IG Stalk Error:", error.message);
-            // এরর হলে ইউজারকে জানানো
-            await bot.editMessageText("❌ <b>Stalking Failed!</b>\n<i>User not found, account is suspended, or API is busy.</i>", {
-                chat_id: chatId,
-                message_id: waitMsg.message_id,
-                parse_mode: 'HTML'
-            }).catch(() => {});
+            await safeEdit(bot, chatId, waitMsg.message_id, captionText, { reply_markup: opts.reply_markup });
+        } catch {
+            safeEdit(bot, chatId, waitMsg.message_id, `❌ <b>Profile Not Found!</b>\n<i>Instagram user <code>@${escapeHtml(cleanUsername)}</code> does not exist or is temporarily rate-limited.</i>`);
         }
     });
 };

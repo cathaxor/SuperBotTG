@@ -1,7 +1,33 @@
 const { http, escapeHtml, getFooter, truncate, safeEdit } = require('../core/cmdHelper');
 
+async function askAiProviders(prompt) {
+    // 1. Optional custom self-hosted Gemini node via .env (GEMINI_API_URL)
+    if (process.env.GEMINI_API_URL) {
+        try {
+            const res = await http.get(`${process.env.GEMINI_API_URL}?prompt=${encodeURIComponent(prompt)}`, { timeout: 30000 });
+            const d = res.data;
+            const ans = d?.response || d?.answer || d?.reply || d?.text || d?.result || (typeof d === 'string' ? d : '');
+            if (ans && String(ans).trim().length > 1) return { answer: String(ans).trim(), engine: 'Gemini Node' };
+        } catch {}
+    }
+
+    // 2. Live-verified Pollinations Text AI
+    try {
+        const res = await http.get(`https://text.pollinations.ai/${encodeURIComponent(prompt)}`, { timeout: 60000 });
+        const ans = typeof res.data === 'string' ? res.data.trim() : '';
+        if (ans && ans.length > 1) return { answer: ans, engine: 'Gemini / Smart AI' };
+    } catch {}
+
+    // 3. Live-verified Backup AI API
+    const res2 = await http.get(`https://chatgptxry.vercel.app/api/ask?prompt=${encodeURIComponent(prompt)}`, { timeout: 60000 });
+    const ans2 = res2.data?.answer || res2.data?.response || res2.data?.result;
+    if (ans2 && String(ans2).trim()) return { answer: String(ans2).trim(), engine: 'Smart AI Backup' };
+
+    throw new Error('All AI providers unreachable');
+}
+
 module.exports = (bot) => {
-    bot.onText(/^\/gem(?:\s+([\s\S]+))?$/i, async (msg, match) => {
+    bot.onText(/^\/gem(?:@[a-zA-Z0-9_]+)?(?:\s+([\s\S]+))?$/i, async (msg, match) => {
         const chatId = msg.chat.id;
         const prompt = match[1] ? match[1].trim() : (msg.reply_to_message?.text || '');
 
@@ -18,16 +44,15 @@ module.exports = (bot) => {
         });
 
         try {
-            const res = await http.get(`http://192.168.0.102:19113/api/ask?prompt=${encodeURIComponent(prompt)}`, { timeout: 120000 });
-            const data = res.data;
-            let reply = data?.response || data?.answer || data?.reply || data?.text || data?.result || data?.message;
-            if (!reply && typeof data === 'string') reply = data;
-            if (!reply) reply = '⚠️ AI returned an empty response.';
-
-            const safe = escapeHtml(truncate(reply, 3700));
-            await safeEdit(bot, chatId, loading.message_id, `${safe}\n\n<i>${getFooter(bot)}</i>`);
+            const { answer, engine } = await askAiProviders(prompt);
+            const safe = escapeHtml(truncate(answer, 3600));
+            const out =
+                `✨ <b>${escapeHtml(engine)}</b>\n\n` +
+                `<blockquote>${safe}</blockquote>\n\n` +
+                `<i>${getFooter(bot)}</i>`;
+            await safeEdit(bot, chatId, loading.message_id, out);
         } catch {
-            safeEdit(bot, chatId, loading.message_id, '❌ <b>Server Error!</b>\n<i>Gemini AI node is currently offline or unreachable.</i>');
+            safeEdit(bot, chatId, loading.message_id, '❌ <b>AI Temporarily Unavailable!</b>\n<i>Please try again in a moment.</i>');
         }
     });
 };

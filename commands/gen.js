@@ -1,12 +1,12 @@
 const axios = require('axios');
 
 module.exports = (bot) => {
-    bot.onText(/\/(gen|ccgen)\s+(.+)/, async (msg, match) => {
+    bot.onText(/^\/(gen|ccgen)(?:@[a-zA-Z0-9_]+)?\s+(.+)$/i, async (msg, match) => {
         const chatId = msg.chat.id;
         
-        let args = match[2].trim().split(' ');
+        let args = match[2].trim().split(/\s+/);
         let binInput = args[0].replace(/\s/g, ''); 
-        let amount = args[1] ? parseInt(args[1]) : 10; 
+        let amount = parseInt(args[1], 10) || 10; 
 
         if (amount > 20) amount = 20;
         if (amount < 1) amount = 1;
