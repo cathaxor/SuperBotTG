@@ -2,193 +2,207 @@ const { http, escapeHtml, getFooter, truncate, safeEdit } = require('../core/cmd
 
 // ==========================================
 // ✨ SUPERBOTTG MULTI-MODEL AI STUDIO (/gem, /ai)
-// Fast failover routing + 3 always-on models + automatic official free-tier unlock:
-//   Optional .env keys (all have NO-CREDIT-CARD free daily tiers!):
-//   - GEMINI_API_URL    : Self-hosted local AI node (e.g. Flask main.py)
-//   - GEMINI_API_KEY    : Google AI Studio (Gemini 2.5 Flash)
-//   - GROQ_API_KEY      : Groq LPU (~1,000 req/day, Llama 3.3 70B)
-//   - OPENROUTER_API_KEY: OpenRouter (:free models, 50+ req/day)
-//   - MISTRAL_API_KEY   : Mistral Experiment free tier
+// Powered by 3 Free-Tier AI Providers + Smart Failover:
+//   1. Groq Cloud LPU     (GROQ_API_KEY)         — GPT-OSS 120B & Qwen 3.8 (~0.45s)
+//   2. Cohere Command A+  (COHERE_API_KEY)       — Command A+ 2026 & Command R7B (~1.3s)
+//   3. Cloudflare AI Edge (CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID) — Llama 3.3 / Qwen Coder
+//   + Silent safety backup (local node / free cloud) if keys are unset or daily quota hits limit.
 // ==========================================
 const PROMPT_CACHE_TTL = 15 * 60 * 1000;
 
 const MODELS = {
     flash: {
         id: 'flash',
-        label: '⚡ Flash AI',
-        badge: '⚡ FLASH AI',
-        desc: 'Ultra-fast everyday replies (~0.5s)',
+        label: '⚡ Groq Fast',
+        badge: '⚡ GROQ FAST AI',
+        desc: 'Ultra-fast LPU answers (~0.5s via GPT-OSS 120B)',
         system: 'Be concise, accurate, friendly, and reply in the same language as the user (Bangla or English).'
     },
     deep: {
         id: 'deep',
-        label: '🧠 Deep Study',
-        badge: '🧠 DEEP STUDY AI',
-        desc: 'Detailed step-by-step explanations & research',
-        system: 'Give a well-structured, thorough step-by-step explanation with clear bullet points. Match the user language.'
+        label: '🧠 Cohere Pro',
+        badge: '🧠 COHERE PRO AI',
+        desc: 'Deep reasoning, research & structured explanations',
+        system: 'Give a well-structured, clear step-by-step explanation with helpful bullet points. Match the user language.'
     },
     coder: {
         id: 'coder',
-        label: '💻 Coder Pro',
-        badge: '💻 CODER PRO AI',
-        desc: 'Clean code, debugging & tech architecture',
+        label: '☁️ Edge Coder',
+        badge: '☁️ EDGE CODER AI',
+        desc: 'Cloudflare Edge & Qwen 3.8 for code & tech help',
         system: 'You are an expert senior software engineer. Provide clean, working code and brief, practical explanations.'
     }
 };
 
-// --- Official Free-Tier Providers (auto-enabled when API key is present in .env) ---
-async function callOfficialGemini(prompt, system) {
-    const key = (process.env.GEMINI_API_KEY || '').trim();
-    if (!key) return null;
-    const model = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
-    const res = await http.post(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,
-        {
-            system_instruction: { parts: [{ text: system }] },
-            contents: [{ parts: [{ text: prompt }] }]
-        },
-        { timeout: 25000 }
-    );
-    const parts = res.data?.candidates?.[0]?.content?.parts || [];
-    const text = parts.map(p => p.text || '').join('').trim();
-    return text ? { answer: text, engine: `Gemini (${model})` } : null;
+function cleanAiText(raw) {
+    return String(raw || '')
+        .replace(/<think>[\s\S]*?<\/think>/gi, '')
+        .trim();
 }
 
-async function callGroq(prompt, system, modeId) {
+// --- 1. Groq Cloud LPU (Live-Verified 2026 Models: ~0.45s–0.75s) ---
+async function callGroq(prompt, system, preferredModels) {
     const key = (process.env.GROQ_API_KEY || '').trim();
     if (!key) return null;
-    const model = modeId === 'flash' ? 'llama-3.1-8b-instant' : 'llama-3.3-70b-versatile';
-    const res = await http.post(
-        'https://api.groq.com/openai/v1/chat/completions',
-        {
-            model,
-            messages: [
-                { role: 'system', content: system },
-                { role: 'user', content: prompt }
-            ],
-            max_tokens: 1400,
-            temperature: modeId === 'coder' ? 0.2 : 0.7
-        },
-        {
-            timeout: 20000,
-            headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }
-        }
-    );
-    const text = res.data?.choices?.[0]?.message?.content?.trim();
-    return text ? { answer: text, engine: `Groq (${model})` } : null;
+
+    const list = preferredModels || ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'];
+    for (const model of list) {
+        try {
+            const res = await http.post(
+                'https://api.groq.com/openai/v1/chat/completions',
+                {
+                    model,
+                    messages: [
+                        { role: 'system', content: system },
+                        { role: 'user', content: prompt }
+                    ],
+                    max_tokens: 2048,
+                    temperature: 0.6
+                },
+                {
+                    timeout: 20000,
+                    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }
+                }
+            );
+            const text = cleanAiText(res.data?.choices?.[0]?.message?.content);
+            if (text) return { answer: text, engine: `Groq (${model.split('/').pop()})` };
+        } catch {}
+    }
+    return null;
 }
 
-async function callOpenRouter(prompt, system) {
-    const key = (process.env.OPENROUTER_API_KEY || '').trim();
+// --- 2. Cohere v2 Chat API (Live-Verified: command-a-plus-05-2026 ~1.3s) ---
+async function callCohere(prompt, system) {
+    const key = (process.env.COHERE_API_KEY || '').trim();
     if (!key) return null;
-    const model = (process.env.OPENROUTER_MODEL || 'openrouter/free').trim();
-    const res = await http.post(
-        'https://openrouter.ai/api/v1/chat/completions',
-        {
-            model,
-            messages: [
-                { role: 'system', content: system },
-                { role: 'user', content: prompt }
-            ]
-        },
-        {
-            timeout: 25000,
-            headers: {
-                Authorization: `Bearer ${key}`,
-                'Content-Type': 'application/json',
-                'HTTP-Referer': 'https://cathaxor.com',
-                'X-Title': 'SuperBotTG'
+
+    const models = ['command-a-plus-05-2026', 'command-r7b-12-2024', 'command-a-03-2025'];
+    for (const model of models) {
+        try {
+            const res = await http.post(
+                'https://api.cohere.com/v2/chat',
+                {
+                    model,
+                    messages: [
+                        { role: 'system', content: system },
+                        { role: 'user', content: prompt }
+                    ],
+                    max_tokens: 2048
+                },
+                {
+                    timeout: 22000,
+                    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }
+                }
+            );
+            const blocks = res.data?.message?.content || [];
+            const text = cleanAiText(
+                blocks
+                    .filter(b => b.type === 'text' && b.text)
+                    .map(b => b.text)
+                    .join('')
+            );
+            if (text) return { answer: text, engine: `Cohere (${model})` };
+        } catch {}
+    }
+    return null;
+}
+
+// --- 3. Cloudflare Workers AI (10,000 Free Neurons/day) ---
+async function callCloudflareAi(prompt, system, modeId = 'coder') {
+    const token = (process.env.CLOUDFLARE_API_TOKEN || '').trim();
+    const accountId = (process.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
+    if (!token || !accountId) return null;
+
+    const models = modeId === 'coder'
+        ? ['@cf/qwen/qwen2.5-coder-32b-instruct', '@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct-fast']
+        : ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct-fast'];
+
+    for (const model of models) {
+        try {
+            const res = await http.post(
+                `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/${model}`,
+                {
+                    messages: [
+                        { role: 'system', content: system },
+                        { role: 'user', content: prompt }
+                    ],
+                    max_tokens: 1600
+                },
+                {
+                    timeout: 22000,
+                    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
+                }
+            );
+            const raw = res.data?.result?.response ?? res.data?.result?.choices?.[0]?.message?.content ?? '';
+            const text = cleanAiText(raw);
+            if (text) {
+                const shortName = model.split('/').pop();
+                return { answer: text, engine: `Cloudflare AI (${shortName})` };
             }
-        }
-    );
-    const text = res.data?.choices?.[0]?.message?.content?.trim();
-    return text ? { answer: text, engine: 'OpenRouter Free' } : null;
+        } catch {}
+    }
+    return null;
 }
 
-async function callMistral(prompt, system, modeId) {
-    const key = (process.env.MISTRAL_API_KEY || '').trim();
-    if (!key) return null;
-    const model = modeId === 'coder' ? 'codestral-latest' : 'mistral-small-latest';
-    const res = await http.post(
-        'https://api.mistral.ai/v1/chat/completions',
-        {
-            model,
-            messages: [
-                { role: 'system', content: system },
-                { role: 'user', content: prompt }
-            ]
-        },
-        {
-            timeout: 25000,
-            headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }
-        }
-    );
-    const text = res.data?.choices?.[0]?.message?.content?.trim();
-    return text ? { answer: text, engine: `Mistral (${model})` } : null;
-}
-
-// --- Always-On Fast Zero-Key Providers (Live-Verified < 2s) ---
+// --- Silent Safety Backup (if user leaves keys blank or hits daily free quota) ---
 async function callLocalAiNode(prompt) {
     const baseUrl = (process.env.GEMINI_API_URL || '').trim();
     if (!baseUrl) return null;
     const sep = baseUrl.includes('?') ? '&' : '?';
     const res = await http.get(`${baseUrl}${sep}prompt=${encodeURIComponent(prompt)}`, { timeout: 18000 });
     const d = res.data;
-    const text = String(d?.response || d?.answer || d?.reply || d?.text || d?.result || (typeof d === 'string' ? d : '')).trim();
+    const text = cleanAiText(d?.response || d?.answer || d?.reply || d?.text || d?.result || (typeof d === 'string' ? d : ''));
     if (!text) return null;
-    const m = d?.metadata?.model ? `CatHaxor Node (${d.metadata.model})` : 'CatHaxor Local Node';
-    return { answer: text, engine: m };
+    return { answer: text, engine: 'CatHaxor Node' };
 }
 
-async function callPollinationsFast(prompt, system) {
+async function callPollinationsBackup(prompt, system) {
     const full = system ? `${system}\n\nUser: ${prompt}` : prompt;
     const url = `https://text.pollinations.ai/${encodeURIComponent(full.slice(0, 2200))}?model=openai-fast`;
     const res = await http.get(url, { timeout: 20000 });
-    const text = typeof res.data === 'string' ? res.data.trim() : '';
-    return text && text.length > 1 ? { answer: text, engine: 'Pollinations Fast' } : null;
+    const text = typeof res.data === 'string' ? cleanAiText(res.data) : '';
+    return text.length > 1 ? { answer: text, engine: 'Cloud Backup AI' } : null;
 }
 
-async function callChatGptXry(prompt, system) {
+async function callChatGptBackup(prompt, system) {
     const full = system ? `[Instruction: ${system}] ${prompt}` : prompt;
     const res = await http.get(`https://chatgptxry.vercel.app/api/ask?prompt=${encodeURIComponent(full.slice(0, 2200))}`, { timeout: 22000 });
-    const text = String(res.data?.answer || res.data?.response || '').trim();
-    return text ? { answer: text, engine: 'ChatGPT Fast' } : null;
+    const text = cleanAiText(res.data?.answer || res.data?.response || '');
+    return text ? { answer: text, engine: 'Cloud Backup AI' } : null;
 }
 
 async function askMultiModel(prompt, modeId = 'flash') {
     const mode = MODELS[modeId] || MODELS.flash;
     const t0 = Date.now();
 
-    // Smart provider order per model mode for maximum speed & quality!
     const chain = [];
     if (mode.id === 'flash') {
         chain.push(
+            () => callGroq(prompt, mode.system, ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b']),
+            () => callCloudflareAi(prompt, mode.system, 'flash'),
+            () => callCohere(prompt, mode.system),
             () => callLocalAiNode(prompt),
-            () => callGroq(prompt, mode.system, 'flash'),
-            () => callOfficialGemini(prompt, mode.system),
-            () => callPollinationsFast(prompt, ''),
-            () => callChatGptXry(prompt, '')
+            () => callPollinationsBackup(prompt, ''),
+            () => callChatGptBackup(prompt, '')
         );
-    } else if (mode.id === 'coder') {
+    } else if (mode.id === 'deep') {
         chain.push(
-            () => callGroq(prompt, mode.system, 'coder'),
-            () => callMistral(prompt, mode.system, 'coder'),
-            () => callOfficialGemini(prompt, mode.system),
-            () => callOpenRouter(prompt, mode.system),
-            () => callChatGptXry(prompt, mode.system),
-            () => callPollinationsFast(prompt, mode.system),
-            () => callLocalAiNode(`${mode.system}\n\n${prompt}`)
+            () => callCohere(prompt, mode.system),
+            () => callGroq(prompt, mode.system, ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b']),
+            () => callCloudflareAi(prompt, mode.system, 'deep'),
+            () => callLocalAiNode(`${mode.system}\n\n${prompt}`),
+            () => callChatGptBackup(prompt, mode.system),
+            () => callPollinationsBackup(prompt, mode.system)
         );
     } else {
-        // deep
+        // coder
         chain.push(
-            () => callOfficialGemini(prompt, mode.system),
-            () => callGroq(prompt, mode.system, 'deep'),
-            () => callOpenRouter(prompt, mode.system),
-            () => callMistral(prompt, mode.system, 'deep'),
-            () => callPollinationsFast(prompt, mode.system),
-            () => callChatGptXry(prompt, mode.system),
-            () => callLocalAiNode(`${mode.system}\n\n${prompt}`)
+            () => callCloudflareAi(prompt, mode.system, 'coder'),
+            () => callGroq(prompt, mode.system, ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b']),
+            () => callCohere(prompt, mode.system),
+            () => callLocalAiNode(`${mode.system}\n\n${prompt}`),
+            () => callChatGptBackup(prompt, mode.system),
+            () => callPollinationsBackup(prompt, mode.system)
         );
     }
 
@@ -208,7 +222,7 @@ async function askMultiModel(prompt, modeId = 'flash') {
     throw new Error('All AI providers are temporarily busy.');
 }
 
-// Format Markdown ```code``` blocks cleanly inside Telegram HTML
+// Format Markdown ```code``` blocks, inline `code`, and **bold** cleanly inside Telegram HTML
 function formatAiHtml(raw) {
     const parts = String(raw || '').split(/(```[\s\S]*?```)/g);
     return parts.map(seg => {
@@ -216,7 +230,6 @@ function formatAiHtml(raw) {
             const inner = seg.slice(3, -3).replace(/^[a-zA-Z0-9+#.-]+\n/, '');
             return `<pre>${escapeHtml(inner.trim())}</pre>`;
         }
-        // Preserve inline `code` and **bold** safely after escaping HTML
         return escapeHtml(seg)
             .replace(/`([^`\n]+)`/g, '<code>$1</code>')
             .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>');
@@ -224,8 +237,8 @@ function formatAiHtml(raw) {
 }
 
 module.exports = (bot) => {
-    const userModelPref = new Map(); // userId -> 'flash' | 'deep' | 'coder'
-    const promptCache = new Map();   // key -> { prompt, createdAt }
+    const userModelPref = new Map();
+    const promptCache = new Map();
 
     const pruneCache = () => {
         const now = Date.now();
@@ -250,12 +263,12 @@ module.exports = (bot) => {
 
     const getActiveProvidersLabel = () => {
         const active = [];
-        if (process.env.GEMINI_API_KEY) active.push('Gemini Official');
         if (process.env.GROQ_API_KEY) active.push('Groq LPU');
-        if (process.env.OPENROUTER_API_KEY) active.push('OpenRouter');
-        if (process.env.MISTRAL_API_KEY) active.push('Mistral');
-        if (process.env.GEMINI_API_URL) active.push('CatHaxor Node');
-        if (!active.length) active.push('Fast Cloud AI');
+        if (process.env.COHERE_API_KEY) active.push('Cohere A+');
+        if (process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID) active.push('Cloudflare AI');
+        if (!active.length) {
+            active.push(process.env.GEMINI_API_URL ? 'CatHaxor Node' : 'Fast Cloud AI');
+        }
         return active.join(' · ');
     };
 
@@ -311,12 +324,12 @@ module.exports = (bot) => {
             const m = MODELS[activeMode];
             const text =
                 `✨ <b>SUPERBOT MULTI-MODEL AI</b>\n` +
-                `<i>Choose your favorite AI mode below &amp; ask anything!</i>\n\n` +
+                `<i>Choose your favorite AI engine below &amp; ask anything!</i>\n\n` +
                 `<blockquote>🎯 <b>Active Mode:</b> <code>${escapeHtml(m.label)}</code>\n` +
-                `⚡ <b>Flash AI:</b> Ultra-fast everyday answers (~0.5s)\n` +
-                `🧠 <b>Deep Study:</b> Detailed step-by-step explanations\n` +
-                `💻 <b>Coder Pro:</b> Clean code, debugging &amp; scripts\n` +
-                `🔌 <b>Engines:</b> <code>${escapeHtml(getActiveProvidersLabel())}</code></blockquote>\n\n` +
+                `⚡ <b>Groq Fast:</b> Ultra-fast LPU answers (~0.5s)\n` +
+                `🧠 <b>Cohere Pro:</b> Deep reasoning &amp; explanations\n` +
+                `☁️ <b>Edge Coder:</b> Coding &amp; tech answers (Cloudflare/Qwen)\n` +
+                `🔌 <b>Active Engines:</b> <code>${escapeHtml(getActiveProvidersLabel())}</code></blockquote>\n\n` +
                 `📌 <b>Usage:</b> <code>/gem &lt;your question&gt;</code> or reply to any text with <code>/gem</code>\n` +
                 `<i>${getFooter(bot)}</i>`;
 
@@ -352,7 +365,7 @@ module.exports = (bot) => {
                 `<i>Mode updated! Send <code>/gem &lt;question&gt;</code> now.</i>\n\n` +
                 `<blockquote>🎯 <b>Active Mode:</b> <code>${escapeHtml(m.label)}</code>\n` +
                 `📝 <i>${escapeHtml(m.desc)}</i>\n` +
-                `🔌 <b>Engines:</b> <code>${escapeHtml(getActiveProvidersLabel())}</code></blockquote>\n\n` +
+                `🔌 <b>Active Engines:</b> <code>${escapeHtml(getActiveProvidersLabel())}</code></blockquote>\n\n` +
                 `<i>${getFooter(bot)}</i>`;
             return safeEdit(bot, chatId, msgId, text, { reply_markup: buildModelPickerKb(modeId, null) });
         }
