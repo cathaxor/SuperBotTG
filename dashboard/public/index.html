@@ -4,12 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#f4f7fc" />
-  <title>SuperBotTG Cloud — Telegram Multi-Bot Platform</title>
+  <title>CatHaxor Bot Cloud — SuperBotTG v4.6 Multi-Bot Platform</title>
+  <link rel="icon" type="image/png" href="/logo.png?v=4.6.0" />
+  <link rel="apple-touch-icon" href="/logo.png?v=4.6.0" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css?v=4.5.0" />
-  <script data-cfasync="false" src="/icons.js?v=4.5.0"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css?v=4.6.0" />
+  <script data-cfasync="false" src="/icons.js?v=4.6.0"></script>
 </head>
 <body>
   <div class="bg-mesh" aria-hidden="true">
@@ -26,197 +28,307 @@
 
   <!-- ================= MODERN SPLIT-SCREEN AUTH & LANDING VIEW ================= -->
   <section id="authView" class="auth-page">
-    <div class="auth-container fade-up">
+    <div class="auth-shell fade-up">
 
-      <!-- Left Hero Showcase -->
-      <div class="auth-hero">
-        <div class="hero-top-badges">
-          <div class="version-chip">
-            <span data-icon="zap" data-ic-class="ic-xs"></span>
-            <span>SuperBotTG v4.5 Pro</span>
+      <!-- Sleek Top Landing Header (Logo + Live Pill + EN / বাংলা Switcher) -->
+      <header class="auth-topbar glass">
+        <div class="auth-brand-row">
+          <img src="/logo.png?v=4.6.0" alt="CatHaxor Bot Cloud Logo" class="brand-logo-img lg" />
+          <div class="min-w-0">
+            <div class="auth-brand-title-row">
+              <span id="authBrandTopTitle" class="auth-brand-name truncate">CatHaxor Bot Cloud</span>
+              <span class="version-chip sm">
+                <span data-icon="zap" data-ic-class="ic-xs"></span>
+                <span>v4.6 Pro</span>
+              </span>
+            </div>
+            <div class="auth-brand-sub truncate" data-i18n="brandTagline">SuperBotTG — Next-Gen Telegram Multi-Bot Platform</div>
           </div>
-          <div class="live-pill">
+        </div>
+
+        <div class="auth-topbar-right">
+          <div class="live-pill hide-sm">
             <span class="pulse-dot"></span>
             <span id="publicOnlineCount">42 Bots Active Now</span>
           </div>
-        </div>
-
-        <h1 class="hero-headline">
-          Build &amp; Run Your Own
-          <span class="grad-text">Telegram SuperBot</span>
-          in Seconds
-        </h1>
-        <p class="hero-sub">
-          Launch unlimited personal Sub-Bots with just your Telegram User ID and Bot Token. Full web control, live console logs, custom commands, auto-downloaders, and AES-256-GCM encryption built in.
-        </p>
-
-        <div class="hero-features">
-          <div class="feat-card glass">
-            <span class="feat-ic cyan"><span data-icon="bot" data-ic-class="ic-md"></span></span>
-            <div>
-              <h4>Unlimited Sub-Bots</h4>
-              <p>Zero license keys. Deploy with Telegram UID + BotFather token.</p>
-            </div>
-          </div>
-          <div class="feat-card glass">
-            <span class="feat-ic green"><span data-icon="shield-check" data-ic-class="ic-md"></span></span>
-            <div>
-              <h4>AES-256-GCM Vault</h4>
-              <p>Tokens are encrypted instantly and never exposed in plaintext.</p>
-            </div>
-          </div>
-          <div class="feat-card glass">
-            <span class="feat-ic indigo"><span data-icon="layers" data-ic-class="ic-md"></span></span>
-            <div>
-              <h4>110+ Smart Commands</h4>
-              <p>Marketplace Plugins, File Store Wizard, Auto-DL &amp; Group Mod.</p>
-            </div>
-          </div>
-          <div class="feat-card glass">
-            <span class="feat-ic amber"><span data-icon="terminal" data-ic-class="ic-md"></span></span>
-            <div>
-              <h4>Live Console &amp; Control</h4>
-              <p>Toggle commands On/Off, custom branding &amp; isolated backups.</p>
-            </div>
+          <div class="lang-switch" role="group" aria-label="Homepage Language">
+            <button type="button" class="lang-btn active" data-lang="en">EN</button>
+            <button type="button" class="lang-btn" data-lang="bn">বাংলা</button>
           </div>
         </div>
+      </header>
 
-        <div class="hero-links">
-          <a href="https://cathaxor.com" target="_blank" rel="noopener" class="social-pill">
-            <span data-icon="globe" data-ic-class="ic-xs"></span>
-            <span>cathaxor.com</span>
-          </a>
-          <a href="https://instagram.com/abdullah_trzz" target="_blank" rel="noopener" class="social-pill">
-            <span data-icon="instagram" data-ic-class="ic-xs"></span>
-            <span>@abdullah_trzz</span>
-          </a>
-          <a href="https://github.com/CATHAXOR/SuperBotTG" target="_blank" rel="noopener" class="social-pill">
-            <span data-icon="github" data-ic-class="ic-xs"></span>
-            <span>Open Source</span>
-          </a>
+      <div class="auth-container">
+
+        <!-- Left Hero Showcase -->
+        <div class="auth-hero">
+          <div class="hero-top-badges">
+            <div class="version-chip">
+              <span data-icon="sparkles" data-ic-class="ic-xs"></span>
+              <span data-i18n="heroEyebrow">SuperBotTG v4.6 Pro · Free Multi-Bot Cloud</span>
+            </div>
+          </div>
+
+          <h1 class="hero-headline" data-i18n-html="heroHeadline">
+            Build, Host &amp; Automate Your
+            <span class="grad-text">Telegram SuperBot</span>
+            in 30 Seconds
+          </h1>
+          <p class="hero-sub" data-i18n="heroSub">
+            Deploy unlimited personal Sub-Bots with just your Telegram User ID and @BotFather Token — zero license keys, zero coding required. Manage 120+ live commands, 17 official marketplace plugins, Multi-Model AI Studio, Islamic suite, auto-downloaders &amp; scheduled channel posts right from one crisp dashboard.
+          </p>
+
+          <!-- Live Platform Numbers Strip -->
+          <div class="hero-metrics">
+            <div class="metric-pill glass">
+              <strong>120+</strong>
+              <span data-i18n="metricCmds">Live Commands</span>
+            </div>
+            <div class="metric-pill glass">
+              <strong>17+</strong>
+              <span data-i18n="metricPlugins">Official Plugins</span>
+            </div>
+            <div class="metric-pill glass">
+              <strong>3 AI</strong>
+              <span data-i18n="metricAi">Groq · Cohere · CF</span>
+            </div>
+            <div class="metric-pill glass">
+              <strong>∞ Free</strong>
+              <span data-i18n="metricBots">Sub-Bots Hosted</span>
+            </div>
+          </div>
+
+          <!-- 6 Rich Feature Showcase Cards -->
+          <div class="hero-features">
+            <div class="feat-card glass">
+              <span class="feat-ic cyan"><span data-icon="bot" data-ic-class="ic-md"></span></span>
+              <div>
+                <h4 data-i18n="feat1Title">Unlimited Personal Sub-Bots</h4>
+                <p data-i18n="feat1Desc">Zero license keys. Just paste your Telegram UID + @BotFather token and go live instantly.</p>
+              </div>
+            </div>
+            <div class="feat-card glass">
+              <span class="feat-ic green"><span data-icon="shield-check" data-ic-class="ic-md"></span></span>
+              <div>
+                <h4 data-i18n="feat2Title">AES-256-GCM Encrypted Vault</h4>
+                <p data-i18n="feat2Desc">Every bot token is encrypted immediately and never exposed in plaintext, logs, or ZIP backups.</p>
+              </div>
+            </div>
+            <div class="feat-card glass">
+              <span class="feat-ic indigo"><span data-icon="layers" data-ic-class="ic-md"></span></span>
+              <div>
+                <h4 data-i18n="feat3Title">120+ Commands &amp; 17 Plugins</h4>
+                <p data-i18n="feat3Desc">Auto-DL (YT/FB/TikTok/Song), Multi-Photo PDF, File Store Wizard, Group Auto-Mod &amp; Quiz Games.</p>
+              </div>
+            </div>
+            <div class="feat-card glass">
+              <span class="feat-ic amber"><span data-icon="sparkles" data-ic-class="ic-md"></span></span>
+              <div>
+                <h4 data-i18n="feat4Title">Multi-Model AI &amp; Islamic Suite</h4>
+                <p data-i18n="feat4Desc">Groq 120B, Cohere A+, Cloudflare AI + AlAdhan Prayer, Qibla Compass, Hijri &amp; Al-Quran Audio.</p>
+              </div>
+            </div>
+            <div class="feat-card glass">
+              <span class="feat-ic cyan"><span data-icon="clock" data-ic-class="ic-md"></span></span>
+              <div>
+                <h4 data-i18n="feat5Title">Scheduled Auto-Post &amp; Broadcast</h4>
+                <p data-i18n="feat5Desc">Automate daily, interval &amp; one-time posts to groups/channels with photos, buttons &amp; auto-pin.</p>
+              </div>
+            </div>
+            <div class="feat-card glass">
+              <span class="feat-ic indigo"><span data-icon="terminal" data-ic-class="ic-md"></span></span>
+              <div>
+                <h4 data-i18n="feat6Title">Live Console &amp; Full Control</h4>
+                <p data-i18n="feat6Desc">Pterodactyl-style ANSI console, custom /commands builder, 1-click backups &amp; hot-reload.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3-Step Quick Launch Strip -->
+          <div class="hero-steps glass">
+            <div class="hs-head" data-i18n="stepsHeading">HOW IT WORKS — 3 SIMPLE STEPS</div>
+            <div class="hs-grid">
+              <div class="hs-item">
+                <span class="hs-num">1</span>
+                <div>
+                  <strong data-i18n="step1Title">Create Free Account</strong>
+                  <span data-i18n="step1Desc">Pick a username &amp; password in 10 seconds.</span>
+                </div>
+              </div>
+              <div class="hs-item">
+                <span class="hs-num">2</span>
+                <div>
+                  <strong data-i18n="step2Title">Add UID &amp; Bot Token</strong>
+                  <span data-i18n="step2Desc">Encrypted with AES-256-GCM automatically.</span>
+                </div>
+              </div>
+              <div class="hs-item">
+                <span class="hs-num">3</span>
+                <div>
+                  <strong data-i18n="step3Title">Customize &amp; Launch</strong>
+                  <span data-i18n="step3Desc">Toggle 120+ commands, plugins &amp; branding live.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-links">
+            <a href="https://cathaxor.com" target="_blank" rel="noopener" class="social-pill">
+              <span data-icon="globe" data-ic-class="ic-xs"></span>
+              <span>cathaxor.com</span>
+            </a>
+            <a href="https://instagram.com/abdullah_trzz" target="_blank" rel="noopener" class="social-pill">
+              <span data-icon="instagram" data-ic-class="ic-xs"></span>
+              <span>@abdullah_trzz</span>
+            </a>
+            <a href="https://github.com/CATHAXOR/SuperBotTG" target="_blank" rel="noopener" class="social-pill">
+              <span data-icon="github" data-ic-class="ic-xs"></span>
+              <span data-i18n="linkOpenSource">Open Source on GitHub</span>
+            </a>
+          </div>
         </div>
+
+        <!-- Right Elevated Auth Card -->
+        <div class="auth-card-wrap">
+          <div class="auth-card glass">
+            <div class="auth-card-head">
+              <div class="logo-badge custom-img">
+                <img src="/logo.png?v=4.6.0" alt="CatHaxor Bot Cloud" class="brand-logo-img" />
+              </div>
+              <div class="min-w-0">
+                <h2 id="authSiteTitle">CatHaxor Bot Cloud</h2>
+                <p class="muted-sm" data-i18n="authSubtitle">Access your personal bot control panel</p>
+              </div>
+            </div>
+
+            <div class="mobile-live-bar">
+              <span class="pulse-dot"></span>
+              <span id="mobileOnlineCount">42 Bots Active Now</span>
+              <span class="sep">&middot;</span>
+              <span data-icon="shield-check" data-ic-class="ic-xs"></span>
+              <span data-i18n="mobileEnc">AES-256 Protected</span>
+            </div>
+
+            <div class="auth-tabs" role="tablist">
+              <button type="button" class="tab-btn active" data-auth-tab="login" role="tab" data-i18n="tabSignIn">Sign In</button>
+              <button type="button" class="tab-btn" data-auth-tab="register" role="tab" data-i18n="tabCreate">Create Account</button>
+            </div>
+
+            <!-- Inline Auth Error / Status Alert (Always visible above mobile keyboard) -->
+            <div id="authAlert" class="auth-alert hidden" role="alert">
+              <span data-icon="alert-circle" data-ic-class="ic-sm"></span>
+              <span id="authAlertText"></span>
+            </div>
+
+            <!-- Login Form -->
+            <form id="loginForm" class="auth-form" novalidate>
+              <div class="field">
+                <label for="loginUser" data-i18n="lblUsername">Username</label>
+                <div class="input-icon-wrap">
+                  <span class="input-ic-slot"><span data-icon="user" data-ic-class="ic-sm"></span></span>
+                  <input type="text" id="loginUser" placeholder="Enter your username" data-i18n-ph="phLoginUser" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required />
+                </div>
+              </div>
+              <div class="field">
+                <label for="loginPass" data-i18n="lblPassword">Password</label>
+                <div class="input-icon-wrap has-right">
+                  <span class="input-ic-slot"><span data-icon="lock" data-ic-class="ic-sm"></span></span>
+                  <input type="password" id="loginPass" placeholder="Enter your password" data-i18n-ph="phLoginPass" autocomplete="current-password" required />
+                  <button type="button" class="pw-toggle" data-toggle-pw="loginPass" aria-label="Toggle Password">
+                    <span data-icon="eye" data-ic-class="ic-sm"></span>
+                  </button>
+                </div>
+              </div>
+              <button type="submit" id="loginSubmitBtn" class="btn btn-primary btn-full btn-lg">
+                <span data-i18n="btnSignIn">Sign In to Dashboard</span>
+                <span data-icon="arrow-right" data-ic-class="ic-sm"></span>
+              </button>
+              <div class="auth-switch-hint">
+                <span data-i18n="noAccountYet">New to CatHaxor Bot Cloud?</span>
+                <button type="button" class="link-btn" data-jump-auth-tab="register" data-i18n="createFreeNow">Create Free Account</button>
+              </div>
+            </form>
+
+            <!-- Register Form (Polished Onboarding Experience!) -->
+            <form id="registerForm" class="auth-form hidden" novalidate>
+              <div id="regPausedNotice" class="error-box hidden" data-i18n="regPaused">
+                Registrations are currently paused by the server administrator.
+              </div>
+
+              <div class="reg-perks-strip">
+                <span><span data-icon="check-circle" data-ic-class="ic-xs"></span><em data-i18n="perk1">Free Forever</em></span>
+                <span><span data-icon="check-circle" data-ic-class="ic-xs"></span><em data-i18n="perk2">Unlimited Sub-Bots</em></span>
+                <span><span data-icon="check-circle" data-ic-class="ic-xs"></span><em data-i18n="perk3">120+ Commands</em></span>
+              </div>
+
+              <div class="field">
+                <div class="label-row">
+                  <label for="regUser" data-i18n="lblChooseUser">Choose Username</label>
+                  <span id="regUserHint" class="field-hint" data-i18n="hintUser">3–24 chars (a-z, 0-9, _)</span>
+                </div>
+                <div class="input-icon-wrap">
+                  <span class="input-ic-slot"><span data-icon="at-sign" data-ic-class="ic-sm"></span></span>
+                  <input type="text" id="regUser" placeholder="e.g. cathaxor_dev" data-i18n-ph="phRegUser" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="3" maxlength="24" required />
+                </div>
+              </div>
+
+              <div class="field">
+                <div class="label-row">
+                  <label for="regPass" data-i18n="lblChoosePass">Choose Password</label>
+                  <span id="pwStrengthLabel" class="field-hint" data-i18n="hintMinPass">Min 6 characters</span>
+                </div>
+                <div class="input-icon-wrap has-right">
+                  <span class="input-ic-slot"><span data-icon="key-round" data-ic-class="ic-sm"></span></span>
+                  <input type="password" id="regPass" placeholder="Create a strong password" data-i18n-ph="phRegPass" autocomplete="new-password" minlength="6" required />
+                  <button type="button" class="pw-toggle" data-toggle-pw="regPass" aria-label="Toggle Password">
+                    <span data-icon="eye" data-ic-class="ic-sm"></span>
+                  </button>
+                </div>
+                <div class="pw-meter" aria-hidden="true"><div id="pwStrengthBar" class="pw-meter-bar"></div></div>
+              </div>
+
+              <div class="field">
+                <div class="label-row">
+                  <label for="regPassConfirm" data-i18n="lblConfirmPass">Confirm Password</label>
+                  <span id="pwMatchLabel" class="field-hint"></span>
+                </div>
+                <div class="input-icon-wrap has-right">
+                  <span class="input-ic-slot"><span data-icon="shield-check" data-ic-class="ic-sm"></span></span>
+                  <input type="password" id="regPassConfirm" placeholder="Re-enter your password" data-i18n-ph="phRegConfirm" autocomplete="new-password" minlength="6" required />
+                  <button type="button" class="pw-toggle" data-toggle-pw="regPassConfirm" aria-label="Toggle Confirm Password">
+                    <span data-icon="eye" data-ic-class="ic-sm"></span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="agreement-box">
+                <label class="checkbox-row">
+                  <input type="checkbox" id="regAgree" required />
+                  <span data-i18n-html="agreementText">
+                    <strong>Security &amp; Cloud Hosting Agreement:</strong>
+                    All Bot Tokens are protected with <b>AES-256-GCM encryption</b> (never exposed in plaintext or leaked). I acknowledge this runs on a <b>self-hosted community cloud server</b>, so brief maintenance or power-related downtime may occasionally occur.
+                  </span>
+                </label>
+              </div>
+
+              <button type="submit" id="regSubmitBtn" class="btn btn-primary btn-full btn-lg">
+                <span data-icon="sparkles" data-ic-class="ic-sm"></span>
+                <span data-i18n="btnCreateAccount">Create Free Account</span>
+              </button>
+              <div class="auth-switch-hint">
+                <span data-i18n="haveAccount">Already have an account?</span>
+                <button type="button" class="link-btn" data-jump-auth-tab="login" data-i18n="signInNow">Sign In</button>
+              </div>
+            </form>
+
+            <div class="auth-foot-note">
+              <span data-icon="shield-check" data-ic-class="ic-xs text-green"></span>
+              <span data-i18n="footSecured">Secured by Cloudflare &amp; AES-256-GCM Encryption</span>
+            </div>
+          </div>
+        </div>
+
       </div>
-
-      <!-- Right Frosted Glass Auth Card -->
-      <div class="auth-card-wrap">
-        <div class="auth-card glass">
-          <div class="auth-card-head">
-            <div class="logo-badge">
-              <span data-icon="zap" data-ic-class="ic-lg"></span>
-            </div>
-            <div class="min-w-0">
-              <h2 id="authSiteTitle">SuperBotTG Cloud</h2>
-              <p class="muted-sm">Access your personal bot control panel</p>
-            </div>
-          </div>
-
-          <div class="mobile-live-bar">
-            <span class="pulse-dot"></span>
-            <span id="mobileOnlineCount">42 Bots Active Now</span>
-            <span class="sep">&middot;</span>
-            <span data-icon="shield-check" data-ic-class="ic-xs"></span>
-            <span>AES-256 Encrypted</span>
-          </div>
-
-          <div class="auth-tabs" role="tablist">
-            <button type="button" class="tab-btn active" data-auth-tab="login" role="tab">Sign In</button>
-            <button type="button" class="tab-btn" data-auth-tab="register" role="tab">Create Account</button>
-          </div>
-
-          <!-- Inline Auth Error / Status Alert (Always visible above mobile keyboard) -->
-          <div id="authAlert" class="auth-alert hidden" role="alert">
-            <span data-icon="alert-circle" data-ic-class="ic-sm"></span>
-            <span id="authAlertText"></span>
-          </div>
-
-          <!-- Login Form -->
-          <form id="loginForm" class="auth-form" novalidate>
-            <div class="field">
-              <label for="loginUser">Username</label>
-              <div class="input-icon-wrap">
-                <span class="input-ic-slot"><span data-icon="user" data-ic-class="ic-sm"></span></span>
-                <input type="text" id="loginUser" placeholder="Enter your username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required />
-              </div>
-            </div>
-            <div class="field">
-              <label for="loginPass">Password</label>
-              <div class="input-icon-wrap has-right">
-                <span class="input-ic-slot"><span data-icon="lock" data-ic-class="ic-sm"></span></span>
-                <input type="password" id="loginPass" placeholder="Enter your password" autocomplete="current-password" required />
-                <button type="button" class="pw-toggle" data-toggle-pw="loginPass" aria-label="Toggle Password">
-                  <span data-icon="eye" data-ic-class="ic-sm"></span>
-                </button>
-              </div>
-            </div>
-            <button type="submit" id="loginSubmitBtn" class="btn btn-primary btn-full btn-lg">
-              <span>Sign In to Dashboard</span>
-              <span data-icon="arrow-right" data-ic-class="ic-sm"></span>
-            </button>
-          </form>
-
-          <!-- Register Form -->
-          <form id="registerForm" class="auth-form hidden" novalidate>
-            <div id="regPausedNotice" class="error-box hidden">
-              Registrations are currently paused by the server administrator.
-            </div>
-            <div class="field">
-              <div class="label-row">
-                <label for="regUser">Choose Username</label>
-                <span class="field-hint">3–24 chars (a-z, 0-9, _)</span>
-              </div>
-              <div class="input-icon-wrap">
-                <span class="input-ic-slot"><span data-icon="at-sign" data-ic-class="ic-sm"></span></span>
-                <input type="text" id="regUser" placeholder="e.g. cathaxor_dev" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="3" maxlength="24" required />
-              </div>
-            </div>
-            <div class="field">
-              <div class="label-row">
-                <label for="regPass">Choose Password</label>
-                <span id="pwStrengthLabel" class="field-hint">Min 6 characters</span>
-              </div>
-              <div class="input-icon-wrap has-right">
-                <span class="input-ic-slot"><span data-icon="key-round" data-ic-class="ic-sm"></span></span>
-                <input type="password" id="regPass" placeholder="Create a strong password" autocomplete="new-password" minlength="6" required />
-                <button type="button" class="pw-toggle" data-toggle-pw="regPass" aria-label="Toggle Password">
-                  <span data-icon="eye" data-ic-class="ic-sm"></span>
-                </button>
-              </div>
-              <div class="pw-meter" aria-hidden="true"><div id="pwStrengthBar" class="pw-meter-bar"></div></div>
-            </div>
-            <div class="field">
-              <label for="regPassConfirm">Confirm Password</label>
-              <div class="input-icon-wrap has-right">
-                <span class="input-ic-slot"><span data-icon="shield-check" data-ic-class="ic-sm"></span></span>
-                <input type="password" id="regPassConfirm" placeholder="Re-enter your password" autocomplete="new-password" minlength="6" required />
-                <button type="button" class="pw-toggle" data-toggle-pw="regPassConfirm" aria-label="Toggle Confirm Password">
-                  <span data-icon="eye" data-ic-class="ic-sm"></span>
-                </button>
-              </div>
-            </div>
-
-            <div class="agreement-box">
-              <label class="checkbox-row">
-                <input type="checkbox" id="regAgree" required />
-                <span>
-                  <strong>Security &amp; Self-Hosted Agreement:</strong>
-                  All Bot Tokens are protected with <b>AES-256-GCM encryption</b> (never exposed in plaintext or shared). I acknowledge this runs on a <b>self-hosted server via Cloudflare Tunnel</b>, so occasional brief downtime may occur due to power outages or maintenance.
-                </span>
-              </label>
-            </div>
-
-            <button type="submit" id="regSubmitBtn" class="btn btn-primary btn-full btn-lg">
-              <span data-icon="sparkles" data-ic-class="ic-sm"></span>
-              <span>Create Free Account</span>
-            </button>
-          </form>
-
-          <div class="auth-foot-note">
-            <span data-icon="lock" data-ic-class="ic-xs"></span>
-            <span>Secured by Cloudflare Tunnel &amp; AES-256-GCM Encryption</span>
-          </div>
-        </div>
-      </div>
-
     </div>
   </section>
 
@@ -228,9 +340,9 @@
     <aside id="sidebar" class="sidebar glass">
       <div class="sidebar-top">
         <div class="brand-mini">
-          <span class="logo-sm"><span data-icon="zap" data-ic-class="ic-md"></span></span>
+          <span class="logo-sm custom-img"><img src="/logo.png?v=4.6.0" alt="CatHaxor Bot Cloud" class="brand-logo-img" /></span>
           <div class="min-w-0">
-            <div id="navSiteTitle" class="brand-name truncate">SuperBotTG</div>
+            <div id="navSiteTitle" class="brand-name truncate">CatHaxor Bot Cloud</div>
             <div id="navUserBadge" class="user-role-pill truncate">USER</div>
           </div>
         </div>
@@ -296,7 +408,7 @@
         </div>
         <div class="enc-badge">
           <span data-icon="lock" data-ic-class="ic-xs"></span>
-          <span>AES-256-GCM • v4.5</span>
+          <span>AES-256-GCM • v4.6</span>
         </div>
         <div class="sidebar-footer-actions">
           <button id="openAccountModalBtn" class="btn btn-ghost btn-sm" title="Change Password">
@@ -1447,6 +1559,6 @@
   <!-- Toast Container -->
   <div id="toastStack" class="toast-stack"></div>
 
-  <script data-cfasync="false" src="/app.js?v=4.5.0"></script>
+  <script data-cfasync="false" src="/app.js?v=4.6.0"></script>
 </body>
 </html>

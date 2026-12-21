@@ -113,7 +113,8 @@
     if (next > 56) next = 51 - Math.floor(Math.random() * 5);
     state.displayActiveBots = next;
 
-    const label = `${next} Bots Active Now`;
+    const isBn = (state.homeLang || 'en') === 'bn';
+    const label = isBn ? `${next}টি বট এখন অ্যাক্টিভ` : `${next} Bots Active Now`;
     if ($('publicOnlineCount')) $('publicOnlineCount').textContent = label;
     if ($('mobileOnlineCount')) $('mobileOnlineCount').textContent = label;
   }
@@ -122,6 +123,191 @@
     updatePublicActiveCounter();
     setInterval(updatePublicActiveCounter, 4500);
   }
+
+  // ==========================================
+  // 🌐 HOMEPAGE EN / বাংলা LANGUAGE SWITCHER (Auth Landing Only)
+  // ==========================================
+  const HOME_I18N = {
+    en: {
+      brandTagline: 'SuperBotTG — Next-Gen Telegram Multi-Bot Platform',
+      heroEyebrow: 'SuperBotTG v4.6 Pro · Free Multi-Bot Cloud',
+      heroHeadline: 'Build, Host &amp; Automate Your <span class="grad-text">Telegram SuperBot</span> in 30 Seconds',
+      heroSub: 'Deploy unlimited personal Sub-Bots with just your Telegram User ID and @BotFather Token — zero license keys, zero coding required. Manage 120+ live commands, 17 official marketplace plugins, Multi-Model AI Studio, Islamic suite, auto-downloaders & scheduled channel posts right from one crisp dashboard.',
+      metricCmds: 'Live Commands',
+      metricPlugins: 'Official Plugins',
+      metricAi: 'Groq · Cohere · CF',
+      metricBots: 'Sub-Bots Hosted',
+      feat1Title: 'Unlimited Personal Sub-Bots',
+      feat1Desc: 'Zero license keys. Just paste your Telegram UID + @BotFather token and go live instantly.',
+      feat2Title: 'AES-256-GCM Encrypted Vault',
+      feat2Desc: 'Every bot token is encrypted immediately and never exposed in plaintext, logs, or ZIP backups.',
+      feat3Title: '120+ Commands & 17 Plugins',
+      feat3Desc: 'Auto-DL (YT/FB/TikTok/Song), Multi-Photo PDF, File Store Wizard, Group Auto-Mod & Quiz Games.',
+      feat4Title: 'Multi-Model AI & Islamic Suite',
+      feat4Desc: 'Groq 120B, Cohere A+, Cloudflare AI + AlAdhan Prayer, Qibla Compass, Hijri & Al-Quran Audio.',
+      feat5Title: 'Scheduled Auto-Post & Broadcast',
+      feat5Desc: 'Automate daily, interval & one-time posts to groups/channels with photos, buttons & auto-pin.',
+      feat6Title: 'Live Console & Full Control',
+      feat6Desc: 'Pterodactyl-style ANSI console, custom /commands builder, 1-click backups & hot-reload.',
+      stepsHeading: 'HOW IT WORKS — 3 SIMPLE STEPS',
+      step1Title: 'Create Free Account',
+      step1Desc: 'Pick a username & password in 10 seconds.',
+      step2Title: 'Add UID & Bot Token',
+      step2Desc: 'Encrypted with AES-256-GCM automatically.',
+      step3Title: 'Customize & Launch',
+      step3Desc: 'Toggle 120+ commands, plugins & branding live.',
+      linkOpenSource: 'Open Source on GitHub',
+      authSubtitle: 'Access your personal bot control panel',
+      mobileEnc: 'AES-256 Protected',
+      tabSignIn: 'Sign In',
+      tabCreate: 'Create Account',
+      lblUsername: 'Username',
+      lblPassword: 'Password',
+      phLoginUser: 'Enter your username',
+      phLoginPass: 'Enter your password',
+      btnSignIn: 'Sign In to Dashboard',
+      noAccountYet: 'New to CatHaxor Bot Cloud?',
+      createFreeNow: 'Create Free Account',
+      regPaused: 'Registrations are currently paused by the server administrator.',
+      perk1: 'Free Forever',
+      perk2: 'Unlimited Sub-Bots',
+      perk3: '120+ Commands',
+      lblChooseUser: 'Choose Username',
+      hintUser: '3–24 chars (a-z, 0-9, _)',
+      phRegUser: 'e.g. cathaxor_dev',
+      lblChoosePass: 'Choose Password',
+      hintMinPass: 'Min 6 characters',
+      phRegPass: 'Create a strong password',
+      lblConfirmPass: 'Confirm Password',
+      phRegConfirm: 'Re-enter your password',
+      agreementText: '<strong>Security &amp; Cloud Hosting Agreement:</strong> All Bot Tokens are protected with <b>AES-256-GCM encryption</b> (never exposed in plaintext or leaked). I acknowledge this runs on a <b>self-hosted community cloud server</b>, so brief maintenance or power-related downtime may occasionally occur.',
+      btnCreateAccount: 'Create Free Account',
+      haveAccount: 'Already have an account?',
+      signInNow: 'Sign In',
+      footSecured: 'Secured by Cloudflare & AES-256-GCM Encryption'
+    },
+    bn: {
+      brandTagline: 'SuperBotTG — আধুনিক টেলিগ্রাম মাল্টি-বট ক্লাউড প্ল্যাটফর্ম',
+      heroEyebrow: 'SuperBotTG v4.6 Pro · ফ্রি মাল্টি-বট ক্লাউড',
+      heroHeadline: 'মাত্র ৩০ সেকেন্ডে আপনার নিজস্ব <span class="grad-text">টেলিগ্রাম সুপারবট</span> চালু করুন',
+      heroSub: 'কোনো লাইসেন্স কী বা কোডিং ছাড়াই শুধুমাত্র আপনার Telegram User ID এবং @BotFather Token দিয়ে আনলিমিটেড পার্সোনাল সাব-বট হোস্ট করুন। ১২০+ লাইভ কমান্ড, ১৭টি অফিশিয়াল মার্কেটপ্লেস প্লাগইন, মাল্টি-মডেল AI স্টুডিও, ইসলামিক স্যুট, অটো-ডাউনলোডার ও শিডিউলড চ্যানেল পোস্ট—সবকিছু কন্ট্রোল করুন একটি আধুনিক ওয়েব ড্যাশবোর্ড থেকে।',
+      metricCmds: 'লাইভ কমান্ড',
+      metricPlugins: 'অফিশিয়াল প্লাগইন',
+      metricAi: 'Groq · Cohere · CF',
+      metricBots: 'ফ্রি সাব-বট হোস্টিং',
+      feat1Title: 'আনলিমিটেড পার্সোনাল সাব-বট',
+      feat1Desc: 'কোনো লাইসেন্স কী লাগবে না। শুধু Telegram UID ও @BotFather টোকেন দিলেই সাথে সাথে বট চালু হবে।',
+      feat2Title: 'AES-256-GCM এনক্রিপ্টেড ভল্ট',
+      feat2Desc: 'প্রতিটি বট টোকেন সাথে সাথে এনক্রিপ্ট হয়ে সেভ হয়—কখনো প্লেইনটেক্সটে বা ব্যাকআপে লিক হবে না।',
+      feat3Title: '১২০+ কমান্ড ও ১৭টি প্লাগইন',
+      feat3Desc: 'অটো ভিডিও/গান ডাউনলোডার, ছবি থেকে PDF, File Store উইজার্ড, গ্রুপ অটো-মড ও কুইজ গেমস।',
+      feat4Title: 'মাল্টি-মডেল AI ও ইসলামিক স্যুট',
+      feat4Desc: 'Groq 120B, Cohere A+, Cloudflare AI + নামাজের সময়, ক্বিবলা কম্পাস, হিজরি ও কুরআন অডিও।',
+      feat5Title: 'শিডিউলড অটো-পোস্ট ও ব্রডকাস্ট',
+      feat5Desc: 'গ্রুপ বা চ্যানেলে প্রতিদিন নির্দিষ্ট সময়ে ছবি, বাটন ও অটো-পিনসহ অটোমেটিক পোস্ট পাঠান।',
+      feat6Title: 'লাইভ কনসোল ও ফুল কন্ট্রোল',
+      feat6Desc: 'Pterodactyl স্টাইলের লাইভ কনসোল, কাস্টম কমান্ড বিল্ডার, ১-ক্লিক ব্যাকআপ ও লাইভ এডিট।',
+      stepsHeading: 'কীভাবে শুরু করবেন — মাত্র ৩টি সহজ ধাপ',
+      step1Title: 'ফ্রি অ্যাকাউন্ট খুলুন',
+      step1Desc: '১০ সেকেন্ডে ইউজারনেম ও পাসওয়ার্ড সেট করুন।',
+      step2Title: 'UID ও বট টোকেন দিন',
+      step2Desc: 'AES-256-GCM এনক্রিপশনে নিরাপদে যুক্ত হবে।',
+      step3Title: 'কাস্টমাইজ ও লাইভ করুন',
+      step3Desc: '১২০+ কমান্ড, প্লাগইন ও ব্র্যান্ডিং নিয়ন্ত্রণ করুন।',
+      linkOpenSource: 'গিটহাবে ওপেন সোর্স',
+      authSubtitle: 'আপনার পার্সোনাল বট কন্ট্রোল প্যানেলে প্রবেশ করুন',
+      mobileEnc: 'AES-256 সুরক্ষিত',
+      tabSignIn: 'সাইন ইন',
+      tabCreate: 'নতুন অ্যাকাউন্ট',
+      lblUsername: 'ইউজারনেম',
+      lblPassword: 'পাসওয়ার্ড',
+      phLoginUser: 'আপনার ইউজারনেম লিখুন',
+      phLoginPass: 'আপনার পাসওয়ার্ড লিখুন',
+      btnSignIn: 'ড্যাশবোর্ডে লগইন করুন',
+      noAccountYet: 'CatHaxor Bot Cloud-এ নতুন?',
+      createFreeNow: 'ফ্রি অ্যাকাউন্ট খুলুন',
+      regPaused: 'অ্যাডমিন বর্তমানে নতুন রেজিস্ট্রেশন সাময়িকভাবে বন্ধ রেখেছেন।',
+      perk1: 'সম্পূর্ণ ফ্রি',
+      perk2: 'আনলিমিটেড সাব-বট',
+      perk3: '১২০+ কমান্ড',
+      lblChooseUser: 'ইউজারনেম নির্বাচন করুন',
+      hintUser: '৩–২৪ অক্ষর (a-z, 0-9, _)',
+      phRegUser: 'যেমন: cathaxor_dev',
+      lblChoosePass: 'পাসওয়ার্ড দিন',
+      hintMinPass: 'কমপক্ষে ৬ অক্ষর',
+      phRegPass: 'একটি শক্তিশালী পাসওয়ার্ড দিন',
+      lblConfirmPass: 'পাসওয়ার্ড নিশ্চিত করুন',
+      phRegConfirm: 'পুনরায় পাসওয়ার্ডটি লিখুন',
+      agreementText: '<strong>সিকিউরিটি ও ক্লাউড হোস্টিং এগ্রিমেন্ট:</strong> সব বট টোকেন <b>AES-256-GCM এনক্রিপশনে</b> সম্পূর্ণ নিরাপদ থাকবে এবং কখনো লিক হবে না। আমি জানি এটি একটি <b>সেলফ-হোস্টেড কমিউনিটি ক্লাউড সার্ভার</b>, তাই লোডশেডিং বা মেইনটেনেন্সের কারণে মাঝে মধ্যে সাময়িক ডাউনটাইম হতে পারে।',
+      btnCreateAccount: 'ফ্রি অ্যাকাউন্ট তৈরি করুন',
+      haveAccount: 'আগে থেকেই অ্যাকাউন্ট আছে?',
+      signInNow: 'সাইন ইন করুন',
+      footSecured: 'Cloudflare ও AES-256-GCM এনক্রিপশন দ্বারা সুরক্ষিত'
+    }
+  };
+
+  function applyHomeLang(lang) {
+    const pick = lang === 'bn' ? 'bn' : 'en';
+    state.homeLang = pick;
+    document.documentElement.dataset.homeLang = pick;
+    try { localStorage.setItem('sb_home_lang', pick); } catch {}
+    const dict = HOME_I18N[pick];
+    document.querySelectorAll('.lang-btn[data-lang]').forEach(b => b.classList.toggle('active', b.dataset.lang === pick));
+    document.querySelectorAll('#authView [data-i18n]').forEach(el => {
+      const k = el.dataset.i18n;
+      if (dict[k] !== undefined) el.textContent = dict[k];
+    });
+    document.querySelectorAll('#authView [data-i18n-html]').forEach(el => {
+      const k = el.dataset.i18nHtml;
+      if (dict[k] !== undefined) el.innerHTML = dict[k];
+    });
+    document.querySelectorAll('#authView [data-i18n-ph]').forEach(el => {
+      const k = el.dataset.i18nPh;
+      if (dict[k] !== undefined) el.placeholder = dict[k];
+    });
+    updatePublicActiveCounter();
+  }
+
+  document.querySelectorAll('.lang-btn[data-lang]').forEach(btn => {
+    btn.addEventListener('click', () => applyHomeLang(btn.dataset.lang));
+  });
+
+  // Live Username & Password-Match hints inside Create Account
+  if ($('regUser')) {
+    $('regUser').addEventListener('input', () => {
+      const v = ($('regUser').value || '').trim();
+      const hint = $('regUserHint');
+      if (!hint) return;
+      const isBn = state.homeLang === 'bn';
+      if (!v) {
+        hint.textContent = isBn ? '৩–২৪ অক্ষর (a-z, 0-9, _)' : '3–24 chars (a-z, 0-9, _)';
+        hint.style.color = '';
+      } else if (/^[a-zA-Z0-9_]{3,24}$/.test(v)) {
+        hint.textContent = isBn ? '✓ সঠিক ইউজারনেম' : '✓ Looks great';
+        hint.style.color = '#059669';
+      } else {
+        hint.textContent = isBn ? 'শুধু ইংরেজি অক্ষর, সংখ্যা ও _' : 'Use 3–24 letters, digits or _';
+        hint.style.color = '#d97706';
+      }
+    });
+  }
+  function syncPwMatchHint() {
+    const p1 = $('regPass')?.value || '';
+    const p2 = $('regPassConfirm')?.value || '';
+    const lbl = $('pwMatchLabel');
+    if (!lbl) return;
+    const isBn = state.homeLang === 'bn';
+    if (!p2) { lbl.textContent = ''; lbl.style.color = ''; return; }
+    if (p1 === p2) {
+      lbl.textContent = isBn ? '✓ পাসওয়ার্ড মিলেছে' : '✓ Passwords match';
+      lbl.style.color = '#059669';
+    } else {
+      lbl.textContent = isBn ? '✕ পাসওয়ার্ড মেলেনি' : '✕ Does not match';
+      lbl.style.color = '#dc2626';
+    }
+  }
+  if ($('regPassConfirm')) $('regPassConfirm').addEventListener('input', syncPwMatchHint);
+  if ($('regPass')) $('regPass').addEventListener('input', syncPwMatchHint);
 
   // ==========================================
   // 👁️ PASSWORD VISIBILITY TOGGLES & STRENGTH METER
@@ -188,8 +374,10 @@
       const data = await api('/api/site');
       const site = data.site;
       state.allowRegistration = site.allowRegistration !== false;
-      $('authSiteTitle').textContent = site.siteTitle || 'SuperBotTG Cloud';
-      $('navSiteTitle').textContent = site.siteTitle || 'SuperBotTG';
+      const title = site.siteTitle || 'CatHaxor Bot Cloud';
+      $('authSiteTitle').textContent = title;
+      if ($('authBrandTopTitle')) $('authBrandTopTitle').textContent = title;
+      $('navSiteTitle').textContent = title;
       if ($('regPausedNotice')) {
         $('regPausedNotice').classList.toggle('hidden', state.allowRegistration);
       }
@@ -207,6 +395,9 @@
 
   async function checkSession() {
     renderIcons();
+    let savedLang = 'en';
+    try { savedLang = localStorage.getItem('sb_home_lang') || 'en'; } catch {}
+    applyHomeLang(savedLang);
     startPublicCounterLoop();
     await loadSiteInfo();
     try {
@@ -248,15 +439,17 @@
     }
   }
 
+  function switchAuthTab(tab) {
+    document.querySelectorAll('[data-auth-tab]').forEach(b => b.classList.toggle('active', b.dataset.authTab === tab));
+    showInlineAlert('authAlert', 'authAlertText', '');
+    $('loginForm').classList.toggle('hidden', tab !== 'login');
+    $('registerForm').classList.toggle('hidden', tab !== 'register');
+  }
   document.querySelectorAll('[data-auth-tab]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('[data-auth-tab]').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      const tab = btn.dataset.authTab;
-      showInlineAlert('authAlert', 'authAlertText', '');
-      $('loginForm').classList.toggle('hidden', tab !== 'login');
-      $('registerForm').classList.toggle('hidden', tab !== 'register');
-    });
+    btn.addEventListener('click', () => switchAuthTab(btn.dataset.authTab));
+  });
+  document.querySelectorAll('[data-jump-auth-tab]').forEach(btn => {
+    btn.addEventListener('click', () => switchAuthTab(btn.dataset.jumpAuthTab));
   });
 
   $('loginForm').addEventListener('submit', async (e) => {
@@ -287,7 +480,8 @@
       toast(err.message, 'err');
     } finally {
       btn.disabled = false;
-      btn.innerHTML = `<span>Sign In to Dashboard</span>${ic('arrow-right', 'ic-sm')}`;
+      const lbl = HOME_I18N[state.homeLang || 'en'].btnSignIn;
+      btn.innerHTML = `<span data-i18n="btnSignIn">${lbl}</span>${ic('arrow-right', 'ic-sm')}`;
     }
   });
 
@@ -338,7 +532,8 @@
       toast(err.message, 'err');
     } finally {
       btn.disabled = !state.allowRegistration;
-      btn.innerHTML = `${ic('sparkles', 'ic-sm')}<span>Create Free Account</span>`;
+      const lbl = HOME_I18N[state.homeLang || 'en'].btnCreateAccount;
+      btn.innerHTML = `${ic('sparkles', 'ic-sm')}<span data-i18n="btnCreateAccount">${lbl}</span>`;
     }
   });
 

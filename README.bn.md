@@ -4,8 +4,8 @@
 
 **Modular Telegram Multi-Bot Platform, Web Dashboard & Zero-Config Auto-Command Engine**
 
-[![Version](https://img.shields.io/badge/Version-v4.4.0%20Pro-2563eb?style=for-the-badge)](https://github.com/CATHAXOR/SuperBotTG/releases/tag/v4.4.0)
-[![Commands](https://img.shields.io/badge/Commands-110%2B%20Live-0ea5e9?style=for-the-badge)](#)
+[![Version](https://img.shields.io/badge/Version-v4.6.0%20Pro-2563eb?style=for-the-badge)](https://github.com/CATHAXOR/SuperBotTG/releases/tag/v4.6.0)
+[![Commands](https://img.shields.io/badge/Commands-120%2B%20Live-0ea5e9?style=for-the-badge)](#)
 [![Node.js](https://img.shields.io/badge/Node.js-18%2B%20%7C%2024%20Ready-34d399?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org)
 [![License](https://img.shields.io/badge/License-MIT-818cf8?style=for-the-badge)](./LICENSE)
 
@@ -25,7 +25,7 @@
 
 **SuperBotTG** হলো একটি প্রোডাকশন-রেডি, অল-ইন-ওয়ান **Telegram Multi-Bot Platform** যার সাথে বিল্ট-ইন **Crisp White & Royal Blue Web Dashboard** আছে। এর মাধ্যমে আপনি নিজের Main Bot চালানোর পাশাপাশি একই সার্ভারে **Unlimited Personal Sub-Bots** হোস্ট করতে পারবেন — কোনো License Key ছাড়াই।
 
-### মূল আর্কিটেকচার ও হাইলাইটস (v4.4.0 Pro)
+### মূল আর্কিটেকচার ও হাইলাইটস (v4.6.0 Pro)
 * **✨ Multi-Model AI Studio (`/gem`, `/ai` — NEW!):** ৩টি AI মোড ইনলাইন বাটনে — **⚡ Groq Fast** (`GPT-OSS 120B` / `Qwen 3.8`), **🧠 Cohere Pro** (`Command A+`), ও **☁️ Edge Coder** (**Cloudflare Workers AI** `Qwen 2.5 Coder 32B`), সাথে ১-ট্যাপ মডেল সুইচ ও **🔄 Regenerate**। পাবলিক ইউজাররা নিজেদের ফ্রি API Key শুধু `.env`-এ বসালেই চলবে (Key ছাড়াও বিল্ট-ইন ফ্রি ফলব্যাক চলে)!
 * **🎵 Name-to-Song Downloader & Lyrics (`/song`, `/lyrics` — NEW!):** লিংক ছাড়াই শুধু গানের নাম লিখলেই টপ ৫টি রেজাল্ট বাটন আকারে দেখাবে ➜ ১ ক্লিকে HD M4A অডিও + লাইভ লিরিক্স (English/Hindi/Bangla)।
 * **📑 Multi-Photo to PDF Studio (`/topdf`, `/pdf` — NEW!):** ১–৩০টি নোট বা ডকুমেন্টের ছবি (অ্যালবামসহ) পাঠিয়ে কাস্টম নাম ও **Auto-Fit / A4 Print** লেআউট সিলেক্ট করে ১ ক্লিকে ক্লিন PDF বানান (১০০% লোকাল ইঞ্জিন, কোনো এক্সটার্নাল API ছাড়াই)।

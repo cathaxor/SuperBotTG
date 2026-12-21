@@ -4,8 +4,8 @@
 
 **Next-Gen Modular Telegram Multi-Bot Platform, Plugin Marketplace & Web Control Plane**
 
-[![Version](https://img.shields.io/badge/Version-v4.4.0%20Pro-2563eb?style=for-the-badge)](https://github.com/CATHAXOR/SuperBotTG/releases/tag/v4.4.0)
-[![Commands](https://img.shields.io/badge/Commands-110%2B%20Live-0ea5e9?style=for-the-badge)](#built-in-bot-command-suites-110-commands)
+[![Version](https://img.shields.io/badge/Version-v4.6.0%20Pro-2563eb?style=for-the-badge)](https://github.com/CATHAXOR/SuperBotTG/releases/tag/v4.6.0)
+[![Commands](https://img.shields.io/badge/Commands-120%2B%20Live-0ea5e9?style=for-the-badge)](#built-in-bot-command-suites-110-commands)
 [![Node.js](https://img.shields.io/badge/Node.js-18%2B%20%7C%2024%20Ready-10b981?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org)
 [![License](https://img.shields.io/badge/License-MIT-4f46e5?style=for-the-badge)](./LICENSE)
 
@@ -25,7 +25,7 @@
 
 ---
 
-## ✨ What's New in v4.4.0
+## ✨ What's New in v4.6.0
 
 | Module | Highlights |
 | :--- | :--- |
