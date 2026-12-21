@@ -1,19 +1,16 @@
 {
-  "version": "4.3.0",
+  "version": "4.4.0",
   "channel": "stable",
-  "news": "SuperBotTG v4.3.0: Added Scheduled Auto-Post Engine for Groups & Channels! Create Daily (HH:MM in Asia/Dhaka or any timezone), Recurring Interval (5m–30d), or One-Time posts with Photos, HTML templates ({date}, {time}, {day}, {botName}), Inline Buttons, Auto-Pin, instant Send Now testing, and Telegram /schedules + /chatid commands.",
+  "news": "SuperBotTG v4.4.0: Added Name-to-Song Downloader + Lyrics (/song, /music, /lyrics — live Piped YT Music + ytEngine HD audio + LRCLIB lyrics with 1-tap buttons) AND Zero-Dependency Multi-Photo to PDF Studio Wizard (/topdf, /pdf — convert 1–30 JPG/PNG photos & albums into Auto-Fit Mobile or A4 Print PDF with custom filename)!",
   "repoUrl": "https://github.com/CATHAXOR/SuperBotTG",
   "changedFiles": [
     "package.json",
     "version.json",
-    "index.js",
-    "core/scheduler.js",
-    "commands/schedule.js",
+    "core/botManager.js",
+    "core/pdfBuilder.js",
+    "commands/song.js",
+    "commands/topdf.js",
     "commands/help.js",
-    "dashboard/server.js",
-    "dashboard/public/index.html",
-    "dashboard/public/style.css",
-    "dashboard/public/app.js",
     "README.md",
     "README.bn.md"
   ]

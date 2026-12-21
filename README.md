@@ -4,7 +4,7 @@
 
 **Next-Gen Modular Telegram Multi-Bot Platform, Plugin Marketplace & Web Control Plane**
 
-[![Version](https://img.shields.io/badge/Version-v4.3.0%20Pro-2563eb?style=for-the-badge)](https://github.com/CATHAXOR/SuperBotTG/releases/tag/v4.3.0)
+[![Version](https://img.shields.io/badge/Version-v4.4.0%20Pro-2563eb?style=for-the-badge)](https://github.com/CATHAXOR/SuperBotTG/releases/tag/v4.4.0)
 [![Commands](https://img.shields.io/badge/Commands-110%2B%20Live-0ea5e9?style=for-the-badge)](#built-in-bot-command-suites-110-commands)
 [![Node.js](https://img.shields.io/badge/Node.js-18%2B%20%7C%2024%20Ready-10b981?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org)
 [![License](https://img.shields.io/badge/License-MIT-4f46e5?style=for-the-badge)](./LICENSE)
@@ -25,10 +25,12 @@
 
 ---
 
-## ✨ What's New in v4.3.0
+## ✨ What's New in v4.4.0
 
 | Module | Highlights |
 | :--- | :--- |
+| **🎵 Smart Song Downloader & Lyrics** | Send `/song <name>` (no URL required!) to browse Top 5 interactive track buttons and download HD audio in 1 tap — paired with live `/lyrics` (English, Hindi & Bangla via LRCLIB) and 1-tap Lyrics ⇄ Audio buttons! |
+| **📑 Multi-Photo to PDF Studio (`/topdf`)** | Zero-dependency native PDF 1.4 engine (`core/pdfBuilder.js`, JPEG & PNG supported) with an interactive button wizard: upload 1–30 photos/albums, set custom PDF filename, toggle **📱 Auto-Fit** or **🖨️ A4 Print**, Undo/Clear, and build instantly! |
 | **⏰ Scheduled Auto-Post Engine** | Automate **Daily (`HH:MM` in Asia/Dhaka or any IANA timezone)**, **Recurring Interval (5m–30d)**, or **One-Time** posts to any Group or Channel — with Photos, HTML variables (`{date}`, `{time}`, `{day}`, `{botName}`), Inline Buttons, **Auto-Pin**, instant **Send Now** test, and Telegram `/schedules` + `/chatid` commands! |
 | **🎨 Pro White-Blue Dashboard UI** | Executive Workspace Hero Banner (`Open in Telegram ↗`), **`Ctrl+K` Global Quick Command Palette**, Theme Accent Switcher (`Royal Blue` / `Ocean Sky` / `Indigo Pro`), Commands Filter Pills (`All` / `Enabled` / `Disabled`), and 1-click Copy Hash & Share Link in File Store Manager — zero lag on Mobile & PC. |
 | **🗄️ Smart File Store Button Wizard** | Send `/file` or `/store` to open an interactive category & **⚡ Auto-Detect** button wizard (`Document`, `Video`, `Photo`, `Audio/Voice`, `GIF/Sticker`), batch/album staging queue, **`📝 Add / Edit Note`** button, **`✅ Done & Save`**, **`🔍 Find by Hash`**, and filtered `/myfiles` cards. |
