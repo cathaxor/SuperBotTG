@@ -6,6 +6,7 @@ const botManager = require('../core/botManager');
 const updater = require('../core/updater');
 const consoleHub = require('../core/consoleHub');
 const marketplace = require('../core/marketplace');
+const scheduler = require('../core/scheduler');
 const pkg = require('../package.json');
 
 const COOKIE_NAME = 'cathaxor_session';
@@ -350,6 +351,40 @@ function createDashboardApp() {
             storage.writeBotJson(req.params.id, 'filestore.json', store);
         }
         res.json({ ok: true });
+    });
+
+    // --- Per-Bot Scheduled Auto-Post Manager (Groups & Channels) ---
+    app.get('/api/bots/:id/schedules', requireAuth, requireBotAccess, (req, res) => {
+        res.json({
+            ok: true,
+            schedules: scheduler.getSchedules(req.params.id),
+            connectedGroups: scheduler.getConnectedGroups(req.params.id),
+            timezones: scheduler.ALLOWED_TIMEZONES
+        });
+    });
+
+    app.post('/api/bots/:id/schedules', requireAuth, requireBotAccess, (req, res) => {
+        const result = scheduler.createSchedule(req.params.id, req.body || {});
+        if (!result.ok) return res.status(400).json(result);
+        res.json(result);
+    });
+
+    app.patch('/api/bots/:id/schedules/:schId', requireAuth, requireBotAccess, (req, res) => {
+        const result = scheduler.updateSchedule(req.params.id, req.params.schId, req.body || {});
+        if (!result.ok) return res.status(400).json(result);
+        res.json(result);
+    });
+
+    app.post('/api/bots/:id/schedules/:schId/send-now', requireAuth, requireBotAccess, async (req, res) => {
+        const result = await scheduler.executeSchedule(req.params.id, req.params.schId, true);
+        if (!result.ok) return res.status(400).json(result);
+        res.json(result);
+    });
+
+    app.delete('/api/bots/:id/schedules/:schId', requireAuth, requireBotAccess, (req, res) => {
+        const result = scheduler.deleteSchedule(req.params.id, req.params.schId);
+        if (!result.ok) return res.status(400).json(result);
+        res.json(result);
     });
 
     // --- Per-Bot Isolated Backup ZIP Download ---

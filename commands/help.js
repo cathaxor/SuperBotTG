@@ -151,6 +151,8 @@ const COMMAND_META = {
     // --- Admin Commands (Level 2) ---
     broadcast:  { cat: 'admin', level: 2, usage: '/broadcast', desc: 'Broadcast message/media to all users & groups.', example: '/broadcast' },
     userlist:   { cat: 'admin', level: 2, usage: '/userlist', desc: 'View registered users & groups count.', example: '/userlist' },
+    schedules:  { cat: 'admin', level: 2, usage: '/schedules', desc: 'View, test, pause/resume or delete Scheduled Auto-Posts.', example: '/schedules' },
+    chatid:     { cat: 'util',  level: 0, usage: '/chatid [reply fwd]', desc: 'Get Group or forwarded Channel ID (-100...) for Auto-Post.', example: '/chatid' },
     addvip:     { cat: 'admin', level: 2, usage: '/addvip <uid>', desc: 'Grant VIP access to a user ID.', example: '/addvip 123456789' },
     delvip:     { cat: 'admin', level: 2, usage: '/delvip <uid>', desc: 'Revoke VIP access from a user ID.', example: '/delvip 123456789' },
     viplist:    { cat: 'admin', level: 2, usage: '/viplist', desc: 'List all VIP user IDs.', example: '/viplist' },

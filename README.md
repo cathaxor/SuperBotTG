@@ -4,7 +4,7 @@
 
 **Next-Gen Modular Telegram Multi-Bot Platform, Plugin Marketplace & Web Control Plane**
 
-[![Version](https://img.shields.io/badge/Version-v4.2.0%20Pro-2563eb?style=for-the-badge)](https://github.com/CATHAXOR/SuperBotTG/releases/tag/v4.2.0)
+[![Version](https://img.shields.io/badge/Version-v4.3.0%20Pro-2563eb?style=for-the-badge)](https://github.com/CATHAXOR/SuperBotTG/releases/tag/v4.3.0)
 [![Commands](https://img.shields.io/badge/Commands-110%2B%20Live-0ea5e9?style=for-the-badge)](#built-in-bot-command-suites-110-commands)
 [![Node.js](https://img.shields.io/badge/Node.js-18%2B%20%7C%2024%20Ready-10b981?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org)
 [![License](https://img.shields.io/badge/License-MIT-4f46e5?style=for-the-badge)](./LICENSE)
@@ -25,10 +25,11 @@
 
 ---
 
-## ✨ What's New in v4.2.0
+## ✨ What's New in v4.3.0
 
 | Module | Highlights |
 | :--- | :--- |
+| **⏰ Scheduled Auto-Post Engine** | Automate **Daily (`HH:MM` in Asia/Dhaka or any IANA timezone)**, **Recurring Interval (5m–30d)**, or **One-Time** posts to any Group or Channel — with Photos, HTML variables (`{date}`, `{time}`, `{day}`, `{botName}`), Inline Buttons, **Auto-Pin**, instant **Send Now** test, and Telegram `/schedules` + `/chatid` commands! |
 | **🎨 Pro White-Blue Dashboard UI** | Executive Workspace Hero Banner (`Open in Telegram ↗`), **`Ctrl+K` Global Quick Command Palette**, Theme Accent Switcher (`Royal Blue` / `Ocean Sky` / `Indigo Pro`), Commands Filter Pills (`All` / `Enabled` / `Disabled`), and 1-click Copy Hash & Share Link in File Store Manager — zero lag on Mobile & PC. |
 | **🗄️ Smart File Store Button Wizard** | Send `/file` or `/store` to open an interactive category & **⚡ Auto-Detect** button wizard (`Document`, `Video`, `Photo`, `Audio/Voice`, `GIF/Sticker`), batch/album staging queue, **`📝 Add / Edit Note`** button, **`✅ Done & Save`**, **`🔍 Find by Hash`**, and filtered `/myfiles` cards. |
 | **📩 Custom Command Request System** | Users request tailored custom commands right from the Marketplace — triggers an **instant Telegram alert to Admin `OWNER_ID`** + live **Superadmin Request Inbox** with status tracking, Admin replies (notifies requester on Telegram), and **1-click Code in Studio**. |

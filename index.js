@@ -13,6 +13,7 @@ const fs = require('fs');
 const config = require('./config');
 const pkg = require('./package.json');
 const botManager = require('./core/botManager');
+const scheduler = require('./core/scheduler');
 const { startDashboardServer } = require('./dashboard/server');
 
 const bootStart = Date.now();
@@ -90,9 +91,10 @@ try {
     // 3. Auto-boot saved Unlimited Sub-Bots
     await botManager.bootSavedSubBots();
 
-    // 4. Start Zero-Config Live Command Auto-Loader Watcher on commands/
+    // 4. Start Zero-Config Live Command Auto-Loader Watcher & Scheduled Auto-Post Engine
     botManager.startCommandWatcher();
-    console.log(`${c.green}[✔]${c.reset} ${c.cyan}Auto-Command Loader Active${c.reset} ${c.dim}(drop any .js file into commands/ to load live)${c.reset}`);
+    scheduler.startSchedulerLoop();
+    console.log(`${c.green}[✔]${c.reset} ${c.cyan}Auto-Command Loader & Scheduler Active${c.reset} ${c.dim}(hot-reload + group/channel auto-post)${c.reset}`);
 
     // Show concise summary if any command files had errors on boot
     const cmdErrors = botManager.getCommandDiagnostics();

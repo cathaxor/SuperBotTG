@@ -590,6 +590,7 @@
     branding: 'Branding & Group Settings',
     roles: 'Admins & VIPs',
     broadcast: 'Web Broadcast Engine',
+    scheduler: 'Scheduled Auto-Posts',
     filestore: 'TG File Store Manager',
     admin: 'Superadmin Admin Panel',
     studio: 'Web Code Studio (Live Hot-Reload)',
@@ -647,6 +648,7 @@
     const bot = getActiveBot();
     if (state.activePanel === 'custom' && bot) await loadCustomCommands();
     if (state.activePanel === 'roles' && bot) await loadRoles();
+    if (state.activePanel === 'scheduler' && bot) await loadSchedules();
     if (state.activePanel === 'filestore' && bot) await loadFileStore();
     if (state.activePanel === 'console' && state.consoleMode === 'bot' && bot) openLogStream();
     if (state.activePanel === 'marketplace') await loadMarketplace();
@@ -1279,6 +1281,217 @@
       btn.innerHTML = `${ic('send', 'ic-sm')}<span>Send Broadcast Now</span>`;
     }
   });
+
+  // ==========================================
+  // ⏰ SCHEDULED AUTO-POST MANAGER (GROUPS & CHANNELS)
+  // ==========================================
+  function syncScheduleTypeFields() {
+    const t = $('schType')?.value || 'daily';
+    $('schDailyWrap')?.classList.toggle('hidden', t !== 'daily');
+    $('schIntervalWrap')?.classList.toggle('hidden', t !== 'interval');
+    $('schOnceWrap')?.classList.toggle('hidden', t !== 'once');
+  }
+  if ($('schType')) $('schType').addEventListener('change', syncScheduleTypeFields);
+
+  document.querySelectorAll('[data-int-min]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if ($('schInterval')) $('schInterval').value = btn.dataset.intMin;
+    });
+  });
+
+  if ($('schGroupPick')) {
+    $('schGroupPick').addEventListener('change', () => {
+      if ($('schGroupPick').value) $('schTarget').value = $('schGroupPick').value;
+    });
+  }
+
+  function resetScheduleForm() {
+    $('scheduleForm')?.reset();
+    if ($('schEditId')) $('schEditId').value = '';
+    if ($('schFormHeading')) $('schFormHeading').textContent = 'Create Scheduled Auto-Post';
+    if ($('schSubmitBtn')) $('schSubmitBtn').innerHTML = `${ic('save', 'ic-sm')}<span>Create Schedule</span>`;
+    if ($('schCancelEditBtn')) $('schCancelEditBtn').classList.add('hidden');
+    if ($('schDailyTime')) $('schDailyTime').value = '09:00';
+    if ($('schInterval')) $('schInterval').value = '360';
+    if ($('schNoPreview')) $('schNoPreview').checked = true;
+    syncScheduleTypeFields();
+  }
+  if ($('schCancelEditBtn')) $('schCancelEditBtn').addEventListener('click', resetScheduleForm);
+
+  function formatScheduleRule(job) {
+    if (job.scheduleType === 'daily') return `Daily ${job.dailyTime} (${job.timezone})`;
+    if (job.scheduleType === 'once') return `Once ${job.runAtLocal || ''} (${job.timezone})`;
+    const m = Number(job.intervalMinutes) || 60;
+    if (m % 1440 === 0) return `Every ${m / 1440}d`;
+    if (m % 60 === 0) return `Every ${m / 60}h`;
+    return `Every ${m}m`;
+  }
+
+  async function loadSchedules() {
+    const bot = getActiveBot();
+    if (!bot) return;
+    try {
+      const data = await api(`/api/bots/${bot.id}/schedules`);
+      const list = data.schedules || [];
+      const groups = data.connectedGroups || [];
+
+      const gpWrap = $('schGroupPickWrap');
+      const gpSel = $('schGroupPick');
+      if (gpWrap && gpSel) {
+        gpWrap.classList.toggle('hidden', groups.length === 0);
+        gpSel.innerHTML = '<option value="">-- Select a connected group --</option>';
+        groups.forEach(g => {
+          const opt = document.createElement('option');
+          opt.value = g.id;
+          opt.textContent = `${g.title} (${g.id})`;
+          gpSel.appendChild(opt);
+        });
+      }
+
+      const activeCount = list.filter(s => s.enabled).length;
+      if ($('schCountBadge')) $('schCountBadge').textContent = `${activeCount} active / ${list.length}`;
+
+      const wrap = $('schedulesList');
+      wrap.innerHTML = '';
+      if (!list.length) {
+        wrap.innerHTML = '<div class="muted-sm">No scheduled posts yet. Create your first automated group or channel post on the left!</div>';
+        return;
+      }
+
+      list.forEach(job => {
+        const card = document.createElement('div');
+        card.className = `sch-card${job.enabled ? '' : ' paused'}`;
+        const nextStr = job.enabled && job.nextRunAt
+          ? new Date(job.nextRunAt).toLocaleString()
+          : 'Paused';
+        const plainPreview = String(job.messageHtml || '').replace(/<[^>]+>/g, '').slice(0, 140);
+
+        card.innerHTML = `
+          <div class="sch-head">
+            <div class="min-w-0">
+              <div class="sch-title truncate">${esc(job.title)}</div>
+              <div class="sch-meta mt-6">
+                <code>${esc(job.targetChatId)}</code>
+                <span class="mk-cat featured">${esc(formatScheduleRule(job))}</span>
+                ${job.pinMessage ? '<span class="mk-cat">Auto-Pin</span>' : ''}
+                ${job.photoUrl ? '<span class="mk-cat">Photo</span>' : ''}
+              </div>
+            </div>
+            <input type="checkbox" class="switch" data-sch-toggle ${job.enabled ? 'checked' : ''} title="Enable / Pause" />
+          </div>
+          <div class="sch-preview">${esc(plainPreview)}${plainPreview.length >= 140 ? '...' : ''}</div>
+          ${job.lastError ? `<div class="sch-err">Last Error: ${esc(job.lastError)}</div>` : ''}
+          <div class="sch-foot">
+            <span class="mk-stat">Next: <b>${esc(nextStr)}</b> • Sent: <b>${job.runCount || 0}x</b></span>
+            <div class="btn-row">
+              <button type="button" class="btn btn-success btn-xs" data-sch-send>${ic('send', 'ic-xs')}<span>Send Now</span></button>
+              <button type="button" class="btn btn-ghost btn-xs" data-sch-edit>Edit</button>
+              <button type="button" class="btn btn-danger btn-xs" data-sch-del>${ic('trash', 'ic-xs')}</button>
+            </div>
+          </div>
+        `;
+
+        card.querySelector('[data-sch-toggle]').addEventListener('change', async (e) => {
+          try {
+            await api(`/api/bots/${bot.id}/schedules/${encodeURIComponent(job.id)}`, {
+              method: 'PATCH',
+              body: { enabled: e.target.checked }
+            });
+            toast(e.target.checked ? `Resumed "${job.title}"` : `Paused "${job.title}"`);
+            loadSchedules();
+          } catch (err) {
+            e.target.checked = !e.target.checked;
+            toast(err.message, 'err');
+          }
+        });
+
+        card.querySelector('[data-sch-send]').addEventListener('click', async (e) => {
+          const b = e.currentTarget;
+          b.disabled = true;
+          try {
+            const res = await api(`/api/bots/${bot.id}/schedules/${encodeURIComponent(job.id)}/send-now`, { method: 'POST' });
+            toast(res.message || 'Post sent!');
+            loadSchedules();
+          } catch (err) {
+            toast(err.message, 'err');
+            loadSchedules();
+          } finally { b.disabled = false; }
+        });
+
+        card.querySelector('[data-sch-edit]').addEventListener('click', () => {
+          $('schEditId').value = job.id;
+          $('schTitle').value = job.title || '';
+          $('schTarget').value = job.targetChatId || '';
+          $('schType').value = job.scheduleType || 'daily';
+          $('schTimezone').value = job.timezone || 'Asia/Dhaka';
+          $('schDailyTime').value = job.dailyTime || '09:00';
+          $('schInterval').value = job.intervalMinutes || 60;
+          $('schOnceAt').value = job.runAtLocal || '';
+          $('schMessage').value = job.messageHtml || '';
+          $('schPhoto').value = job.photoUrl || '';
+          $('schButtons').value = (job.buttons || []).map(b => `${b.text} | ${b.url}`).join('\n');
+          $('schPin').checked = Boolean(job.pinMessage);
+          $('schNoPreview').checked = job.disablePreview !== false;
+          syncScheduleTypeFields();
+          $('schFormHeading').textContent = `Edit Schedule: ${job.title}`;
+          $('schSubmitBtn').innerHTML = `${ic('save', 'ic-sm')}<span>Save Changes</span>`;
+          $('schCancelEditBtn').classList.remove('hidden');
+          $('schTitle').focus();
+        });
+
+        card.querySelector('[data-sch-del]').addEventListener('click', async () => {
+          if (!confirm(`Delete scheduled post "${job.title}"?`)) return;
+          try {
+            await api(`/api/bots/${bot.id}/schedules/${encodeURIComponent(job.id)}`, { method: 'DELETE' });
+            toast('Scheduled post deleted.');
+            if ($('schEditId').value === job.id) resetScheduleForm();
+            loadSchedules();
+          } catch (err) { toast(err.message, 'err'); }
+        });
+
+        wrap.appendChild(card);
+      });
+    } catch (err) { toast(err.message, 'err'); }
+  }
+
+  if ($('refreshSchedulesBtn')) $('refreshSchedulesBtn').addEventListener('click', loadSchedules);
+
+  if ($('scheduleForm')) {
+    $('scheduleForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const bot = getActiveBot();
+      if (!bot) return;
+      const editId = $('schEditId').value.trim();
+      const btn = $('schSubmitBtn');
+      btn.disabled = true;
+      try {
+        const payload = {
+          title: $('schTitle').value,
+          targetChatId: $('schTarget').value,
+          scheduleType: $('schType').value,
+          timezone: $('schTimezone').value,
+          dailyTime: $('schDailyTime').value,
+          intervalMinutes: Number($('schInterval').value) || 60,
+          runAtLocal: $('schOnceAt').value,
+          messageHtml: $('schMessage').value,
+          photoUrl: $('schPhoto').value,
+          buttons: $('schButtons').value,
+          pinMessage: $('schPin').checked,
+          disablePreview: $('schNoPreview').checked
+        };
+        if (editId) {
+          await api(`/api/bots/${bot.id}/schedules/${encodeURIComponent(editId)}`, { method: 'PATCH', body: payload });
+          toast('Scheduled post updated!');
+        } else {
+          await api(`/api/bots/${bot.id}/schedules`, { method: 'POST', body: payload });
+          toast('Scheduled post created & active!');
+        }
+        resetScheduleForm();
+        await loadSchedules();
+      } catch (err) { toast(err.message, 'err'); }
+      finally { btn.disabled = false; }
+    });
+  }
 
   // ==========================================
   // 🗄️ FILE STORE MANAGER (With Copy Hash & Share Link + Live Search)
@@ -2185,7 +2398,8 @@ module.exports = (bot) => {
       { group: 'Navigate', label: 'TG File Store Manager', sub: 'Manage hashes & copy Telegram share links', icon: 'hard-drive', run: () => switchPanel('filestore') },
       { group: 'Navigate', label: 'Branding & Group Settings', sub: 'Bot name, footer, welcome & anti-link', icon: 'palette', run: () => switchPanel('branding') },
       { group: 'Navigate', label: 'Admins & VIPs', sub: 'Manage bot permissions', icon: 'shield', run: () => switchPanel('roles') },
-      { group: 'Navigate', label: 'Web Broadcast Engine', sub: 'Send announcements to users & groups', icon: 'radio', run: () => switchPanel('broadcast') }
+      { group: 'Navigate', label: 'Web Broadcast Engine', sub: 'Send announcements to users & groups', icon: 'radio', run: () => switchPanel('broadcast') },
+      { group: 'Navigate', label: 'Scheduled Auto-Posts', sub: 'Automate daily, interval & one-time channel/group posts', icon: 'clock', run: () => switchPanel('scheduler') }
     ];
     if (isSuper) {
       items.push(

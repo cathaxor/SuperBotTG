@@ -4,7 +4,7 @@
 
 **Modular Telegram Multi-Bot Platform, Web Dashboard & Zero-Config Auto-Command Engine**
 
-[![Version](https://img.shields.io/badge/Version-v4.2.0%20Pro-2563eb?style=for-the-badge)](https://github.com/CATHAXOR/SuperBotTG/releases/tag/v4.2.0)
+[![Version](https://img.shields.io/badge/Version-v4.3.0%20Pro-2563eb?style=for-the-badge)](https://github.com/CATHAXOR/SuperBotTG/releases/tag/v4.3.0)
 [![Commands](https://img.shields.io/badge/Commands-110%2B%20Live-0ea5e9?style=for-the-badge)](#)
 [![Node.js](https://img.shields.io/badge/Node.js-18%2B%20%7C%2024%20Ready-34d399?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org)
 [![License](https://img.shields.io/badge/License-MIT-818cf8?style=for-the-badge)](./LICENSE)
@@ -25,7 +25,8 @@
 
 **SuperBotTG** হলো একটি প্রোডাকশন-রেডি, অল-ইন-ওয়ান **Telegram Multi-Bot Platform** যার সাথে বিল্ট-ইন **Crisp White & Royal Blue Web Dashboard** আছে। এর মাধ্যমে আপনি নিজের Main Bot চালানোর পাশাপাশি একই সার্ভারে **Unlimited Personal Sub-Bots** হোস্ট করতে পারবেন — কোনো License Key ছাড়াই।
 
-### মূল আর্কিটেকচার ও হাইলাইটস (v4.2.0 Pro)
+### মূল আর্কিটেকচার ও হাইলাইটস (v4.3.0 Pro)
+* **⏰ Scheduled Auto-Post (গ্রুপ ও চ্যানেল অটোমেশন — NEW!):** Web Dashboard-এর **Scheduled Posts** ট্যাব থেকে যেকোনো গ্রুপ বা চ্যানেলে **Daily (`09:00 Asia/Dhaka`)**, **Interval (প্রতি ৩০মি / ১ঘ / ৬ঘ / ১২ঘ)** অথবা **One-Time** পোস্ট শিডিউল করুন — ছবি, HTML টেমপ্লেট (`{date}`, `{time}`, `{day}`, `{botName}`), ইনলাইন বাটন, **Auto-Pin**, **Send Now** টেস্ট এবং টেলিগ্রামে `/schedules` ও `/chatid` কমান্ডসহ!
 * **🎨 Pro White-Blue Web Dashboard + `Ctrl+K` Command Palette:** Workspace Hero Banner (`Open in Telegram ↗`), দ্রুত পেজ/বট সুইচ করার `Ctrl+K` Command Palette, Theme Accent Switcher (`Royal Blue` / `Ocean Sky` / `Indigo Pro`), Commands Filter Pills ও File Store-এ ১-ক্লিক Copy Share Link।
 * **🏪 Plugin & Bot Marketplace + Custom Command Requests:** ১-ক্লিকে ৮টি লাইভ-ভেরিফাইড অফিসিয়াল প্লাগইন ইনস্টল (BD Prayer Times, Live Crypto USD/BDT, Currency FX, Tech News, Giveaway, Stylish Fonts, Fun Pack, World Clocks), **Community Command Packs**, **Community Bot Directory**, এবং ইউজারদের **Custom Command Request** সিস্টেম যা সরাসরি আপনার **Telegram Admin ID (`OWNER_ID`)**-তে অ্যালার্ট পাঠায়!
 * **🗄️ Smart TG File Store Button Wizard (`/file`, `/store`):** ক্যাটাগরি ও **⚡ Auto-Detect** বাটন মেনু, মাল্টি-ফাইল ব্যাচ কিউ, **`📝 Add / Edit Note`**, **`✅ Done & Save`**, **`🔍 Find by Hash`** এবং ফিল্টারসহ `/myfiles`।

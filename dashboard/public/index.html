@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css?v=4.2.0" />
-  <script data-cfasync="false" src="/icons.js?v=4.2.0"></script>
+  <link rel="stylesheet" href="/style.css?v=4.3.0" />
+  <script data-cfasync="false" src="/icons.js?v=4.3.0"></script>
 </head>
 <body>
   <div class="bg-mesh" aria-hidden="true">
@@ -31,7 +31,7 @@
         <div class="hero-top-badges">
           <div class="version-chip">
             <span data-icon="zap" data-ic-class="ic-xs"></span>
-            <span>SuperBotTG v4.2</span>
+            <span>SuperBotTG v4.3</span>
           </div>
           <div class="live-pill">
             <span class="pulse-dot"></span>
@@ -268,6 +268,7 @@
         <button class="nav-item" data-panel="branding"><span data-icon="palette" data-ic-class="nav-ic"></span><span>Branding &amp; Group</span></button>
         <button class="nav-item" data-panel="roles"><span data-icon="shield" data-ic-class="nav-ic"></span><span>Admins &amp; VIPs</span></button>
         <button class="nav-item" data-panel="broadcast"><span data-icon="radio" data-ic-class="nav-ic"></span><span>Broadcast</span></button>
+        <button class="nav-item" data-panel="scheduler"><span data-icon="clock" data-ic-class="nav-ic"></span><span>Scheduled Posts</span></button>
         <button class="nav-item" data-panel="filestore"><span data-icon="hard-drive" data-ic-class="nav-ic"></span><span>TG File Store</span></button>
 
         <div id="adminNavGroup" class="hidden">
@@ -293,7 +294,7 @@
         </div>
         <div class="enc-badge">
           <span data-icon="lock" data-ic-class="ic-xs"></span>
-          <span>AES-256-GCM • v4.2</span>
+          <span>AES-256-GCM • v4.3</span>
         </div>
         <div class="sidebar-footer-actions">
           <button id="openAccountModalBtn" class="btn btn-ghost btn-sm btn-full">
@@ -716,6 +717,120 @@
             <button type="submit" id="bcSubmitBtn" class="btn btn-primary btn-full"><span data-icon="send" data-ic-class="ic-sm"></span><span>Send Broadcast Now</span></button>
           </form>
           <div id="bcResult" class="result-box hidden mt-16"></div>
+        </div>
+      </section>
+
+      <!-- ===== PANEL 7B: SCHEDULED AUTO-POST (GROUPS & CHANNELS) ===== -->
+      <section id="panel-scheduler" class="panel-section hidden fade-up">
+        <div class="two-col">
+          <div class="card glass">
+            <div class="card-title-row">
+              <span data-icon="clock" data-ic-class="ic-md text-cyan"></span>
+              <h3 id="schFormHeading">Create Scheduled Auto-Post</h3>
+            </div>
+            <p class="muted-sm mt-6 mb-16">Automate posts to any Telegram Group or Channel (add your bot as Admin there). Variables: <code>{date}</code> <code>{time}</code> <code>{day}</code> <code>{botName}</code></p>
+            <form id="scheduleForm" class="stack-form">
+              <input type="hidden" id="schEditId" />
+              <div class="field">
+                <label for="schTitle">Schedule Title</label>
+                <input type="text" id="schTitle" placeholder="e.g. Daily Morning Update" maxlength="64" required />
+              </div>
+              <div class="field">
+                <div class="label-row">
+                  <label for="schTarget">Target Channel or Group</label>
+                  <span class="field-hint">Use /chatid in Telegram to get -100... ID</span>
+                </div>
+                <input type="text" id="schTarget" placeholder="@mychannel or -1001234567890" required />
+              </div>
+              <div id="schGroupPickWrap" class="field hidden">
+                <label for="schGroupPick">Or Pick Connected Group</label>
+                <select id="schGroupPick" class="select-input"></select>
+              </div>
+              <div class="field-inline">
+                <div class="field" style="flex:1">
+                  <label for="schType">Frequency</label>
+                  <select id="schType" class="select-input">
+                    <option value="daily">Daily at Time</option>
+                    <option value="interval">Every X Minutes / Hours</option>
+                    <option value="once">One-Time Date &amp; Time</option>
+                  </select>
+                </div>
+                <div class="field" style="flex:1">
+                  <label for="schTimezone">Timezone</label>
+                  <select id="schTimezone" class="select-input">
+                    <option value="Asia/Dhaka">Asia/Dhaka (UTC+6)</option>
+                    <option value="UTC">UTC (GMT+0)</option>
+                    <option value="Asia/Kolkata">Asia/Kolkata (UTC+5:30)</option>
+                    <option value="Asia/Riyadh">Asia/Riyadh (UTC+3)</option>
+                    <option value="Asia/Dubai">Asia/Dubai (UTC+4)</option>
+                    <option value="Asia/Singapore">Asia/Singapore (UTC+8)</option>
+                    <option value="Europe/London">Europe/London</option>
+                    <option value="America/New_York">America/New_York</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="schDailyWrap" class="field">
+                <label for="schDailyTime">Daily Post Time (24h)</label>
+                <input type="time" id="schDailyTime" value="09:00" />
+              </div>
+
+              <div id="schIntervalWrap" class="field hidden">
+                <div class="label-row">
+                  <label for="schInterval">Repeat Every (Minutes, min 5)</label>
+                  <div class="sch-presets">
+                    <button type="button" class="btn-chip" data-int-min="30">30m</button>
+                    <button type="button" class="btn-chip" data-int-min="60">1h</button>
+                    <button type="button" class="btn-chip" data-int-min="360">6h</button>
+                    <button type="button" class="btn-chip" data-int-min="720">12h</button>
+                    <button type="button" class="btn-chip" data-int-min="1440">24h</button>
+                  </div>
+                </div>
+                <input type="number" id="schInterval" min="5" max="43200" value="360" />
+              </div>
+
+              <div id="schOnceWrap" class="field hidden">
+                <label for="schOnceAt">Date &amp; Time (in selected Timezone)</label>
+                <input type="datetime-local" id="schOnceAt" />
+              </div>
+
+              <div class="field">
+                <label for="schMessage">Post Message (HTML supported)</label>
+                <textarea id="schMessage" rows="4" placeholder="&lt;b&gt;Daily Update ({date})&lt;/b&gt;&#10;Stay tuned to {botName}!" maxlength="3800" required></textarea>
+              </div>
+              <div class="field">
+                <label for="schPhoto">Photo URL (optional)</label>
+                <input type="url" id="schPhoto" placeholder="https://example.com/banner.jpg" />
+              </div>
+              <div class="field">
+                <label for="schButtons">Inline Buttons (optional — 1 per line: Label | https://url)</label>
+                <textarea id="schButtons" rows="2" placeholder="Visit Website | https://cathaxor.com"></textarea>
+              </div>
+              <div class="field-inline">
+                <label class="mini-check"><input type="checkbox" id="schPin" /> Auto-Pin Post</label>
+                <label class="mini-check"><input type="checkbox" id="schNoPreview" checked /> Disable Link Preview</label>
+              </div>
+              <div class="btn-row">
+                <button type="submit" id="schSubmitBtn" class="btn btn-primary btn-full"><span data-icon="save" data-ic-class="ic-sm"></span><span>Create Schedule</span></button>
+                <button type="button" id="schCancelEditBtn" class="btn btn-ghost hidden">Cancel</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card glass">
+            <div class="card-header-flex">
+              <div class="card-title-row">
+                <span data-icon="list-checks" data-ic-class="ic-md text-indigo"></span>
+                <h3>Active &amp; Saved Schedules</h3>
+                <span id="schCountBadge" class="mk-cat featured">0 active</span>
+              </div>
+              <button type="button" id="refreshSchedulesBtn" class="btn btn-ghost btn-xs">
+                <span data-icon="refresh" data-ic-class="ic-xs"></span>
+                <span>Refresh</span>
+              </button>
+            </div>
+            <div id="schedulesList" class="list-stack mt-16"></div>
+          </div>
         </div>
       </section>
 
@@ -1330,6 +1445,6 @@
   <!-- Toast Container -->
   <div id="toastStack" class="toast-stack"></div>
 
-  <script data-cfasync="false" src="/app.js?v=4.2.0"></script>
+  <script data-cfasync="false" src="/app.js?v=4.3.0"></script>
 </body>
 </html>
