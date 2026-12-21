@@ -14,6 +14,10 @@
     cmdHistoryIdx: -1,
     marketTab: 'official',
     marketData: { official: [], community: [], botsDirectory: [], requests: [], pendingRequestsCount: 0 },
+    cmdFilter: 'all',
+    cachedFiles: [],
+    paletteItems: [],
+    paletteIdx: 0,
     studioFiles: [],
     studioActiveFile: null,
     allowRegistration: true,
@@ -233,6 +237,15 @@
       toast(err.message || 'Could not load bots list.', 'err');
     }
     switchPanel('overview');
+    if (user.role === 'superadmin') {
+      api('/api/marketplace/requests').then(d => {
+        const pending = d?.pendingCount || 0;
+        if ($('navPendingReqBadge')) {
+          $('navPendingReqBadge').textContent = String(pending);
+          $('navPendingReqBadge').classList.toggle('hidden', pending <= 0);
+        }
+      }).catch(() => {});
+    }
   }
 
   document.querySelectorAll('[data-auth-tab]').forEach(btn => {
@@ -531,6 +544,17 @@
     $('statGroups').textContent = bot.stats.groups;
     $('statCmds').textContent = `${bot.stats.activeCommands}/${bot.stats.totalCommands}`;
     $('statFiles').textContent = bot.stats.files;
+
+    // Sync Executive Overview Hero Banner
+    if ($('heroBotName')) $('heroBotName').textContent = bot.settings?.botName || bot.botFirstName || 'SuperBotTG';
+    if ($('heroRolePill')) $('heroRolePill').textContent = bot.isSubBot ? 'SUB-BOT' : 'HOST MAIN';
+    if ($('heroBotHandle')) $('heroBotHandle').textContent = `@${bot.botUsername}`;
+    if ($('heroBotOwner')) $('heroBotOwner').textContent = `UID: ${bot.ownerTelegramId}`;
+    if ($('heroTelegramLink')) {
+      const hasUser = bot.botUsername && bot.botUsername !== 'pending';
+      $('heroTelegramLink').href = hasUser ? `https://t.me/${encodeURIComponent(bot.botUsername)}` : 'https://t.me/';
+      $('heroTelegramLink').classList.toggle('hidden', !hasUser);
+    }
 
     $('infoBotUser').textContent = `@${bot.botUsername}`;
     $('infoOwnerUid').textContent = bot.ownerTelegramId;
@@ -1029,9 +1053,22 @@
     const grid = $('commandsGrid');
     grid.innerHTML = '';
 
-    const list = (bot.commands || []).filter(c => c.cmd.includes(q) || c.moduleName.includes(q));
+    const allCmds = bot.commands || [];
+    const enabledCount = allCmds.filter(c => !c.disabled).length;
+    const disabledCount = allCmds.length - enabledCount;
+    if ($('cmdCountAll')) $('cmdCountAll').textContent = allCmds.length;
+    if ($('cmdCountOn')) $('cmdCountOn').textContent = enabledCount;
+    if ($('cmdCountOff')) $('cmdCountOff').textContent = disabledCount;
+
+    const list = allCmds.filter(c => {
+      if (state.cmdFilter === 'on' && c.disabled) return false;
+      if (state.cmdFilter === 'off' && !c.disabled) return false;
+      return !q || c.cmd.includes(q) || c.moduleName.includes(q) || (c.aliases || []).some(a => a.includes(q));
+    });
     if (list.length === 0) {
-      grid.innerHTML = '<div class="muted-sm">Start the bot to auto-index all live commands.</div>';
+      grid.innerHTML = allCmds.length === 0
+        ? '<div class="muted-sm">Start the bot to auto-index all live commands.</div>'
+        : '<div class="muted-sm">No commands match the current filter/search.</div>';
       return;
     }
 
@@ -1072,6 +1109,16 @@
   $('cmdSearchInput').addEventListener('input', () => {
     const bot = getActiveBot();
     if (bot) renderCommandsGrid(bot);
+  });
+
+  document.querySelectorAll('[data-cmd-filter]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-cmd-filter]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.cmdFilter = btn.dataset.cmdFilter || 'all';
+      const bot = getActiveBot();
+      if (bot) renderCommandsGrid(bot);
+    });
   });
 
   // ==========================================
@@ -1234,29 +1281,73 @@
   });
 
   // ==========================================
-  // 🗄️ FILE STORE MANAGER
+  // 🗄️ FILE STORE MANAGER (With Copy Hash & Share Link + Live Search)
   // ==========================================
   async function loadFileStore() {
     const bot = getActiveBot();
     if (!bot) return;
     const data = await api(`/api/bots/${bot.id}/files`);
+    state.cachedFiles = data.files || [];
+    renderFileStoreTable();
+  }
+
+  function renderFileStoreTable() {
+    const bot = getActiveBot();
     const tbody = $('filesTableBody');
+    if (!tbody || !bot) return;
+    const q = ($('fileSearchInput')?.value || '').trim().toLowerCase();
+    const all = state.cachedFiles || [];
+    const totalDl = all.reduce((acc, f) => acc + (Number(f.downloads) || 0), 0);
+    if ($('fsSummaryBadge')) {
+      $('fsSummaryBadge').textContent = `${all.length} files • ${totalDl} downloads`;
+    }
+
+    const list = all.filter(f =>
+      !q ||
+      String(f.hash || '').toLowerCase().includes(q) ||
+      String(f.fileName || '').toLowerCase().includes(q) ||
+      String(f.fileType || '').toLowerCase().includes(q) ||
+      String(f.note || '').toLowerCase().includes(q)
+    );
+
     tbody.innerHTML = '';
-    if (!data.files.length) {
-      tbody.innerHTML = '<tr><td colspan="6" class="muted-sm">No files stored yet. Reply to any file with /store in Telegram.</td></tr>';
+    if (!list.length) {
+      tbody.innerHTML = all.length === 0
+        ? '<tr><td colspan="6" class="muted-sm">No files stored yet. Send <code>/file</code> or <code>/store</code> to your bot in Telegram!</td></tr>'
+        : '<tr><td colspan="6" class="muted-sm">No stored files match your search.</td></tr>';
       return;
     }
-    data.files.forEach(f => {
+
+    const botUser = bot.botUsername && bot.botUsername !== 'pending' ? bot.botUsername : '';
+    list.forEach(f => {
+      const shareLink = botUser ? `https://t.me/${botUser}?start=file_${f.hash}` : '';
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td><code>${esc(f.hash)}</code></td>
-        <td>${esc(f.fileName)}</td>
-        <td>${esc(f.fileType)}</td>
+        <td>
+          <div><b>${esc(f.fileName)}</b></div>
+          ${f.note ? `<div class="muted-sm">${esc(f.note)}</div>` : ''}
+        </td>
+        <td><span class="fs-type-pill">${esc(f.fileType)}</span></td>
         <td>${formatBytes(f.fileSize)}</td>
         <td>${f.downloads || 0}</td>
-        <td><button class="btn btn-danger btn-xs">${ic('trash', 'ic-xs')}<span>Delete</span></button></td>
+        <td class="btn-row">
+          ${shareLink ? `<button type="button" class="btn btn-primary btn-xs" data-fs-copy-link title="Copy Telegram Share Link">${ic('copy', 'ic-xs')}<span>Link</span></button>` : ''}
+          <button type="button" class="btn btn-ghost btn-xs" data-fs-copy-hash title="Copy Hash ID">${ic('copy', 'ic-xs')}<span>Hash</span></button>
+          <button type="button" class="btn btn-danger btn-xs" data-fs-del title="Delete">${ic('trash', 'ic-xs')}</button>
+        </td>
       `;
-      tr.querySelector('button').addEventListener('click', async () => {
+      const copyLinkBtn = tr.querySelector('[data-fs-copy-link]');
+      if (copyLinkBtn) {
+        copyLinkBtn.addEventListener('click', () => {
+          navigator.clipboard?.writeText(shareLink).then(() => toast(`Copied Share Link for ${f.hash}`)).catch(() => toast(shareLink));
+        });
+      }
+      tr.querySelector('[data-fs-copy-hash]').addEventListener('click', () => {
+        navigator.clipboard?.writeText(f.hash).then(() => toast(`Copied hash ${f.hash}`)).catch(() => toast(f.hash));
+      });
+      tr.querySelector('[data-fs-del]').addEventListener('click', async () => {
+        if (!confirm(`Delete ${f.fileName} (${f.hash})?`)) return;
         await api(`/api/bots/${bot.id}/files/${f.hash}`, { method: 'DELETE' });
         toast(`Deleted ${f.hash}`);
         loadFileStore();
@@ -1265,6 +1356,7 @@
     });
   }
   $('refreshFilesBtn').addEventListener('click', loadFileStore);
+  if ($('fileSearchInput')) $('fileSearchInput').addEventListener('input', renderFileStoreTable);
 
   // ==========================================
   // 🛡️ SUPERADMIN PANEL & UPDATER
@@ -1352,6 +1444,10 @@
       const pending = data.pendingCount || 0;
       if ($('admPendingReqBadge')) {
         $('admPendingReqBadge').textContent = `${pending} pending`;
+      }
+      if ($('navPendingReqBadge')) {
+        $('navPendingReqBadge').textContent = String(pending);
+        $('navPendingReqBadge').classList.toggle('hidden', pending <= 0);
       }
       if ($('mkRequestsCount')) {
         $('mkRequestsCount').textContent = list.length;
@@ -2052,6 +2148,169 @@ module.exports = (bot) => {
       await loadStudioFiles();
       await refreshBots(state.activeBotId);
     } catch (err) { toast(err.message, 'err'); }
+  });
+
+  // ==========================================
+  // 🎨 v4.2 THEME ACCENT SWITCHER, HERO NAV & CTRL+K COMMAND PALETTE
+  // ==========================================
+  const ACCENT_KEY = 'cathaxor_ui_accent';
+  function applyAccent(accent) {
+    const valid = ['royal', 'ocean', 'indigo'].includes(accent) ? accent : 'royal';
+    if (valid === 'royal') document.documentElement.removeAttribute('data-accent');
+    else document.documentElement.setAttribute('data-accent', valid);
+    document.querySelectorAll('[data-accent-pick]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.accentPick === valid);
+    });
+    try { window.localStorage.setItem(ACCENT_KEY, valid); } catch {}
+  }
+  try { applyAccent(window.localStorage.getItem(ACCENT_KEY) || 'royal'); } catch {}
+  document.querySelectorAll('[data-accent-pick]').forEach(btn => {
+    btn.addEventListener('click', () => applyAccent(btn.dataset.accentPick));
+  });
+
+  // Hero Quick Navigation Buttons
+  document.querySelectorAll('[data-quick-nav]').forEach(btn => {
+    btn.addEventListener('click', () => switchPanel(btn.dataset.quickNav));
+  });
+
+  // Global Quick Command Palette (Ctrl+K)
+  function buildPaletteItems() {
+    const isSuper = state.user?.role === 'superadmin';
+    const items = [
+      { group: 'Navigate', label: 'Overview & Power', sub: 'Workspace stats & power controls', icon: 'layout-dashboard', run: () => switchPanel('overview') },
+      { group: 'Navigate', label: 'Live Console', sub: 'Real-time Pterodactyl terminal & telemetry', icon: 'terminal', run: () => switchPanel('console') },
+      { group: 'Navigate', label: 'Plugin & Bot Marketplace', sub: 'Official plugins, community packs & bot directory', icon: 'store', run: () => switchPanel('marketplace') },
+      { group: 'Navigate', label: 'Commands On/Off', sub: 'Enable or disable any of 110+ commands', icon: 'sliders', run: () => switchPanel('commands') },
+      { group: 'Navigate', label: 'Custom Commands Builder', sub: 'Create custom /triggers with variables & buttons', icon: 'blocks', run: () => switchPanel('custom') },
+      { group: 'Navigate', label: 'TG File Store Manager', sub: 'Manage hashes & copy Telegram share links', icon: 'hard-drive', run: () => switchPanel('filestore') },
+      { group: 'Navigate', label: 'Branding & Group Settings', sub: 'Bot name, footer, welcome & anti-link', icon: 'palette', run: () => switchPanel('branding') },
+      { group: 'Navigate', label: 'Admins & VIPs', sub: 'Manage bot permissions', icon: 'shield', run: () => switchPanel('roles') },
+      { group: 'Navigate', label: 'Web Broadcast Engine', sub: 'Send announcements to users & groups', icon: 'radio', run: () => switchPanel('broadcast') }
+    ];
+    if (isSuper) {
+      items.push(
+        { group: 'Host Superadmin', label: 'Superadmin Panel & Request Inbox', sub: 'All bots, accounts & user command requests', icon: 'shield-alert', run: () => switchPanel('admin') },
+        { group: 'Host Superadmin', label: 'Web Code Studio (IDE)', sub: 'Edit & live hot-reload commands/*.js', icon: 'code', run: () => switchPanel('studio') },
+        { group: 'Host Superadmin', label: 'GitHub ZIP Updater', sub: 'Check & apply repository updates', icon: 'cloud-download', run: () => switchPanel('updater') }
+      );
+    }
+    state.bots.forEach(b => {
+      items.push({
+        group: 'Switch Bot',
+        label: `${b.settings?.botName || b.botFirstName} (@${b.botUsername})`,
+        sub: `${b.status.toUpperCase()} • ${b.stats.activeCommands} cmds`,
+        icon: 'bot',
+        run: () => {
+          state.activeBotId = b.id;
+          renderBotDropdown();
+          updateActiveBotUI();
+          loadActivePanelData();
+          toast(`Switched to @${b.botUsername}`);
+        }
+      });
+    });
+    items.push(
+      { group: 'Quick Actions', label: 'Launch New Sub-Bot', sub: 'Deploy a personal bot with UID + Token', icon: 'rocket', run: () => openModal() },
+      { group: 'Quick Actions', label: 'Request Custom Command', sub: 'Send a custom feature request directly to Admin', icon: 'send', run: () => { switchPanel('marketplace'); openRequestCmdModal(); } },
+      { group: 'Quick Actions', label: 'Change Account Password', sub: 'Update your login credentials', icon: 'key-round', run: () => $('openAccountModalBtn').click() }
+    );
+    return items;
+  }
+
+  function renderPaletteList() {
+    const wrap = $('cmdPaletteList');
+    if (!wrap) return;
+    const q = ($('cmdPaletteInput')?.value || '').trim().toLowerCase();
+    const filtered = buildPaletteItems().filter(it =>
+      !q || it.label.toLowerCase().includes(q) || it.sub.toLowerCase().includes(q) || it.group.toLowerCase().includes(q)
+    );
+    state.paletteItems = filtered;
+    if (state.paletteIdx >= filtered.length) state.paletteIdx = 0;
+
+    wrap.innerHTML = '';
+    if (!filtered.length) {
+      wrap.innerHTML = '<div class="muted-sm" style="padding:18px;text-align:center">No matching commands, pages, or bots.</div>';
+      return;
+    }
+
+    let lastGroup = '';
+    filtered.forEach((it, idx) => {
+      if (it.group !== lastGroup) {
+        lastGroup = it.group;
+        const g = document.createElement('div');
+        g.className = 'palette-group';
+        g.textContent = it.group;
+        wrap.appendChild(g);
+      }
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `palette-item${idx === state.paletteIdx ? ' active' : ''}`;
+      btn.innerHTML = `
+        <span class="palette-item-left">
+          ${ic(it.icon || 'zap', 'ic-sm text-cyan')}
+          <span class="min-w-0">
+            <div class="truncate">${esc(it.label)}</div>
+            <div class="palette-item-sub truncate">${esc(it.sub)}</div>
+          </span>
+        </span>
+        ${ic('chevron-right', 'ic-xs')}
+      `;
+      btn.addEventListener('click', () => {
+        closeCmdPalette();
+        it.run();
+      });
+      wrap.appendChild(btn);
+    });
+  }
+
+  function openCmdPalette() {
+    if (!state.user) return;
+    state.paletteIdx = 0;
+    $('cmdPaletteInput').value = '';
+    $('cmdPaletteModal').classList.remove('hidden');
+    renderPaletteList();
+    setTimeout(() => $('cmdPaletteInput').focus(), 20);
+  }
+  function closeCmdPalette() {
+    $('cmdPaletteModal')?.classList.add('hidden');
+  }
+
+  if ($('openCmdPaletteBtn')) $('openCmdPaletteBtn').addEventListener('click', openCmdPalette);
+  if ($('closeCmdPalette')) $('closeCmdPalette').addEventListener('click', closeCmdPalette);
+  if ($('cmdPaletteModal')) {
+    $('cmdPaletteModal').addEventListener('click', (e) => { if (e.target === $('cmdPaletteModal')) closeCmdPalette(); });
+  }
+  if ($('cmdPaletteInput')) {
+    $('cmdPaletteInput').addEventListener('input', () => { state.paletteIdx = 0; renderPaletteList(); });
+    $('cmdPaletteInput').addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (state.paletteItems.length) {
+          state.paletteIdx = (state.paletteIdx + 1) % state.paletteItems.length;
+          renderPaletteList();
+        }
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (state.paletteItems.length) {
+          state.paletteIdx = (state.paletteIdx - 1 + state.paletteItems.length) % state.paletteItems.length;
+          renderPaletteList();
+        }
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const chosen = state.paletteItems[state.paletteIdx];
+        if (chosen) { closeCmdPalette(); chosen.run(); }
+      } else if (e.key === 'Escape') {
+        closeCmdPalette();
+      }
+    });
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if ($('cmdPaletteModal')?.classList.contains('hidden')) openCmdPalette();
+      else closeCmdPalette();
+    }
   });
 
   if (document.readyState === 'loading') {

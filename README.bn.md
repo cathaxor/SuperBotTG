@@ -4,7 +4,8 @@
 
 **Modular Telegram Multi-Bot Platform, Web Dashboard & Zero-Config Auto-Command Engine**
 
-[![Version](https://img.shields.io/badge/Version-v4.1.1%20Marketplace-2563eb?style=for-the-badge)](https://github.com/CATHAXOR/SuperBotTG/releases/tag/v4.1.1)
+[![Version](https://img.shields.io/badge/Version-v4.2.0%20Pro-2563eb?style=for-the-badge)](https://github.com/CATHAXOR/SuperBotTG/releases/tag/v4.2.0)
+[![Commands](https://img.shields.io/badge/Commands-110%2B%20Live-0ea5e9?style=for-the-badge)](#)
 [![Node.js](https://img.shields.io/badge/Node.js-18%2B%20%7C%2024%20Ready-34d399?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org)
 [![License](https://img.shields.io/badge/License-MIT-818cf8?style=for-the-badge)](./LICENSE)
 
@@ -24,15 +25,16 @@
 
 **SuperBotTG** হলো একটি প্রোডাকশন-রেডি, অল-ইন-ওয়ান **Telegram Multi-Bot Platform** যার সাথে বিল্ট-ইন **Crisp White & Royal Blue Web Dashboard** আছে। এর মাধ্যমে আপনি নিজের Main Bot চালানোর পাশাপাশি একই সার্ভারে **Unlimited Personal Sub-Bots** হোস্ট করতে পারবেন — কোনো License Key ছাড়াই।
 
-### মূল আর্কিটেকচার ও হাইলাইটস
-* **🏪 Plugin & Bot Marketplace (NEW in v4.1):** ১-ক্লিকে ৮টি লাইভ-ভেরিফাইড অফিসিয়াল প্লাগইন ইনস্টল (BD Prayer Times, Live Crypto USD/BDT, Currency FX, Tech News, Giveaway, Stylish Fonts, Truth/Dare/8Ball/Love, World Clocks), **Community Command Packs** পাবলিশ ও ইনস্টল, এবং **Community Bot Directory** যেখানে যেকোনো ইউজার তাদের হোস্টেড টেলিগ্রাম বট শোকেস ও শেয়ার করতে পারবে।
-* **💻 Web Code Studio (Superadmin IDE):** ব্রাউজার থেকেই সরাসরি `commands/*.js` ফাইল তৈরি, এডিট, ডিলিট ও লাইভ হট-রিলোড করুন — বিল্ট-ইন `vm.Script` সিনট্যাক্স চেকারসহ (জিরো ডাউনটাইম)।
-* **🤖 Multi-Bot Engine (48+ Modules, 94+ Commands):** একটি মেইন বট + আনলিমিটেড সাব-বট। প্রতিটি বটের ডাটা (`users.json`, `groups.json`, `admins.json`, `vips.json`, `filestore.json`, `settings.json`) আলাদা `data/bots/<botId>/` ফোল্ডারে সম্পূর্ণ আইসোলেটেড থাকে।
-* **⚡ Zero-Config Auto-Command Loader & Live Hot-Watcher:** `commands/` ফোল্ডারে যেকোনো নতুন `.js` ফাইল রাখলেই সাথে সাথে বট সেটি অটোমেটিক ডিটেক্ট করে লোড করে নেবে — `index.js` বা `botManager.js` এডিট করা বা বট রিস্টার্ট দেওয়ার দরকার নেই!
-* **🩺 Smart Console Error Diagnostics:** কোনো কমান্ড ফাইলে `SyntaxError`, missing npm package, invalid export বা runtime crash হলে বট অফ না হয়ে কনসোলে ফাইলের নাম, exact line number, code snippet এবং fix hint দেখিয়ে দেয়।
-* **📥 Live-Verified Multi-Engine Downloaders (Long Timeouts):** YouTube Video/Shorts/Audio (`@distube/ytdl-core` v5), Facebook, TikTok, Spotify এবং Auto-Link Detect — সবগুলো **90s–300s (5 min)** লং টাইমআউটসহ অপ্টিমাইজড যাতে বড় ভিডিও ডাউনলোডে টাইমআউট এরর না আসে।
-* **🔐 Security & Mandatory GBAN:** সব Sub-Bot token `AES-256-GCM` দিয়ে encrypted থাকে। এছাড়া `security/gban.js` গ্লোবাল ব্যান প্রটেকশন ও GitHub Update Alert সিস্টেম বাধ্যতামূলকভাবে অ্যাক্টিভ থাকে।
-* **📱 Pterodactyl-Style Live Console + Mobile-First Dashboard:** ইমোজি-ফ্রি কাস্টম SVG আইকন UI, ফোনের জন্য অপ্টিমাইজড Bottom Nav, লাইভ TrueColor ANSI কনসোল + CPU/RAM টেলিমেট্রি, Command On/Off টগল, Custom Command Builder, 1-Click ZIP Backup এবং Pterodactyl-friendly GitHub ZIP Updater।
+### মূল আর্কিটেকচার ও হাইলাইটস (v4.2.0 Pro)
+* **🎨 Pro White-Blue Web Dashboard + `Ctrl+K` Command Palette:** Workspace Hero Banner (`Open in Telegram ↗`), দ্রুত পেজ/বট সুইচ করার `Ctrl+K` Command Palette, Theme Accent Switcher (`Royal Blue` / `Ocean Sky` / `Indigo Pro`), Commands Filter Pills ও File Store-এ ১-ক্লিক Copy Share Link।
+* **🏪 Plugin & Bot Marketplace + Custom Command Requests:** ১-ক্লিকে ৮টি লাইভ-ভেরিফাইড অফিসিয়াল প্লাগইন ইনস্টল (BD Prayer Times, Live Crypto USD/BDT, Currency FX, Tech News, Giveaway, Stylish Fonts, Fun Pack, World Clocks), **Community Command Packs**, **Community Bot Directory**, এবং ইউজারদের **Custom Command Request** সিস্টেম যা সরাসরি আপনার **Telegram Admin ID (`OWNER_ID`)**-তে অ্যালার্ট পাঠায়!
+* **🗄️ Smart TG File Store Button Wizard (`/file`, `/store`):** ক্যাটাগরি ও **⚡ Auto-Detect** বাটন মেনু, মাল্টি-ফাইল ব্যাচ কিউ, **`📝 Add / Edit Note`**, **`✅ Done & Save`**, **`🔍 Find by Hash`** এবং ফিল্টারসহ `/myfiles`।
+* **💻 Web Code Studio (Superadmin IDE):** ব্রাউজার থেকেই সরাসরি `commands/*.js` ফাইল তৈরি, এডিট, ডিলিট ও লাইভ হট-রিলোড করুন — বিল্ট-ইন `vm.Script` সিনট্যাক্স চেকারসহ।
+* **🤖 Multi-Bot Engine (48+ Modules, 110+ Commands):** মেইন বট + আনলিমিটেড সাব-বট, অটোমেটিক Telegram নেটিভ `/` মেনু বাটন (`setMyCommands`), এবং ইন্টারঅ্যাক্টিভ `<blockquote>` `/stats` ও `/help` UI।
+* **⚡ Zero-Config Auto-Command Loader & Smart Diagnostics:** `commands/` ফোল্ডারে `.js` ফাইল রাখলেই সাথে সাথে লাইভ হট-লোড হয়; কোনো এরর থাকলে কনসোলে exact line number ও fix hint দেখায়।
+* **📥 Live-Verified Multi-Engine Downloaders (Long Timeouts):** YouTube Video/Shorts/Audio (`@distube/ytdl-core` v5), Facebook, TikTok, Spotify এবং Auto-Link Detect (**90s–300s** টাইমআউটসহ)।
+* **🔐 Security & Mandatory GBAN:** সব Sub-Bot token `AES-256-GCM` এনক্রিপ্টেড, সাথে `security/gban.js` গ্লোবাল ব্যান প্রটেকশন ও GitHub Update Alert সিস্টেম।
+* **📱 Pterodactyl-Style Live Console + Mobile-First Dashboard:** ইমোজি-ফ্রি কাস্টম SVG আইকন UI, ফোনের জন্য অপ্টিমাইজড Bottom Nav, TrueColor ANSI লাইভ কনসোল + CPU/RAM টেলিমেট্রি এবং Pterodactyl-friendly GitHub ZIP Updater।
 
 ---
 
@@ -169,12 +171,13 @@
 | `/sora` / `/imagine` / `/draw` | `/sora Futuristic neon car` | Sora AI টেক্সট-টু-ইমেজ জেনারেটর |
 | `/deepimg` / `/deep` | `/deepimg Anime warrior` | Deep AI আর্ট জেনারেটর |
 
-### 📂 Telegram File Store & Secret Vault
+### 📂 Smart Telegram File Store (Button Wizard) & Secret Vault
 | কমান্ড | ব্যবহার পদ্ধতি | কাজ |
 | :--- | :--- | :--- |
-| `/get` / `/file` | `/get <12-char-hash>` | হ্যাশ কোড দিয়ে TG File Store থেকে ফাইল ডাউনলোড *(অথবা ডাইরেক্ট লিংক `?start=file_<HASH>`)* |
-| `/fileinfo` | `/fileinfo <hash>` | সেভ করা ফাইলের নাম, সাইজ ও ডাউনলোড কাউন্ট দেখা |
-| `/myfiles` / `/delfile` | `/myfiles` \| `/delfile <hash>` | নিজের আপলোড করা ফাইলের লিস্ট দেখা ও ডিলিট করা |
+| `/file` / `/store` / `/filestore` | `/file` বা `/store` *(বা ফাইলে রিপ্লাই / ক্যাপশন)* | আধুনিক বাটন উইজার্ড ওপেন করে — **⚡ Auto-Detect** বা নির্দিষ্ট টাইপ (`Document`, `Video`, `Photo`, `Audio`, `GIF`) সিলেক্ট করে ব্যাচ আপলোড, **`📝 Add/Edit Note`** ও **`✅ Done & Save`**! |
+| `/get` / `/file <hash>` | `/get <12-char-hash>` *(বা ডিরেক্ট শেয়ার লিংক)* | হ্যাশ বা শেয়ার লিংক (`?start=file_<HASH>`) দিয়ে সাথে সাথে ফাইল ডাউনলোড *(অথবা `🔍 Find by Hash` বাটন)* |
+| `/fileinfo` | `/fileinfo <hash>` | সেভ করা ফাইলের ডিটেইলস, নোট, সাইজ, ডাউনলোড কাউন্ট ও এডিট/ডিলিট বাটন |
+| `/myfiles` / `/delfile` | `/myfiles` \| `/delfile <hash>` | টাইপ-ফিল্টার (`All`/`Docs`/`Video`/`Photo`/`Audio`) ও ১-ক্লিক ডাউনলোড/ডিলিট বাটনসহ নিজের ফাইল লিস্ট |
 | `/drop` / `/pickup` | `/drop` → কোড পাবেন → `/pickup <code>` | ওয়ান-টাইম সিক্রেট ডেড-ড্রপ ভল্ট (ফাইল/মেসেজ গোপনে শেয়ার করার জন্য) |
 
 ### 🎙️ Voice & Text-to-Speech

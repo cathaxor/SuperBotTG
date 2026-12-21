@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css?v=4.1.1" />
-  <script data-cfasync="false" src="/icons.js?v=4.1.1"></script>
+  <link rel="stylesheet" href="/style.css?v=4.2.0" />
+  <script data-cfasync="false" src="/icons.js?v=4.2.0"></script>
 </head>
 <body>
   <div class="bg-mesh" aria-hidden="true">
@@ -31,7 +31,7 @@
         <div class="hero-top-badges">
           <div class="version-chip">
             <span data-icon="zap" data-ic-class="ic-xs"></span>
-            <span>SuperBotTG v4.1</span>
+            <span>SuperBotTG v4.2</span>
           </div>
           <div class="live-pill">
             <span class="pulse-dot"></span>
@@ -66,8 +66,8 @@
           <div class="feat-card glass">
             <span class="feat-ic indigo"><span data-icon="layers" data-ic-class="ic-md"></span></span>
             <div>
-              <h4>94+ Smart Commands</h4>
-              <p>Auto YT/Shorts DL, Auto-Kick Group Mod, Notes &amp; File Store.</p>
+              <h4>110+ Smart Commands</h4>
+              <p>Marketplace Plugins, File Store Wizard, Auto-DL &amp; Group Mod.</p>
             </div>
           </div>
           <div class="feat-card glass">
@@ -272,16 +272,28 @@
 
         <div id="adminNavGroup" class="hidden">
           <div class="section-label mt-16">HOST SUPERADMIN</div>
-          <button class="nav-item nav-admin" data-panel="admin"><span data-icon="shield-alert" data-ic-class="nav-ic"></span><span>Admin Panel</span></button>
+          <button class="nav-item nav-admin" data-panel="admin">
+            <span data-icon="shield-alert" data-ic-class="nav-ic"></span>
+            <span>Admin Panel</span>
+            <span id="navPendingReqBadge" class="nav-badge hidden">0</span>
+          </button>
           <button class="nav-item nav-admin" data-panel="studio"><span data-icon="code" data-ic-class="nav-ic"></span><span>Web Code Studio</span></button>
           <button class="nav-item nav-admin" data-panel="updater"><span data-icon="cloud-download" data-ic-class="nav-ic"></span><span>GitHub Updater</span></button>
         </div>
       </nav>
 
       <div class="sidebar-footer">
+        <div class="accent-bar" id="accentPicker" aria-label="Theme Accent">
+          <span class="accent-label">Theme</span>
+          <div class="accent-dots">
+            <button type="button" class="accent-dot royal active" data-accent-pick="royal" title="Royal Blue"></button>
+            <button type="button" class="accent-dot ocean" data-accent-pick="ocean" title="Ocean Sky"></button>
+            <button type="button" class="accent-dot indigo" data-accent-pick="indigo" title="Indigo Pro"></button>
+          </div>
+        </div>
         <div class="enc-badge">
           <span data-icon="lock" data-ic-class="ic-xs"></span>
-          <span>AES-256-GCM Protected</span>
+          <span>AES-256-GCM • v4.2</span>
         </div>
         <div class="sidebar-footer-actions">
           <button id="openAccountModalBtn" class="btn btn-ghost btn-sm btn-full">
@@ -309,6 +321,11 @@
           </div>
         </div>
         <div class="topbar-right">
+          <button type="button" id="openCmdPaletteBtn" class="cmd-palette-trigger" title="Quick Jump (Ctrl+K)">
+            <span data-icon="search" data-ic-class="ic-xs"></span>
+            <span class="hide-xs">Quick jump...</span>
+            <kbd class="kbd-hint hide-xs">Ctrl K</kbd>
+          </button>
           <span id="botStatusBadge" class="status-pill stopped">
             <span class="dot"></span>
             <span class="status-text">STOPPED</span>
@@ -333,7 +350,44 @@
 
       <!-- ===== PANEL 1: OVERVIEW & POWER ===== -->
       <section id="panel-overview" class="panel-section fade-up">
-        <div class="stats-grid">
+        <div class="workspace-hero">
+          <div class="wh-left">
+            <div class="wh-avatar">
+              <span data-icon="bot" data-ic-class="ic-lg"></span>
+            </div>
+            <div class="min-w-0">
+              <div class="wh-title-row">
+                <h3 id="heroBotName" class="wh-name truncate">SuperBotTG</h3>
+                <span id="heroRolePill" class="wh-role-pill">HOST</span>
+              </div>
+              <div class="wh-sub">
+                <span id="heroBotHandle">@pending</span>
+                <span>•</span>
+                <span id="heroBotOwner">Owner UID: -</span>
+              </div>
+            </div>
+          </div>
+          <div class="wh-actions">
+            <a id="heroTelegramLink" href="https://t.me/" target="_blank" rel="noopener" class="btn btn-hero-white btn-sm">
+              <span>Open in Telegram</span>
+              <span data-icon="external-link" data-ic-class="ic-xs"></span>
+            </a>
+            <button type="button" class="btn btn-hero-glass btn-sm" data-quick-nav="console">
+              <span data-icon="terminal" data-ic-class="ic-xs"></span>
+              <span>Console</span>
+            </button>
+            <button type="button" class="btn btn-hero-glass btn-sm" data-quick-nav="marketplace">
+              <span data-icon="store" data-ic-class="ic-xs"></span>
+              <span>Marketplace</span>
+            </button>
+            <button type="button" class="btn btn-hero-glass btn-sm" data-quick-nav="filestore">
+              <span data-icon="hard-drive" data-ic-class="ic-xs"></span>
+              <span>Files</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="stats-grid mt-16">
           <div class="stat-card glass">
             <div class="stat-head">
               <span class="stat-label">Registered Users</span>
@@ -513,9 +567,16 @@
               </div>
               <p class="muted-sm mt-6">Toggle any command On or Off instantly — disabled commands also hide from <code>/help</code>.</p>
             </div>
-            <div class="input-icon-wrap search-box">
-              <span class="input-ic-slot"><span data-icon="search" data-ic-class="ic-sm"></span></span>
-              <input type="text" id="cmdSearchInput" placeholder="Search commands..." />
+            <div class="cmd-toolbar-right">
+              <div class="ptero-mode-tabs">
+                <button type="button" class="ptero-tab active" data-cmd-filter="all">All (<span id="cmdCountAll">0</span>)</button>
+                <button type="button" class="ptero-tab" data-cmd-filter="on">Enabled (<span id="cmdCountOn">0</span>)</button>
+                <button type="button" class="ptero-tab" data-cmd-filter="off">Disabled (<span id="cmdCountOff">0</span>)</button>
+              </div>
+              <div class="input-icon-wrap search-box">
+                <span class="input-ic-slot"><span data-icon="search" data-ic-class="ic-sm"></span></span>
+                <input type="text" id="cmdSearchInput" placeholder="Search commands..." />
+              </div>
             </div>
           </div>
           <div id="commandsGrid" class="cmd-grid mt-16"></div>
@@ -666,21 +727,28 @@
               <div class="card-title-row">
                 <span data-icon="hard-drive" data-ic-class="ic-md text-indigo"></span>
                 <h3>Telegram File Store Manager</h3>
+                <span id="fsSummaryBadge" class="mk-cat featured">0 files</span>
               </div>
-              <p class="muted-sm mt-6">Files saved via <code>/store</code> on this bot with permanent SHA-256 hashes.</p>
+              <p class="muted-sm mt-6">Files saved via <code>/file</code> or <code>/store</code> on this bot — copy share links or manage hashes in 1 click.</p>
             </div>
-            <button id="refreshFilesBtn" class="btn btn-ghost btn-sm"><span data-icon="refresh" data-ic-class="ic-sm"></span><span>Refresh</span></button>
+            <div class="btn-row">
+              <div class="input-icon-wrap search-box">
+                <span class="input-ic-slot"><span data-icon="search" data-ic-class="ic-sm"></span></span>
+                <input type="text" id="fileSearchInput" placeholder="Search hash, filename, note..." />
+              </div>
+              <button id="refreshFilesBtn" class="btn btn-ghost btn-sm"><span data-icon="refresh" data-ic-class="ic-sm"></span><span>Refresh</span></button>
+            </div>
           </div>
           <div class="table-wrap mt-16">
             <table class="data-table">
               <thead>
                 <tr>
                   <th>Hash ID</th>
-                  <th>File Name</th>
+                  <th>File Name &amp; Note</th>
                   <th>Type</th>
                   <th>Size</th>
                   <th>Downloads</th>
-                  <th>Action</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody id="filesTableBody"></tbody>
@@ -1243,9 +1311,25 @@
     </div>
   </div>
 
+  <!-- ================= GLOBAL COMMAND PALETTE (CTRL+K) ================= -->
+  <div id="cmdPaletteModal" class="modal-backdrop hidden">
+    <div class="palette-card glass fade-up" role="dialog" aria-label="Quick Jump Palette">
+      <div class="palette-input-row">
+        <span data-icon="search" data-ic-class="ic-md text-cyan"></span>
+        <input type="text" id="cmdPaletteInput" placeholder="Jump to page, switch bot, or run action..." autocomplete="off" spellcheck="false" />
+        <button type="button" id="closeCmdPalette" class="icon-btn" aria-label="Close"><span data-icon="x" data-ic-class="ic-sm"></span></button>
+      </div>
+      <div id="cmdPaletteList" class="palette-list"></div>
+      <div class="palette-foot">
+        <span>Use <kbd class="kbd-hint">↑</kbd> <kbd class="kbd-hint">↓</kbd> and <kbd class="kbd-hint">Enter</kbd> to jump</span>
+        <span><kbd class="kbd-hint">Esc</kbd> to close</span>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div id="toastStack" class="toast-stack"></div>
 
-  <script data-cfasync="false" src="/app.js?v=4.1.1"></script>
+  <script data-cfasync="false" src="/app.js?v=4.2.0"></script>
 </body>
 </html>

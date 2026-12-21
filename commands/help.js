@@ -395,10 +395,10 @@ const buildQuickGuideView = (bot) => {
         `• <code>/welcome on</code> · <code>/antilink on</code>\n` +
         `• <code>/autokick 3</code> · <code>/antiflood 6</code>\n` +
         `• <code>/save rules Be nice!</code> · <code>/filter hi | Hello!</code></blockquote>\n\n` +
-        `<blockquote><b>3. Telegram File Store</b>\n` +
-        `Reply to any file with <code>/store</code> to get a permanent 12-char Hash ID &amp; share link, then retrieve anytime with <code>/get &lt;hash&gt;</code>.</blockquote>\n\n` +
-        `<blockquote><b>4. AI, Voice &amp; Daily Tools</b>\n` +
-        `Try <code>/flux</code>, <code>/gem</code>, <code>/prp</code>, <code>/tts</code>, <code>/tr bn Hello</code>, <code>/weather Dhaka</code>, <code>/qr</code>, <code>/wiki</code> &amp; <code>/tempmail</code>!</blockquote>`;
+        `<blockquote><b>3. Smart Telegram File Store Wizard</b>\n` +
+        `Tap <code>/file</code> or <code>/store</code> to pick a file type or <b>Auto-Detect</b>, upload 1 or multiple files, attach a custom note &amp; tap <b>Done &amp; Save</b>! Browse anytime with <code>/myfiles</code>.</blockquote>\n\n` +
+        `<blockquote><b>4. AI, Live Telemetry &amp; Daily Tools</b>\n` +
+        `Try <code>/stats</code> (interactive monitor), <code>/flux</code>, <code>/gem</code>, <code>/prp</code>, <code>/tts</code>, <code>/tr bn Hello</code>, <code>/weather Dhaka</code>, <code>/qr</code>, <code>/wiki</code> &amp; <code>/tempmail</code>!</blockquote>`;
 
     return {
         text,

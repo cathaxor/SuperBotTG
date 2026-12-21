@@ -2,59 +2,79 @@
 
 # ⚡ SuperBotTG
 
-**Modular Telegram Multi-Bot Platform & Modern Web Dashboard**
+**Next-Gen Modular Telegram Multi-Bot Platform, Plugin Marketplace & Web Control Plane**
 
-[![Version](https://img.shields.io/badge/Version-v4.1.1%20Marketplace-2563eb?style=for-the-badge)](https://github.com/CATHAXOR/SuperBotTG/releases/tag/v4.1.1)
-[![Node.js](https://img.shields.io/badge/Node.js-18%2B%20%7C%2024%20Ready-34d399?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org)
-[![License](https://img.shields.io/badge/License-MIT-818cf8?style=for-the-badge)](./LICENSE)
+[![Version](https://img.shields.io/badge/Version-v4.2.0%20Pro-2563eb?style=for-the-badge)](https://github.com/CATHAXOR/SuperBotTG/releases/tag/v4.2.0)
+[![Commands](https://img.shields.io/badge/Commands-110%2B%20Live-0ea5e9?style=for-the-badge)](#built-in-bot-command-suites-110-commands)
+[![Node.js](https://img.shields.io/badge/Node.js-18%2B%20%7C%2024%20Ready-10b981?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org)
+[![License](https://img.shields.io/badge/License-MIT-4f46e5?style=for-the-badge)](./LICENSE)
 
-[![Website](https://img.shields.io/badge/Website-cathaxor.com-0ea5e9?style=for-the-badge&logo=googlechrome&logoColor=white)](https://cathaxor.com)
+[![Website](https://img.shields.io/badge/Website-cathaxor.com-0284c7?style=for-the-badge&logo=googlechrome&logoColor=white)](https://cathaxor.com)
 [![Instagram](https://img.shields.io/badge/Instagram-@abdullah__trzz-E4405F?style=for-the-badge&logo=instagram&logoColor=white)](https://instagram.com/abdullah_trzz)
 [![GitHub](https://img.shields.io/badge/GitHub-CATHAXOR-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/CATHAXOR)
 
 <br/>
 
-🌐 **Read this README in:** **English** &nbsp;|&nbsp; **[বাংলা (Bengali)](./README.bn.md)**
+🌐 **Read this README in:** **English** &nbsp;|&nbsp; **[বাংলা (Full Professional Guide)](./README.bn.md)**
 
 </div>
 
 ---
 
-**SuperBotTG** is a complete, production-ready Telegram Multi-Bot platform with a crisp **White & Royal Blue Web Dashboard**, built-in **Plugin & Bot Marketplace**, **Web Code Studio**, and **Pterodactyl-Style Live Console**. Self-host it freely on your VPS, Proxmox, or Pterodactyl Panel (Node.js 24) with zero license keys, or host unlimited customizable personal Sub-Bots for your community behind a Cloudflare Tunnel.
+**SuperBotTG** is a complete, production-grade **Telegram Multi-Bot Cloud Platform** powered by a crisp **White & Royal Blue Web Dashboard**. Self-host freely on any VPS, Proxmox VM, or **Pterodactyl Panel (Node.js 24)** with zero license keys — run your Main Bot and host **unlimited customizable personal Sub-Bots** behind a Cloudflare Tunnel.
 
 ---
 
-## ✨ Key Features
+## ✨ What's New in v4.2.0
 
-### 🏪 Plugin & Bot Marketplace + Web Code Studio (NEW in v4.1)
-* **1-Click Official Plugin Store:** Install 8 live-verified plugins directly into any bot with instant hot-reload — **BD Prayer Times & Hijri**, **Live Crypto (USD/BDT)**, **Currency FX Converter**, **Tech News (HN)**, **Interactive Giveaways**, **Stylish Unicode Fonts**, **Fun Pack (Truth/Dare/8Ball/Love)**, and **World Clocks**.
-* **Community Command Packs:** Any user can publish reusable `/commands` with inline buttons to the Marketplace, and other bot owners can 1-click install them.
-* **Community Bot Directory:** Users can showcase & list their hosted Telegram bots in the Marketplace directory with live online status, command counts, Featured badges, and direct `Open Bot ↗` links.
-* **Web Code Studio (Superadmin IDE):** Browse, create, edit, syntax-check (`vm.Script`), delete, and live hot-reload `commands/*.js` modules right from the browser with zero downtime.
+| Module | Highlights |
+| :--- | :--- |
+| **🎨 Pro White-Blue Dashboard UI** | Executive Workspace Hero Banner (`Open in Telegram ↗`), **`Ctrl+K` Global Quick Command Palette**, Theme Accent Switcher (`Royal Blue` / `Ocean Sky` / `Indigo Pro`), Commands Filter Pills (`All` / `Enabled` / `Disabled`), and 1-click Copy Hash & Share Link in File Store Manager — zero lag on Mobile & PC. |
+| **🗄️ Smart File Store Button Wizard** | Send `/file` or `/store` to open an interactive category & **⚡ Auto-Detect** button wizard (`Document`, `Video`, `Photo`, `Audio/Voice`, `GIF/Sticker`), batch/album staging queue, **`📝 Add / Edit Note`** button, **`✅ Done & Save`**, **`🔍 Find by Hash`**, and filtered `/myfiles` cards. |
+| **📩 Custom Command Request System** | Users request tailored custom commands right from the Marketplace — triggers an **instant Telegram alert to Admin `OWNER_ID`** + live **Superadmin Request Inbox** with status tracking, Admin replies (notifies requester on Telegram), and **1-click Code in Studio**. |
+| **🏪 Plugin & Bot Marketplace** | 1-click install/disable **8 live-verified Official Plugins**, publish/install **Community Command Packs**, and showcase hosted bots in the **Community Bot Directory** with live online status & Featured badges. |
+| **💻 Web Code Studio (Superadmin IDE)** | Browse, create, edit, delete, and live hot-reload `commands/*.js` directly in the browser with `vm.Script` syntax diagnostics & zero downtime. |
+| **🖥️ Pterodactyl-Style Live Console** | TrueColor ANSI `stdout`/`stderr` log streaming, live HTTP request monitor, real-time CPU/RAM/Uptime telemetry cards, and an interactive `container@superbottg:~$` terminal bar. |
+| **🤖 Native Bot `/` Menu & Modern Telemetry** | Auto-syncs Telegram's native bottom-left `/` Command Menu on boot (`setMyCommands`), interactive `<blockquote>` `/stats` & `/ping` monitor tabs (`Overview` / `Hardware` / `Bot Info`), and paginated `/help`. |
 
-### 🤖 Multi-Bot Engine & Mobile-First Web Dashboard
-* **Unlimited Personal Sub-Bots:** Users register on the Web Dashboard and launch their own Telegram bot using just their **Telegram User ID** and **Bot Token** — zero license key required.
-* **Crisp White & Royal Blue UI:** Self-hosted **SVG icons** (zero emojis, zero CDN lag), smooth 60fps animations, custom sidebar Bot Switcher, and a dedicated **mobile bottom navigation bar** & slide-over drawer.
-* **Pterodactyl-Style Full Live Console:** Real-time TrueColor ANSI stdout/stderr log streaming, live Web HTTP traffic logs, CPU/RAM/Uptime telemetry cards, and an interactive `container@superbottg:~$` command bar.
-* **Full Per-Bot Customization:** Custom Bot Name, Brand Footer, Group Welcome Message, Anti-Link protection, and Auto-Downloader toggles.
-* **Live Command Toggle Manager:** Auto-detects all 94+ live commands and lets bot owners enable/disable any command instantly (disabled commands also hide from `/help`).
-* **Custom Command Builder:** Create custom `/commands` directly from the web UI with dynamic variables (`{name}`, `{username}`, `{uid}`, `{botName}`, `{date}`), photo URLs, and inline buttons.
-* **AES-256-GCM Encrypted Token Storage:** Sub-bot tokens are encrypted immediately with `AES-256-GCM` and are never exposed in plaintext in APIs, logs, or backups.
-* **Isolated Per-Bot Data & Backup ZIP:** Every bot stores its own data in `data/bots/<botId>/` and supports 1-click isolated ZIP backups.
+---
 
-### 🛡️ Host Superadmin Admin Panel
-* **Live Telemetry:** Real-time counts of **Online Bots**, Total Bots, Registered Accounts, RAM usage, and Node.js runtime info.
-* **Full Host Oversight:** Force Start, Stop, Restart, or Delete any hosted bot, and Ban/Unban web accounts.
-* **Global Maintenance / Load-Shedding Notice:** Toggle a live notice banner on the login page & dashboard header with one click.
-* **Git-Free GitHub ZIP Updater:** Built for **Pterodactyl Panel (Node.js 24)** and VPS setups — safely updates code files from GitHub ZIP while preserving `.env` and `data/`.
+## 🧩 Official 1-Click Marketplace Plugins (Live-Verified)
 
-### 📦 Built-in Bot Command Suites (66+ Commands)
-* **Auto-Detect Downloaders:** Paste any **YouTube Video, YouTube Shorts**, Facebook, Instagram, or TikTok link directly in chat for automatic download (`/yt`, `/yta`, `/fbdl`, `/tikdl`, `/spo`, `/dl`).
-* **Complete Group Moderation Suite (20+ Commands):** `/welcome`, `/antilink`, `/kick`, `/ban`, `/unban`, `/mute`, `/unmute`, `/warn` (3-strike auto-mute), `/unwarn`, `/warns`, `/pin`, `/unpin`, `/del`, `/purge`, `/promote`, `/demote`, `/lock`, `/unlock`, `/rules`, `/groupinfo`.
-* **Telegram File Store:** `/store`, `/get`, `/fileinfo`, `/myfiles`, `/delfile` — permanent **12-char SHA-256 Hash** + direct Telegram share link (`?start=file_<HASH>`).
-* **AI & Daily Utilities:** `/gpt`, `/gem`, `/prp`, `/flux`, `/deepimg`, `/sora`, `/img`, `/upload` (ImgBB), `/tts`, `/text2voice`, `/qr`, `/short`, `/tr`, `/dict`, `/weather`, `/ip`, `/encode`, `/obfuscate`, `/tempmail`, `/chat`, `/ping`, `/stats`, `/broadcast`, `/userlist`, `/myid`.
-* **Auto-Discovery Help Menu (`/help`, `/start`):** Automatically reads all active & custom commands with interactive category buttons, descriptions, and usage examples.
-* **Mandatory Security & Update Feed (`security/gban.js`):** Built-in global ban integrity protection and automatic console notifications whenever new updates or changed files are pushed to GitHub.
+Every external API used by Official Plugins is verified live (or runs 100% natively offline):
+
+| Plugin | Commands | Description |
+| :--- | :--- | :--- |
+| **BD Prayer Times & Hijri** | `/prayer`, `/namaz` | Daily Fajr–Isha prayer timings & Hijri date for Dhaka or any city (AlAdhan API) |
+| **Live Crypto Tracker** | `/crypto`, `/btc` | Real-time BTC, ETH, TON, SOL, BNB & USDT prices in **USD & BDT** (CoinGecko) |
+| **Currency FX Converter** | `/rate`, `/fx` | Live global currency conversion (USD, BDT, EUR, GBP, SAR, INR — ExchangeRate API) |
+| **Tech & Dev News** | `/technews`, `/hn` | Top trending developer & startup stories from HackerNews |
+| **Interactive Giveaway** | `/giveaway` | 1-click Join button & automatic fair random winner draw in groups |
+| **Stylish Unicode Fonts** | `/font`, `/stylish` | Convert any text into 6 stylish Unicode fonts (100% offline) |
+| **Group Fun Pack** | `/truth`, `/dare`, `/8ball`, `/love` | Classic interactive group party games (100% offline) |
+| **World Clocks** | `/time`, `/clock` | Live synced clocks for Dhaka, Makkah, London, New York & Tokyo (100% offline) |
+
+---
+
+## 🤖 Multi-Bot Engine & Security
+
+* **Unlimited Personal Sub-Bots:** Users create a free dashboard account and deploy their personal Telegram bot using only their **Telegram User ID** and **@BotFather Token** — zero license keys.
+* **AES-256-GCM Encrypted Vault:** Bot tokens are encrypted immediately with `AES-256-GCM` and are never exposed in plaintext in APIs, logs, or ZIP backups.
+* **Isolated Per-Bot Workspaces:** Each bot stores its own `users.json`, `groups.json`, `admins.json`, `vips.json`, `filestore.json`, `settings.json`, and `custom_commands.json` inside `data/bots/<botId>/`, with 1-click isolated ZIP backup downloads.
+* **Zero-Config Command Auto-Loader:** Drop any `.js` file into `commands/` (or save via Web Code Studio / `/addcmd`) and it auto-validates & hot-reloads live across running bots in `< 1s` with line-numbered console error diagnostics.
+* **Dual Mobile-Safe Auth:** Seamless `HttpOnly` cookie + `Bearer` token auth + in-app **Change Password** modal (with `.env` Superadmin sync).
+* **Node 24 IPv4 & NAT Stability:** Built-in IPv4-first DNS + fresh-socket long-polling recovery prevents `AggregateError` and NAT `ETIMEDOUT` drops.
+* **Mandatory Security & Update Feed (`security/gban.js`):** Global ban integrity guard (`CATHAXOR/gbantg`) and automatic console update alerts whenever new releases ship to GitHub.
+
+---
+
+## 📦 Built-in Bot Command Suites (110+ Commands)
+
+* **Smart TG File Store Wizard:** `/file`, `/store`, `/get`, `/myfiles`, `/fileinfo`, `/delfile` — category picker + **Auto-Detect**, batch/album queue, Add/Edit Note buttons, permanent **12-char SHA-256 Hash**, Share Links (`?start=file_<HASH>`), plus Secret Vault (`/drop`, `/pickup`).
+* **Auto-Detect Downloaders (90s–300s Long Timeouts):** Paste any YouTube Video, YouTube Shorts, Facebook, or TikTok link directly in chat — or use `/yt`, `/yta`, `/fbdl`, `/tikdl`, `/spo`, `/dl`.
+* **Complete Group Auto-Moderation (30+ Commands):** `/welcome`, `/goodbye`, `/antilink`, `/autokick`, `/antiflood`, `/addword`, `/delword`, `/wordlist`, `/save`, `/note`, `/notes`, `/delnote`, `/filter`, `/filters`, `/delfilter`, `/kick`, `/ban`, `/unban`, `/mute`, `/unmute`, `/warn`, `/unwarn`, `/warns`, `/pin`, `/unpin`, `/del`, `/purge`, `/promote`, `/demote`, `/lock`, `/unlock`, `/rules`, `/groupinfo`, `/userinfo`, `/admins`.
+* **AI Studio, Voice & Utilities:** `/gem`, `/prp`, `/gpt`, `/flux`, `/deepimg`, `/sora`, `/img` (7-in-1 AI Image Tools), `/upload` (ImgBB), `/tts`, `/text2voice`, `/qr`, `/short`, `/tr`, `/dict`, `/wiki`, `/weather`, `/calc`, `/pass`, `/base64`, `/hash`, `/poll`, `/remind`, `/site`, `/ip`, `/tempmail`, `/inbox`, `/read`, `/encode`, `/obfuscate`, `/chat`, `/stats`, `/ping`, `/myid`, `/broadcast`, `/userlist`.
+* **Git-Free GitHub ZIP Updater:** Safely update code files directly from GitHub inside Pterodactyl Panel without needing `git` — preserves `.env` and `data/`.
 
 ---
 
@@ -62,10 +82,12 @@
 
 ```mermaid
 flowchart LR
-    Browser["Web Browser (Desktop & Mobile)"] --> CF["Cloudflare Tunnel / Direct HTTP"]
-    CF --> Express["Express Dashboard & Admin Panel (0.0.0.0:PORT)"]
+    Browser["Web Dashboard (PC & Mobile • Ctrl+K)"] --> CF["Cloudflare Tunnel / HTTP"]
+    CF --> Express["Express Control Plane (0.0.0.0:PORT)"]
+    Express --> Market["Marketplace, Requests & Web Code Studio"]
+    Express --> Console["Pterodactyl Live ANSI Console (SSE)"]
     Express --> BotMgr["Multi-Bot Manager (Main + Unlimited Sub-Bots)"]
-    BotMgr --> TG["Telegram Bot API (Long Polling)"]
+    BotMgr --> TG["Telegram Bot API (IPv4 Auto-Heal Polling)"]
     BotMgr --> Data["Isolated Data (data/bots/<id>/)"]
     Express --> Updater["Git-Free GitHub ZIP Updater"]
     Updater --> GH["GitHub: CATHAXOR/SuperBotTG"]
@@ -75,7 +97,7 @@ flowchart LR
 
 ## 🚀 Quick Start (Self-Hosting)
 
-### 1. Clone or Download
+### 1. Clone & Install
 ```bash
 git clone https://github.com/CATHAXOR/SuperBotTG.git
 cd SuperBotTG
@@ -83,7 +105,6 @@ npm install
 ```
 
 ### 2. Configure `.env`
-Copy `.env.example` to `.env` and fill in your credentials:
 ```bash
 cp .env.example .env
 ```
@@ -91,42 +112,40 @@ cp .env.example .env
 | Variable | Description |
 | :--- | :--- |
 | `BOT_TOKEN` | Main Telegram Bot Token from `@BotFather` |
-| `OWNER_ID` | Your numeric Telegram User ID (from `@userinfobot`) |
+| `OWNER_ID` | Your numeric Telegram User ID (from `@userinfobot` — also receives Custom Command Requests!) |
 | `PORT` | Web Dashboard port (Pterodactyl `SERVER_PORT` is auto-detected) |
-| `APP_SECRET` | Random 64-character secret string for AES-256-GCM encryption & sessions |
-| `ADMIN_USERNAME` | Initial Superadmin username for the Web Admin Panel |
-| `ADMIN_PASSWORD` | Initial Superadmin password (use a strong password!) |
+| `APP_SECRET` | Random 64-character secret string for `AES-256-GCM` encryption & auth sessions |
+| `ADMIN_USERNAME` | Superadmin username for the Web Admin Panel |
+| `ADMIN_PASSWORD` | Superadmin password (use a strong password — synced on restart) |
 | `GITHUB_REPO` | Default `CATHAXOR/SuperBotTG` (update checker & ZIP updater) |
-| `GBAN_URL` | Mandatory security & update feed URL (do not remove) |
+| `GBAN_URL` | Mandatory security & update feed URL (`CATHAXOR/gbantg`) — do not remove |
 | `IMGBB_API_KEY` | Optional ImgBB API key for `/upload` |
 
-### 3. Start the Bot & Web Dashboard
+### 3. Launch
 ```bash
 npm start
 ```
-Open `http://localhost:3000` (or your configured port / domain) and sign in with your Superadmin account.
+Open `http://localhost:3000` (or your domain) and sign in with your Superadmin credentials.
 
 ---
 
-## ☁️ Pterodactyl Panel (Node.js 24) + Cloudflare Tunnel Setup
+## ☁️ Pterodactyl Panel (Node.js 24) + Cloudflare Tunnel
 
 No public IP required!
 
-1. Upload the files to your **Pterodactyl Node.js 24** container (excluding `node_modules/`).
-2. Create `.env` in `/home/container/.env`.
-3. Set Startup Command:
+1. Upload all project files to your **Pterodactyl Node.js 24** container (excluding `node_modules/`).
+2. Create `/home/container/.env` with your configuration.
+3. Startup Command:
    ```bash
    chmod -R u+rwX /home/container 2>/dev/null || true; if [ -f /home/container/package.json ]; then /usr/local/bin/npm install --omit=dev; fi; /usr/local/bin/node /home/container/index.js
    ```
-4. In **Cloudflare Zero Trust ➜ Networks ➜ Tunnels ➜ Public Hostname**, add:
-   * **Subdomain / Domain:** `bot.yourdomain.com`
-   * **Service Type:** `HTTP`
-   * **URL:** `<your-server-local-ip>:<SERVER_PORT>`
-   * Turn **HTTP2 Origin** `Off` under HTTP Settings for smooth SSE live console streaming.
+4. In **Cloudflare Zero Trust ➜ Networks ➜ Tunnels ➜ Public Hostname**:
+   * **Service:** `HTTP` → `<your-server-local-ip>:<SERVER_PORT>`
+   * **HTTP Settings:** Turn **HTTP2 Origin** `Off` for uninterrupted SSE live console streaming.
 
 ---
 
-## 👤 Author & Links
+## 👤 Author & Connect
 
 * 🌐 **Website:** [cathaxor.com](https://cathaxor.com)
 * 📸 **Instagram:** [@abdullah_trzz](https://instagram.com/abdullah_trzz)

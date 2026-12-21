@@ -816,6 +816,8 @@ async function startBotInstance({ botId, token, ownerTelegramId, isSubBot, meta 
         try {
             const me = await bot.getMe();
             if (rt.bot !== bot) return;
+            bot.botUsername = me.username;
+            bot.me = me;
             rt.meta = {
                 ...(rt.meta || {}),
                 botUsername: me.username,
@@ -826,6 +828,34 @@ async function startBotInstance({ botId, token, ownerTelegramId, isSubBot, meta 
             rt.lastError = null;
             const failSuffix = failed > 0 ? `, ${failed} failed` : '';
             pushBotLog(botId, 'ok', 'ONLINE', `@${me.username} is live (${loaded} modules${failSuffix}, ${bot.registeredCommands.size} commands)`, true);
+
+            // Auto-sync Telegram's native "/" bottom-left Command Menu for both Main & Sub-Bots
+            const disabled = new Set(bot.getSettings().disabledCommands || []);
+            const menuCandidates = [
+                { command: 'start', description: 'Open interactive welcome & command menu' },
+                { command: 'help', description: 'Browse all command categories & examples' },
+                { command: 'file', description: 'Open Smart TG File Store button wizard' },
+                { command: 'store', description: 'Save files & get permanent Hash + Link' },
+                { command: 'myfiles', description: 'Browse & download your stored files' },
+                { command: 'yt', description: 'Download YouTube videos & Shorts' },
+                { command: 'dl', description: 'All-in-one video downloader (YT/FB/TT)' },
+                { command: 'fbdl', description: 'Download Facebook videos & reels' },
+                { command: 'tikdl', description: 'Download TikTok videos without watermark' },
+                { command: 'spo', description: 'Download Spotify tracks as audio' },
+                { command: 'img', description: '7-in-1 AI Image Studio' },
+                { command: 'tts', description: 'Convert text into a voice note' },
+                { command: 'weather', description: 'Check live city weather forecast' },
+                { command: 'qr', description: 'Generate an HD QR code image' },
+                { command: 'stats', description: 'Interactive live bot & server telemetry' },
+                { command: 'ping', description: 'Check Telegram API latency' }
+            ];
+            const activeMenu = menuCandidates.filter(c =>
+                c.command === 'start' || c.command === 'help' ||
+                (!disabled.has(c.command) && (bot.registeredCommands.has(c.command) || c.command === 'file'))
+            );
+            if (activeMenu.length > 0 && typeof bot.setMyCommands === 'function') {
+                bot.setMyCommands(activeMenu).catch(() => {});
+            }
         } catch (err) {
             const msg = err?.message || String(err);
             const isAuthFatal = msg.includes('401 Unauthorized') || msg.includes('404 Not Found');
