@@ -119,7 +119,7 @@ const COMMAND_META = {
 
     // --- AI & Generators ---
     prp:        { cat: 'ai',    level: 0, usage: '/prp <question>', desc: 'Ask Perplexity AI for researched answers.', example: '/prp Latest Node.js LTS' },
-    gem:        { cat: 'ai',    level: 0, usage: '/gem <question>', desc: 'Ask Gemini AI for answers & explanations.', example: '/gem Explain Docker' },
+    gem:        { cat: 'ai',    level: 0, usage: '/gem [question]  |  /ai [question]', desc: 'Multi-Model AI Studio (Flash, Deep Study & Coder Pro) with 1-tap switcher.', example: '/gem Explain Docker in Bangla' },
     gpt:        { cat: 'ai',    level: 0, usage: '/gpt <question>', desc: 'Ask ChatGPT (VIP/Admin) for code & help.', example: '/gpt Write an Express route' },
     flux:       { cat: 'ai',    level: 0, usage: '/flux <prompt>', desc: 'Generate HD AI images with FLUX.', example: '/flux Cyberpunk Dhaka night' },
     deepimg:    { cat: 'ai',    level: 0, usage: '/deepimg <prompt>', desc: 'Generate AI artwork with DeepImg.', example: '/deepimg Futuristic city' },
