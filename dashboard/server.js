@@ -148,24 +148,26 @@ function createDashboardApp() {
     });
 
     app.post('/api/auth/register', (req, res) => {
-        const result = auth.registerAccount(req.body || {});
+        const clientMeta = auth.extractClientMeta(req);
+        const result = auth.registerAccount(req.body || {}, clientMeta);
         if (!result.ok) {
-            console.log(`\x1b[33m[WEB-AUTH]\x1b[0m Register rejected: ${result.error}`);
+            console.log(`\x1b[33m[WEB-AUTH]\x1b[0m Register rejected (${clientMeta.ip}): ${result.error}`);
             return res.status(400).json(result);
         }
         setSessionCookie(req, res, result.token);
-        console.log(`\x1b[32m[WEB-AUTH]\x1b[0m New account registered: ${result.user.username}`);
+        console.log(`\x1b[32m[WEB-AUTH]\x1b[0m New account registered: ${result.user.username} (IP: ${clientMeta.ip} • ${clientMeta.country} • ${clientMeta.deviceSummary})`);
         res.json({ ok: true, user: result.user, token: result.token });
     });
 
     app.post('/api/auth/login', (req, res) => {
-        const result = auth.loginAccount(req.body || {});
+        const clientMeta = auth.extractClientMeta(req);
+        const result = auth.loginAccount(req.body || {}, clientMeta);
         if (!result.ok) {
-            console.log(`\x1b[33m[WEB-AUTH]\x1b[0m Login failed for "${String(req.body?.username || '').slice(0, 32)}": ${result.error}`);
+            console.log(`\x1b[33m[WEB-AUTH]\x1b[0m Login failed for "${String(req.body?.username || '').slice(0, 32)}" (${clientMeta.ip}): ${result.error}`);
             return res.status(401).json(result);
         }
         setSessionCookie(req, res, result.token);
-        console.log(`\x1b[32m[WEB-AUTH]\x1b[0m Login success: ${result.user.username} (${result.user.role})`);
+        console.log(`\x1b[32m[WEB-AUTH]\x1b[0m Login success: ${result.user.username} (${result.user.role} • IP: ${clientMeta.ip})`);
         res.json({ ok: true, user: result.user, token: result.token });
     });
 
@@ -431,9 +433,46 @@ function createDashboardApp() {
     // 🛡️ SUPERADMIN ADMIN PANEL ROUTES
     // ==========================================
     app.get('/api/admin/overview', requireAuth, requireSuperadmin, (req, res) => {
-        const accounts = auth.listAllAccounts();
+        const rawAccounts = auth.listAllAccountsDetailed();
         const bots = botManager.getAllBotsSummary();
-        const telemetry = botManager.getGlobalTelemetry(accounts.length);
+        const telemetry = botManager.getGlobalTelemetry(rawAccounts.length);
+
+        const accounts = rawAccounts.map(acc => {
+            const owned = bots.filter(b =>
+                acc.role === 'superadmin' ? !b.isSubBot || b.ownerAccountId === acc.id : b.ownerAccountId === acc.id
+            );
+            const runningBots = owned.filter(b => b.status === 'running').length;
+            const stoppedBots = owned.filter(b => b.status !== 'running').length;
+            const totalBotUsers = owned.reduce((s, b) => s + (b.stats?.users || 0), 0);
+            const totalBotGroups = owned.reduce((s, b) => s + (b.stats?.groups || 0), 0);
+            const totalCommandsExecuted = owned.reduce((s, b) => s + (b.resources?.commandsExecuted || 0), 0);
+            const totalRamMb = Number(owned.reduce((s, b) => s + (b.resources?.ramEstMb || 0), 0).toFixed(1));
+            return {
+                ...acc,
+                botSummary: {
+                    totalBots: owned.length,
+                    runningBots,
+                    stoppedBots,
+                    totalBotUsers,
+                    totalBotGroups,
+                    totalCommandsExecuted,
+                    totalRamMb,
+                    bots: owned.map(b => ({
+                        id: b.id,
+                        botUsername: b.botUsername,
+                        status: b.status,
+                        users: b.stats?.users || 0,
+                        groups: b.stats?.groups || 0,
+                        activeCommands: b.stats?.activeCommands || 0,
+                        totalCommands: b.stats?.totalCommands || 0,
+                        ramEstMb: b.resources?.ramEstMb || 0,
+                        cpuLoadPct: b.resources?.cpuLoadPct || 0,
+                        loadLevel: b.resources?.loadLevel || 'off'
+                    }))
+                }
+            };
+        });
+
         res.json({
             ok: true,
             telemetry,

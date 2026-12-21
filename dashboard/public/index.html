@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css?v=4.6.1" />
-  <script data-cfasync="false" src="/icons.js?v=4.6.0"></script>
+  <link rel="stylesheet" href="/style.css?v=4.6.2" />
+  <script data-cfasync="false" src="/icons.js?v=4.6.2"></script>
 </head>
 <body>
   <div class="bg-mesh" aria-hidden="true">
@@ -991,31 +991,35 @@
         <div class="stats-grid">
           <div class="stat-card glass glow-green">
             <div class="stat-head">
-              <span class="stat-label">Real Online Bots</span>
+              <span class="stat-label">Bots Online / Off</span>
               <span class="stat-icon green"><span data-icon="activity" data-ic-class="ic-sm"></span></span>
             </div>
-            <div id="admOnlineBots" class="stat-val text-green">0</div>
+            <div id="admOnlineBots" class="stat-val text-green">0 / 0</div>
+            <div id="admBotStateSub" class="muted-sm mt-6">0 stopped · 0 error</div>
           </div>
           <div class="stat-card glass">
             <div class="stat-head">
-              <span class="stat-label">Total Hosted Bots</span>
+              <span class="stat-label">All Bot Users &amp; Cmds</span>
               <span class="stat-icon cyan"><span data-icon="bot" data-ic-class="ic-sm"></span></span>
             </div>
             <div id="admTotalBots" class="stat-val">0</div>
+            <div id="admTotalUsersSub" class="muted-sm mt-6">0 groups · 0 cmds run</div>
           </div>
           <div class="stat-card glass">
             <div class="stat-head">
-              <span class="stat-label">Web Accounts</span>
+              <span class="stat-label">Registered Accounts</span>
               <span class="stat-icon indigo"><span data-icon="users" data-ic-class="ic-sm"></span></span>
             </div>
             <div id="admTotalAccounts" class="stat-val">0</div>
+            <div class="muted-sm mt-6">IP, Device &amp; Bot Audit Active</div>
           </div>
           <div class="stat-card glass">
             <div class="stat-head">
-              <span class="stat-label">RAM / Runtime</span>
+              <span class="stat-label">Host CPU &amp; RAM Load</span>
               <span class="stat-icon amber"><span data-icon="cpu" data-ic-class="ic-sm"></span></span>
             </div>
             <div id="admRamNode" class="stat-val sm-val">-</div>
+            <div id="admCpuSub" class="muted-sm mt-6">CPU: 0.0% · Heap: 0 MB</div>
           </div>
         </div>
 
@@ -1041,13 +1045,17 @@
           <div class="card glass">
             <div class="card-title-row">
               <span data-icon="key-round" data-ic-class="ic-md text-cyan"></span>
-              <h3>Superadmin Security &amp; Password</h3>
+              <h3>Superadmin Security &amp; Live Monitor</h3>
             </div>
-            <p class="muted-sm mt-8">Change your Superadmin username or password instantly from here, or edit <code>ADMIN_PASSWORD</code> in <code>.env</code> and restart the server for emergency reset.</p>
+            <p class="muted-sm mt-8">Change your Superadmin username or password instantly, or click Refresh to sample real-time per-bot RAM, CPU load &amp; new registrations.</p>
             <div class="btn-row mt-16">
               <button type="button" id="admOpenPasswordBtn" class="btn btn-primary btn-sm">
                 <span data-icon="lock" data-ic-class="ic-sm"></span>
-                <span>Change Superadmin Password</span>
+                <span>Change Password</span>
+              </button>
+              <button type="button" id="admRefreshAllBtn" class="btn btn-ghost btn-sm">
+                <span data-icon="refresh" data-ic-class="ic-sm"></span>
+                <span>Refresh Live Stats</span>
               </button>
             </div>
           </div>
@@ -1070,19 +1078,24 @@
         </div>
 
         <div class="card glass mt-16">
-          <div class="card-title-row">
-            <span data-icon="server" data-ic-class="ic-md text-cyan"></span>
-            <h3>All Hosted Bots Monitor</h3>
+          <div class="card-header-flex">
+            <div class="card-title-row">
+              <span data-icon="server" data-ic-class="ic-md text-cyan"></span>
+              <h3>All Hosted Bots — Live Telemetry &amp; Resource Monitor</h3>
+            </div>
+            <span id="admBotsHealthBadge" class="mk-cat featured">Live RAM &amp; CPU</span>
           </div>
+          <p class="muted-sm mt-6">Monitor every Main &amp; Sub-Bot in real time: Online/Off status, Users/Groups, Active Commands, Executions, estimated RAM usage &amp; CPU load.</p>
           <div class="table-wrap mt-12">
-            <table class="data-table">
+            <table class="data-table adm-wide-table">
               <thead>
                 <tr>
-                  <th>Bot</th>
+                  <th>Bot &amp; Uptime</th>
                   <th>Owner</th>
                   <th>Status</th>
-                  <th>Users</th>
-                  <th>Security</th>
+                  <th>Users &amp; Groups</th>
+                  <th>Commands &amp; Activity</th>
+                  <th>RAM &amp; CPU Load</th>
                   <th>Controls</th>
                 </tr>
               </thead>
@@ -1092,19 +1105,24 @@
         </div>
 
         <div class="card glass mt-16">
-          <div class="card-title-row">
-            <span data-icon="user-cog" data-ic-class="ic-md text-indigo"></span>
-            <h3>Web Dashboard Accounts</h3>
+          <div class="card-header-flex">
+            <div class="card-title-row">
+              <span data-icon="user-cog" data-ic-class="ic-md text-indigo"></span>
+              <h3>Registered Web Accounts — IP, Device &amp; Bots Audit</h3>
+            </div>
+            <span id="admAccountsCountBadge" class="mk-cat featured">0 users</span>
           </div>
+          <p class="muted-sm mt-6">Inspect every registered user's IP address, Cloudflare country, browser/device, registration &amp; last login time, and how many bots they are running.</p>
           <div class="table-wrap mt-12">
-            <table class="data-table">
+            <table class="data-table adm-wide-table">
               <thead>
                 <tr>
-                  <th>Username</th>
-                  <th>Role</th>
-                  <th>Agreement</th>
+                  <th>Account</th>
+                  <th>IP &amp; Country</th>
+                  <th>Device &amp; Activity</th>
+                  <th>Hosted Bots</th>
                   <th>Status</th>
-                  <th>Action</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody id="admAccountsTable"></tbody>
@@ -1556,9 +1574,23 @@
     </div>
   </div>
 
+  <!-- ================= SUPERADMIN USER INSPECTOR MODAL ================= -->
+  <div id="inspectAccountModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-wide glass fade-up">
+      <div class="modal-header">
+        <div class="card-title-row">
+          <span data-icon="user-cog" data-ic-class="ic-md text-indigo"></span>
+          <h3 id="inspectAccTitle">Account Telemetry</h3>
+        </div>
+        <button id="closeInspectAccountModal" class="icon-btn" aria-label="Close"><span data-icon="x" data-ic-class="ic-sm"></span></button>
+      </div>
+      <div id="inspectAccBody" class="mt-16"></div>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div id="toastStack" class="toast-stack"></div>
 
-  <script data-cfasync="false" src="/app.js?v=4.6.0"></script>
+  <script data-cfasync="false" src="/app.js?v=4.6.2"></script>
 </body>
 </html>

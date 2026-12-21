@@ -1770,16 +1770,103 @@
   if ($('fileSearchInput')) $('fileSearchInput').addEventListener('input', renderFileStoreTable);
 
   // ==========================================
-  // 🛡️ SUPERADMIN PANEL & UPDATER
+  // 🛡️ SUPERADMIN PANEL, LIVE TELEMETRY & USER AUDIT
   // ==========================================
+  function fmtShortUptime(sec) {
+    const s = Math.max(0, Number(sec || 0));
+    if (s <= 0) return 'Offline';
+    const d = Math.floor(s / 86400);
+    const h = Math.floor((s % 86400) / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    if (d > 0) return `${d}d ${h}h`;
+    if (h > 0) return `${h}h ${m}m`;
+    return `${m}m ${s % 60}s`;
+  }
+
+  function fmtShortDate(iso) {
+    if (!iso) return 'N/A';
+    try {
+      return new Date(iso).toLocaleString(undefined, { month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+    } catch { return String(iso).slice(0, 16); }
+  }
+
+  function openInspectAccountModal(acc) {
+    if (!$('inspectAccountModal')) return;
+    $('inspectAccTitle').textContent = `Account Audit — ${acc.displayName} (@${acc.username})`;
+    const bs = acc.botSummary || { totalBots: 0, runningBots: 0, stoppedBots: 0, totalBotUsers: 0, totalRamMb: 0, bots: [] };
+    const botsHtml = bs.bots.length
+      ? bs.bots.map(b => `
+          <div class="list-card">
+            <div class="min-w-0">
+              <div><b>@${esc(b.botUsername)}</b> <span class="status-pill ${b.status}" style="padding:2px 8px;font-size:.64rem"><span class="dot"></span>${b.status.toUpperCase()}</span></div>
+              <div class="muted-sm mt-6">Users: <b>${b.users}</b> · Groups: <b>${b.groups}</b> · Cmds: <b>${b.activeCommands}/${b.totalCommands}</b></div>
+            </div>
+            <div style="text-align:right">
+              <div><span class="load-pill ${b.loadLevel || 'off'}">${esc((b.loadLevel || 'off').toUpperCase())}</span></div>
+              <div class="muted-sm mt-6" style="font-family:var(--font-mono)">${b.ramEstMb} MB · ${b.cpuLoadPct}% CPU</div>
+            </div>
+          </div>
+        `).join('')
+      : '<div class="muted-sm">No bots deployed by this user yet.</div>';
+
+    $('inspectAccBody').innerHTML = `
+      <div class="inspect-grid">
+        <div class="inspect-box"><span>Registration IP</span><strong class="ip-tag">${esc(acc.registeredIp || 'N/A')}</strong></div>
+        <div class="inspect-box"><span>Last Login IP</span><strong class="ip-tag">${esc(acc.lastLoginIp || 'N/A')}</strong></div>
+        <div class="inspect-box"><span>Country (Cloudflare)</span><strong>${esc(acc.registeredCountry || 'N/A')}${acc.lastLoginCountry && acc.lastLoginCountry !== acc.registeredCountry ? ` (Last: ${esc(acc.lastLoginCountry)})` : ''}</strong></div>
+        <div class="inspect-box"><span>Device / Browser / OS</span><strong>${esc(acc.lastLoginDevice || acc.registeredDevice || 'N/A')}</strong></div>
+        <div class="inspect-box"><span>Registered At</span><strong>${esc(fmtShortDate(acc.createdAt))}</strong></div>
+        <div class="inspect-box"><span>Last Login &amp; Count</span><strong>${esc(fmtShortDate(acc.lastLoginAt))} (${acc.loginCount || 0} logins)</strong></div>
+        <div class="inspect-box"><span>Account ID &amp; Role</span><strong><code>${esc(acc.id)}</code> · <code>${esc(acc.role)}</code></strong></div>
+        <div class="inspect-box"><span>Bots &amp; Total RAM</span><strong>${bs.runningBots}/${bs.totalBots} Running · ${bs.totalBotUsers} users · ${bs.totalRamMb} MB</strong></div>
+      </div>
+      ${acc.registeredUserAgent ? `<div class="inspect-ua"><b>User-Agent:</b> ${esc(acc.registeredUserAgent)}</div>` : ''}
+      <div class="inspect-bots">
+        <div class="section-label" style="margin-bottom:2px">BOTS OWNED BY ${esc(acc.displayName.toUpperCase())} (${bs.totalBots})</div>
+        ${botsHtml}
+      </div>
+    `;
+    $('inspectAccountModal').classList.remove('hidden');
+  }
+
+  if ($('closeInspectAccountModal')) {
+    $('closeInspectAccountModal').addEventListener('click', () => $('inspectAccountModal').classList.add('hidden'));
+  }
+  if ($('inspectAccountModal')) {
+    $('inspectAccountModal').addEventListener('click', (e) => {
+      if (e.target === $('inspectAccountModal')) $('inspectAccountModal').classList.add('hidden');
+    });
+  }
+  if ($('admRefreshAllBtn')) {
+    $('admRefreshAllBtn').addEventListener('click', () => {
+      loadAdminOverview();
+      toast('Live telemetry refreshed!');
+    });
+  }
+
   async function loadAdminOverview() {
     try {
       const data = await api('/api/admin/overview');
       const t = data.telemetry;
       $('admOnlineBots').textContent = `${t.onlineBots} / ${t.totalBots}`;
-      $('admTotalBots').textContent = t.totalBots;
+      if ($('admBotStateSub')) {
+        $('admBotStateSub').textContent = `${t.stoppedBots || 0} stopped · ${t.errorBots || 0} error · ${t.totalSubBots || 0} sub-bots`;
+      }
+      $('admTotalBots').textContent = `${t.totalUsersAllBots ?? 0}`;
+      if ($('admTotalUsersSub')) {
+        $('admTotalUsersSub').textContent = `${t.totalGroupsAllBots || 0} groups · ${t.totalCommandsExecuted || 0} cmds executed`;
+      }
       $('admTotalAccounts').textContent = t.totalAccounts;
-      $('admRamNode').textContent = `${t.ramUsedMb} MB • ${t.nodeVersion}`;
+      $('admRamNode').textContent = `${t.ramUsedMb} / ${t.totalRamMb} MB`;
+      if ($('admCpuSub')) {
+        $('admCpuSub').textContent = `CPU: ${t.cpuPercent || 0}% (${t.cpuCores}c) · Heap: ${t.heapUsedMb || 0} MB · ${t.nodeVersion}`;
+      }
+      if ($('admBotsHealthBadge')) {
+        $('admBotsHealthBadge').textContent = `${t.onlineBots} running · ${t.ramUsedMb} MB total`;
+      }
+      if ($('admAccountsCountBadge')) {
+        $('admAccountsCountBadge').textContent = `${data.accounts.length} account${data.accounts.length === 1 ? '' : 's'}`;
+      }
 
       $('admSiteTitle').value = data.site.siteTitle || '';
       $('admAllowReg').checked = data.site.allowRegistration !== false;
@@ -1789,17 +1876,47 @@
       const bt = $('admBotsTable');
       bt.innerHTML = '';
       data.bots.forEach(b => {
+        const res = b.resources || { uptimeSec: 0, ramEstMb: 0, cpuLoadPct: 0, loadLevel: 'off', eventsPerMin: 0, commandsExecuted: 0, messagesHandled: 0 };
+        const lvl = res.loadLevel || (b.status === 'running' ? 'low' : 'off');
+        const ramBarPct = Math.min(100, Math.round((res.ramEstMb / Math.max(t.ramUsedMb || 100, 1)) * 100));
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td><b>@${esc(b.botUsername)}</b><div class="muted-sm">${esc(b.id)}</div></td>
-          <td>${esc(b.ownerUsername)}<div class="muted-sm">UID: ${b.ownerTelegramId}</div></td>
-          <td><span class="status-pill ${b.status}"><span class="dot"></span>${b.status.toUpperCase()}</span></td>
-          <td>${b.stats.users}</td>
-          <td><span class="inline-tag text-green">${ic('shield-check', 'ic-xs')}<span>Encrypted</span></span></td>
-          <td class="btn-row">
-            <button class="btn btn-success btn-xs" data-act="start" title="Start">${ic('play', 'ic-xs')}</button>
-            <button class="btn btn-warn btn-xs" data-act="stop" title="Stop">${ic('square', 'ic-xs')}</button>
-            ${b.isSubBot ? `<button class="btn btn-danger btn-xs" data-act="del" title="Delete">${ic('trash', 'ic-xs')}</button>` : ''}
+          <td>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <b>@${esc(b.botUsername)}</b>
+              <span class="bot-dd-tag">${b.isSubBot ? 'SUB' : 'HOST'}</span>
+            </div>
+            <div class="muted-sm">${esc(b.id)} · ⏱ ${esc(fmtShortUptime(res.uptimeSec))}</div>
+          </td>
+          <td><b>${esc(b.ownerUsername)}</b><div class="muted-sm">UID: ${b.ownerTelegramId}</div></td>
+          <td>
+            <span class="status-pill ${b.status}"><span class="dot"></span>${b.status.toUpperCase()}</span>
+            ${b.lastError ? `<div class="muted-sm" style="color:#dc2626;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(b.lastError)}">${esc(b.lastError)}</div>` : ''}
+          </td>
+          <td>
+            <div><b>${b.stats.users}</b> users · <b>${b.stats.groups}</b> grps</div>
+            <div class="muted-sm">${b.stats.files || 0} files · ${b.stats.admins || 0} adm</div>
+          </td>
+          <td>
+            <div><b>${b.stats.activeCommands}/${b.stats.totalCommands}</b> active${b.stats.customCommands ? ` (+${b.stats.customCommands})` : ''}</div>
+            <div class="muted-sm">${res.commandsExecuted} runs · ${res.eventsPerMin}/min · ${res.messagesHandled} msgs</div>
+          </td>
+          <td>
+            <div class="res-cell">
+              <div class="res-row">
+                <span>${res.ramEstMb} MB · ${res.cpuLoadPct}%</span>
+                <span class="load-pill ${lvl}">${esc(lvl)}</span>
+              </div>
+              <div class="res-mini-bar"><div class="res-mini-fill ${lvl}" style="width:${b.status === 'running' ? Math.max(8, ramBarPct) : 0}%"></div></div>
+            </div>
+          </td>
+          <td>
+            <div class="btn-row" style="gap:5px;flex-wrap:nowrap">
+              <button class="btn btn-success btn-xs" data-act="start" title="Start">${ic('play', 'ic-xs')}</button>
+              <button class="btn btn-primary btn-xs" data-act="restart" title="Restart">${ic('rotate', 'ic-xs')}</button>
+              <button class="btn btn-warn btn-xs" data-act="stop" title="Stop">${ic('square', 'ic-xs')}</button>
+              ${b.isSubBot ? `<button class="btn btn-danger btn-xs" data-act="del" title="Delete">${ic('trash', 'ic-xs')}</button>` : ''}
+            </div>
           </td>
         `;
         tr.querySelectorAll('button').forEach(btn => {
@@ -1822,17 +1939,39 @@
       const at = $('admAccountsTable');
       at.innerHTML = '';
       data.accounts.forEach(a => {
+        const bs = a.botSummary || { totalBots: 0, runningBots: 0, totalBotUsers: 0, totalRamMb: 0 };
+        const diffIp = a.lastLoginIp && a.lastLoginIp !== a.registeredIp && a.lastLoginIp !== 'N/A';
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td><b>${esc(a.displayName)}</b></td>
-          <td><code>${esc(a.role)}</code></td>
-          <td>${a.agreedTerms ? '<span class="text-green">Agreed</span>' : 'No'}</td>
-          <td>${a.banned ? '<span style="color:#dc2626;font-weight:600">Banned</span>' : '<span class="text-green" style="font-weight:600">Active</span>'}</td>
-          <td>${a.role !== 'superadmin' ? `<button class="btn ${a.banned ? 'btn-success' : 'btn-danger'} btn-xs">${a.banned ? 'Unban' : 'Ban'}</button>` : '—'}</td>
+          <td>
+            <b>${esc(a.displayName)}</b>
+            <div class="muted-sm"><code>${esc(a.role)}</code> · ${a.agreedTerms ? '<span class="text-green">Agreed</span>' : 'No'}</div>
+          </td>
+          <td>
+            <div class="ip-tag">${esc(a.registeredIp || 'N/A')}</div>
+            <div class="muted-sm">${esc(a.registeredCountry || 'N/A')}${diffIp ? ` · Last: ${esc(a.lastLoginIp)}` : ''}</div>
+          </td>
+          <td>
+            <div>${esc(a.lastLoginDevice || a.registeredDevice || 'N/A')}</div>
+            <div class="muted-sm">Joined ${esc(fmtShortDate(a.createdAt))} · ${a.loginCount || 0} logins</div>
+          </td>
+          <td>
+            <div><b>${bs.runningBots}/${bs.totalBots}</b> running</div>
+            <div class="muted-sm">${bs.totalBotUsers} users · ${bs.totalRamMb} MB</div>
+          </td>
+          <td>${a.banned ? '<span class="load-pill high">BANNED</span>' : '<span class="load-pill low">ACTIVE</span>'}</td>
+          <td>
+            <div class="btn-row" style="gap:6px;flex-wrap:nowrap">
+              <button class="btn btn-ghost btn-xs" data-acc-act="inspect" title="Inspect full info">${ic('eye', 'ic-xs')}<span>Info</span></button>
+              ${a.role !== 'superadmin' ? `<button class="btn ${a.banned ? 'btn-success' : 'btn-danger'} btn-xs" data-acc-act="ban">${a.banned ? 'Unban' : 'Ban'}</button>` : ''}
+            </div>
+          </td>
         `;
-        const b = tr.querySelector('button');
-        if (b) {
-          b.addEventListener('click', async () => {
+        const inspBtn = tr.querySelector('[data-acc-act="inspect"]');
+        if (inspBtn) inspBtn.addEventListener('click', () => openInspectAccountModal(a));
+        const banBtn = tr.querySelector('[data-acc-act="ban"]');
+        if (banBtn) {
+          banBtn.addEventListener('click', async () => {
             await api(`/api/admin/accounts/${a.id}/ban`, { method: 'POST', body: { banned: !a.banned } });
             toast(`Updated ${a.username}`);
             loadAdminOverview();
@@ -1841,7 +1980,6 @@
         at.appendChild(tr);
       });
 
-      // Also load Custom Command Requests Inbox inside Superadmin Panel
       await loadAdminRequests();
     } catch (err) { toast(err.message, 'err'); }
   }

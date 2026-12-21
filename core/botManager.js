@@ -7,7 +7,16 @@ const vm = require('vm');
 const crypto = require('crypto');
 const config = require('../config');
 const storage = require('./storage');
+const consoleHub = require('./consoleHub');
 const { encryptSecret, decryptSecret } = require('./cryptoUtil');
+
+const BOT_ASCII_LINES = [
+    '   ______      __  __  __                         ________                __',
+    '  / ____/___ _/ /_/ / / /___ __  ______  _____   / ____/ /___  __  ______/ /',
+    ' / /   / __ `/ __/ /_/ / __ `/ |/_/ __ \\/ ___/  / /   / / __ \\/ / / / __  / ',
+    '/ /___/ /_/ / /_/ __  / /_/ />  </ /_/ / /     / /___/ / /_/ / /_/ / /_/ /  ',
+    '\\____/\\__,_/\\__/_/ /_/\\__,_/_/|_|\\____/_/      \\____/_/\\____/\\__,_/\\__,_/   '
+];
 
 const SUBBOTS_FILE = path.join(storage.DATA_DIR, 'subbots.json');
 const COMMANDS_DIR = path.join(__dirname, '../commands');
@@ -198,12 +207,37 @@ function getOrCreateRuntimeEntry(botId, meta) {
             lastError: null,
             logs: [],
             sseClients: new Set(),
-            loadedModules: 0
+            loadedModules: 0,
+            metrics: {
+                messagesHandled: 0,
+                commandsExecuted: 0,
+                errorsCount: 0,
+                lastActivityAt: null,
+                recentExecs: []
+            }
         });
     } else if (meta) {
         runtimeMap.get(botId).meta = meta;
     }
-    return runtimeMap.get(botId);
+    const entry = runtimeMap.get(botId);
+    if (!entry.metrics) {
+        entry.metrics = { messagesHandled: 0, commandsExecuted: 0, errorsCount: 0, lastActivityAt: null, recentExecs: [] };
+    }
+    return entry;
+}
+
+function recordBotExec(rt, cpuMs) {
+    if (!rt?.metrics) return;
+    const now = Date.now();
+    rt.metrics.lastActivityAt = now;
+    rt.metrics.recentExecs.push({ ts: now, cpuMs: Math.max(0.05, Number(cpuMs || 0)) });
+    const cutoff = now - 60000;
+    while (rt.metrics.recentExecs.length > 0 && rt.metrics.recentExecs[0].ts < cutoff) {
+        rt.metrics.recentExecs.shift();
+    }
+    if (rt.metrics.recentExecs.length > 400) {
+        rt.metrics.recentExecs.splice(0, rt.metrics.recentExecs.length - 400);
+    }
 }
 
 function pushBotLog(botId, level, tag, message, echoConsole = false) {
@@ -575,6 +609,7 @@ async function startBotInstance({ botId, token, ownerTelegramId, isSubBot, meta 
     bot._activeModule = null;
 
     const reportRuntimeErr = (modName, label, err) => {
+        if (rt?.metrics) rt.metrics.errorsCount++;
         const modPath = modName && modName !== 'core' && modName !== 'custom'
             ? path.join(COMMANDS_DIR, `${modName}.js`)
             : null;
@@ -619,13 +654,19 @@ async function startBotInstance({ botId, token, ownerTelegramId, isSubBot, meta 
                     return;
                 }
             }
+            const hrStart = process.hrtime.bigint();
+            if (rt?.metrics) rt.metrics.commandsExecuted++;
             try {
                 const res = callback(msg, match);
+                const syncMs = Number(process.hrtime.bigint() - hrStart) / 1e6;
+                recordBotExec(rt, syncMs);
                 if (res && typeof res.then === 'function') {
                     res.catch((err) => reportRuntimeErr(modName, primary ? `/${primary}` : 'regex', err));
                 }
                 return res;
             } catch (err) {
+                const syncMs = Number(process.hrtime.bigint() - hrStart) / 1e6;
+                recordBotExec(rt, syncMs);
                 reportRuntimeErr(modName, primary ? `/${primary}` : 'regex', err);
             }
         };
@@ -682,6 +723,10 @@ async function startBotInstance({ botId, token, ownerTelegramId, isSubBot, meta 
     const gbanNoticeCooldown = new Map();
     const origProcessUpdate = bot.processUpdate.bind(bot);
     bot.processUpdate = (update) => {
+        if (rt?.metrics) {
+            rt.metrics.messagesHandled++;
+            rt.metrics.lastActivityAt = Date.now();
+        }
         gbanModule.enforceSecurityIntegrity();
         const fromUser =
             update.message?.from ||
@@ -827,6 +872,9 @@ async function startBotInstance({ botId, token, ownerTelegramId, isSubBot, meta 
             rt.status = 'running';
             rt.lastError = null;
             const failSuffix = failed > 0 ? `, ${failed} failed` : '';
+            for (const line of BOT_ASCII_LINES) {
+                pushBotLog(botId, 'info', 'CLOUD', line, false);
+            }
             pushBotLog(botId, 'ok', 'ONLINE', `@${me.username} is live (${loaded} modules${failSuffix}, ${bot.registeredCommands.size} commands)`, true);
 
             // Auto-sync Telegram's native "/" bottom-left Command Menu for both Main & Sub-Bots
@@ -1122,6 +1170,41 @@ function getBotSummary(botId) {
         }
     }
 
+    const isRunning = rt?.status === 'running';
+    const uptimeSec = isRunning && rt?.startedAt ? Math.max(0, Math.floor((Date.now() - rt.startedAt) / 1000)) : 0;
+
+    // Live per-bot RAM & CPU footprint estimation (real execution timings + proportional process heap/RSS share)
+    const now = Date.now();
+    const recentExecs = (rt?.metrics?.recentExecs || []).filter(e => now - e.ts <= 60000);
+    if (rt?.metrics) rt.metrics.recentExecs = recentExecs;
+    const execCpuMs60s = recentExecs.reduce((acc, e) => acc + (e.cpuMs || 0), 0);
+    const eventsPerMin = recentExecs.length;
+
+    let ramEstMb = 0;
+    let ramPercent = 0;
+    let cpuLoadPct = 0;
+    let loadLevel = 'off';
+
+    if (isRunning) {
+        const runningEntries = [...runtimeMap.values()].filter(r => r.status === 'running');
+        const mem = process.memoryUsage();
+        const processRssMb = mem.rss / 1024 / 1024;
+        const totalHostRamMb = Math.max(os.totalmem() / 1024 / 1024, 512);
+        // Reserve ~35% of RSS for shared Express dashboard & Node core, allocate remaining RSS proportionally across running bots
+        const botPoolMb = Math.max(processRssMb * 0.65, runningEntries.length * 8);
+        const myWeight = Math.max(1, (rt?.loadedModules || 10) + (Array.isArray(users) ? Math.min(users.length, 500) * 0.05 : 0) + (rt?.logs?.length || 0) * 0.02);
+        const totalWeight = runningEntries.reduce((s, r) => s + Math.max(1, (r.loadedModules || 10) + (r.logs?.length || 0) * 0.02), 0) || 1;
+        ramEstMb = Number(((botPoolMb * myWeight) / totalWeight).toFixed(1));
+        ramPercent = Number(Math.min(100, (ramEstMb / totalHostRamMb) * 100).toFixed(2));
+
+        const hostStats = consoleHub.getLiveStats();
+        const hostCpu = Number(hostStats.cpuPercent || 0);
+        const directCpuPct = (execCpuMs60s / 60000) * 100;
+        const baseShare = runningEntries.length > 0 ? hostCpu / runningEntries.length : 0;
+        cpuLoadPct = Number(Math.min(100, Math.max(directCpuPct, baseShare * (eventsPerMin > 0 ? 1.2 : 0.7))).toFixed(1));
+        loadLevel = cpuLoadPct >= 45 || ramEstMb >= 250 ? 'high' : (cpuLoadPct >= 15 || eventsPerMin >= 15 ? 'medium' : 'low');
+    }
+
     return {
         id: botId,
         isSubBot: botId !== 'main',
@@ -1132,6 +1215,7 @@ function getBotSummary(botId) {
         botFirstName: rt?.meta?.botFirstName || rec?.botFirstName || settings.botName,
         status: rt?.status || 'stopped',
         startedAt: rt?.startedAt || null,
+        uptimeSec,
         lastError: rt?.lastError || null,
         createdAt: rec?.createdAt || null,
         tokenEncrypted: true,
@@ -1144,7 +1228,20 @@ function getBotSummary(botId) {
             files: filestore?.files ? Object.keys(filestore.files).length : 0,
             customCommands: customCommands.length,
             activeCommands: registeredList.filter(c => !c.disabled).length,
-            totalCommands: registeredList.length
+            totalCommands: registeredList.length,
+            loadedModules: rt?.loadedModules || 0
+        },
+        resources: {
+            uptimeSec,
+            ramEstMb,
+            ramPercent,
+            cpuLoadPct,
+            loadLevel,
+            eventsPerMin,
+            commandsExecuted: rt?.metrics?.commandsExecuted || 0,
+            messagesHandled: rt?.metrics?.messagesHandled || 0,
+            errorsCount: rt?.metrics?.errorsCount || 0,
+            lastActivityAt: rt?.metrics?.lastActivityAt || null
         },
         commands: registeredList
     };
@@ -1167,7 +1264,10 @@ function getGlobalTelemetry(totalAccounts) {
     const stoppedBots = all.filter(b => b.status === 'stopped').length;
     const errorBots = all.filter(b => b.status === 'error').length;
     const totalSubBots = all.filter(b => b.isSubBot).length;
-    const mem = process.memoryUsage();
+    const totalUsersAllBots = all.reduce((s, b) => s + (b.stats?.users || 0), 0);
+    const totalGroupsAllBots = all.reduce((s, b) => s + (b.stats?.groups || 0), 0);
+    const totalCommandsExecuted = all.reduce((s, b) => s + (b.resources?.commandsExecuted || 0), 0);
+    const live = consoleHub.getLiveStats();
 
     return {
         totalBots: all.length,
@@ -1176,11 +1276,17 @@ function getGlobalTelemetry(totalAccounts) {
         stoppedBots,
         errorBots,
         totalAccounts,
+        totalUsersAllBots,
+        totalGroupsAllBots,
+        totalCommandsExecuted,
         nodeVersion: process.version,
         platform: `${os.platform()}/${os.arch()}`,
         uptimeSec: Math.floor(process.uptime()),
-        ramUsedMb: Number((mem.rss / 1024 / 1024).toFixed(1)),
-        totalRamMb: Number((os.totalmem() / 1024 / 1024).toFixed(0)),
+        cpuPercent: live.cpuPercent || 0,
+        loadAvg1m: live.loadAvg1m || 0,
+        ramUsedMb: live.ramUsedMb || 0,
+        heapUsedMb: live.heapUsedMb || 0,
+        totalRamMb: live.totalRamMb || Number((os.totalmem() / 1024 / 1024).toFixed(0)),
         cpuCores: os.cpus().length
     };
 }

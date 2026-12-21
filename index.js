@@ -35,16 +35,19 @@ const c = {
 };
 
 // ==========================================
-// ⚡ SYSTEM STARTUP BANNER
+// ⚡ SYSTEM STARTUP BANNER — CATHAXOR CLOUD
 // ==========================================
-console.log(`\n${c.bold}${c.cyan}   ____      _   _   _                     
-  / ___|__ _| |_| | | | __ ___  _____  _ __ 
- | |   / _\` | __| |_| |/ _\` \\ \\/ / _ \\| '__|
- | |__| (_| | |_|  _  | (_| |>  < (_) | |   
-  \\____\\__,_|\\__|_| |_|\\__,_/_/\\_\\___/|_|   ${c.reset}`);
-console.log(`${c.gray}╔══════════════════════════════════════════════════════════════╗${c.reset}`);
+const sky = '\x1b[38;2;56;189;248m';
+const ind = '\x1b[38;2;129;140;248m';
+console.log('');
+console.log(`${c.bold}${c.cyan}   ______      __  __  __                      ${sky}   ________                __${c.reset}`);
+console.log(`${c.bold}${c.cyan}  / ____/___ _/ /_/ / / /___ __  ______  _____ ${sky}  / ____/ /___  __  ______/ /${c.reset}`);
+console.log(`${c.bold}${c.cyan} / /   / __ \`/ __/ /_/ / __ \`/ |/_/ __ \\/ ___/ ${ind} / /   / / __ \\/ / / / __  / ${c.reset}`);
+console.log(`${c.bold}${c.cyan}/ /___/ /_/ / /_/ __  / /_/ />  </ /_/ / /     ${ind}/ /___/ / /_/ / /_/ / /_/ /  ${c.reset}`);
+console.log(`${c.bold}${c.cyan}\\____/\\__,_/\\__/_/ /_/\\__,_/_/|_|\\____/_/      ${ind}\\____/_/\\____/\\__,_/\\__,_/   ${c.reset}`);
+console.log(`${c.gray}╔════════════════════════════════════════════════════════════════════════════╗${c.reset}`);
 console.log(`${c.gray}║${c.reset} ${c.bgBlue}${c.bold} CATHAXOR CLOUD v${pkg.version} ${c.reset}  ${c.dim}Node ${process.version} | ${os.platform()}/${os.arch()} | PID ${process.pid}${c.reset}`);
-console.log(`${c.gray}╚══════════════════════════════════════════════════════════════╝${c.reset}\n`);
+console.log(`${c.gray}╚════════════════════════════════════════════════════════════════════════════╝${c.reset}\n`);
 
 // ==========================================
 // 🛡️ MANDATORY SECURITY INTEGRITY CHECK (security/gban.js)
