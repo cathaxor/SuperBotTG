@@ -29,7 +29,7 @@ function saveMarketDb(db) {
 }
 
 // ==========================================
-// 🧩 13 LIVE-VERIFIED OFFICIAL 1-CLICK PLUGINS
+// 🧩 17 LIVE-VERIFIED OFFICIAL 1-CLICK PLUGINS
 // Every external API below was live-tested (HTTP 200) or runs 100% natively offline!
 // ==========================================
 const OFFICIAL_PLUGINS = [
@@ -1333,6 +1333,388 @@ module.exports = (bot) => {
             \`🕒 <b>LIVE WORLD CLOCK</b>\\n\\n<blockquote>\${rows}</blockquote>\\n\\n<i>\${getFooter(bot)}</i>\`,
             { parse_mode: 'HTML', reply_to_message_id: msg.message_id }
         );
+    });
+};
+`
+    },
+    {
+        id: 'stickersearch',
+        name: 'Telegram Sticker Pack Finder',
+        category: 'Fun',
+        icon: 'sparkles',
+        commands: ['sticker', 'stickers'],
+        author: 'SuperBotTG Official',
+        verified: true,
+        description: 'Search Telegram sticker packs via Combot (Siputzx API) with 1-tap Add Sticker Pack links & instant WebP sticker previews!',
+        code: `const { http, escapeHtml, getFooter, safeEdit } = require('../core/cmdHelper');
+
+const stickerCache = new Map();
+
+module.exports = (bot) => {
+    bot.onText(/^\\/(sticker|stickers)(?:@[a-zA-Z0-9_]+)?(?:\\s+([\\s\\S]+))?$/i, async (msg, match) => {
+        const chatId = msg.chat.id;
+        const query = match[2] ? match[2].trim() : '';
+        if (!query) {
+            return bot.sendMessage(
+                chatId,
+                '🎭 <b>TELEGRAM STICKER PACK FINDER</b>\\n› <b>Usage:</b> <code>/sticker &lt;keyword&gt;</code>\\n› <b>Example:</b> <code>/sticker cat</code>',
+                { parse_mode: 'HTML', reply_to_message_id: msg.message_id }
+            );
+        }
+
+        const wait = await bot.sendMessage(chatId, \`🎭 <i>Searching Telegram sticker packs for <code>\${escapeHtml(query)}</code>...</i>\`, {
+            parse_mode: 'HTML',
+            reply_to_message_id: msg.message_id
+        });
+
+        try {
+            const res = await http.get(\`https://api.siputzx.my.id/api/sticker/combot-search?q=\${encodeURIComponent(query)}\`, { timeout: 25000 });
+            const packs = (res.data?.data?.results || []).slice(0, 6);
+            if (!packs.length) throw new Error('No packs');
+
+            const key = Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 5);
+            stickerCache.set(key, { packs, createdAt: Date.now() });
+            if (stickerCache.size > 30) stickerCache.delete(stickerCache.keys().next().value);
+
+            const rows = packs.map((p, i) =>
+                \`<b>\${i + 1}. \${escapeHtml(p.title || p.id)}</b> — <code>\${p.total_stickers || '?'} stickers</code>\`
+            ).join('\\n');
+
+            const kb = packs.map((p, i) => [
+                { text: \`➕ Add: \${(p.title || p.id).slice(0, 22)}\`, url: \`https://t.me/addstickers/\${p.id}\` },
+                ...(p.sticker_urls?.length ? [{ text: '👀 Preview', callback_data: \`stk_pv_\${key}_\${i}\` }] : [])
+            ]);
+
+            const out =
+                \`🎭 <b>STICKER PACKS: "\${escapeHtml(query)}"</b>\\n\\n\` +
+                \`<blockquote>\${rows}</blockquote>\\n\\n\` +
+                \`<i>Tap any pack to add directly to Telegram! • \${getFooter(bot)}</i>\`;
+            await safeEdit(bot, chatId, wait.message_id, out, { reply_markup: { inline_keyboard: kb } });
+        } catch {
+            await safeEdit(bot, chatId, wait.message_id, \`❌ <b>No sticker packs found</b> for <code>\${escapeHtml(query)}</code>.\`);
+        }
+    });
+
+    bot.on('callback_query', async (query) => {
+        const data = query.data || '';
+        if (!data.startsWith('stk_pv_') || !query.message) return;
+        const parts = data.split('_');
+        const entry = stickerCache.get(parts[2]);
+        const idx = parseInt(parts[3], 10);
+        const pack = entry?.packs?.[idx];
+        const sampleUrl = pack?.sticker_urls?.[0];
+        if (!sampleUrl) return bot.answerCallbackQuery(query.id, { text: 'Preview expired — search again!', show_alert: true }).catch(() => {});
+
+        await bot.answerCallbackQuery(query.id, { text: 'Sending sample sticker...' }).catch(() => {});
+        try {
+            const img = await http.get(sampleUrl, { responseType: 'arraybuffer', timeout: 20000 });
+            await bot.sendSticker(query.message.chat.id, Buffer.from(img.data), {}, { filename: 'preview.webp', contentType: 'image/webp' });
+        } catch {
+            bot.sendMessage(query.message.chat.id, \`🔗 <a href="https://t.me/addstickers/\${escapeHtml(pack.id)}">Open Sticker Pack</a>\`, { parse_mode: 'HTML' }).catch(() => {});
+        }
+    });
+};
+`
+    },
+    {
+        id: 'bratmaker',
+        name: 'Viral Brat Meme & Sticker Maker',
+        category: 'Fun',
+        icon: 'palette',
+        commands: ['brat'],
+        author: 'SuperBotTG Official',
+        verified: true,
+        description: 'Turn any text into the viral Brat meme PNG image or send as a Telegram Sticker in 1 tap via Siputzx Maker API!',
+        code: `const { http, escapeHtml, getFooter, safeEdit, safeDelete } = require('../core/cmdHelper');
+
+const bratCache = new Map();
+
+module.exports = (bot) => {
+    bot.onText(/^\\/brat(?:@[a-zA-Z0-9_]+)?(?:\\s+([\\s\\S]+))?$/i, async (msg, match) => {
+        const chatId = msg.chat.id;
+        const text = match[1] ? match[1].trim().slice(0, 120) : '';
+        if (!text) {
+            return bot.sendMessage(
+                chatId,
+                '🟢 <b>BRAT MEME &amp; STICKER MAKER</b>\\n› <b>Usage:</b> <code>/brat &lt;your text&gt;</code>\\n› <b>Example:</b> <code>/brat SuperBotTG is fire</code>',
+                { parse_mode: 'HTML', reply_to_message_id: msg.message_id }
+            );
+        }
+
+        const wait = await bot.sendMessage(chatId, '🟢 <i>Generating Brat image...</i>', {
+            parse_mode: 'HTML',
+            reply_to_message_id: msg.message_id
+        });
+
+        try {
+            const res = await http.get(\`https://api.siputzx.my.id/api/m/brat?text=\${encodeURIComponent(text)}\`, {
+                responseType: 'arraybuffer',
+                timeout: 25000
+            });
+            const buf = Buffer.from(res.data);
+            if (buf.length < 500) throw new Error('Empty image');
+
+            const key = Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 5);
+            bratCache.set(key, { buf, createdAt: Date.now() });
+            if (bratCache.size > 25) bratCache.delete(bratCache.keys().next().value);
+
+            await bot.sendPhoto(chatId, buf, {
+                caption: \`🟢 <b>BRAT GENERATOR</b>\\n<i>\${getFooter(bot)}</i>\`,
+                parse_mode: 'HTML',
+                reply_to_message_id: msg.message_id,
+                reply_markup: { inline_keyboard: [[{ text: '🎭 Send as Sticker', callback_data: \`brt_stk_\${key}\` }]] }
+            }, { filename: 'brat.png', contentType: 'image/png' });
+            safeDelete(bot, chatId, wait.message_id);
+        } catch {
+            safeEdit(bot, chatId, wait.message_id, '❌ <b>Brat generator temporarily busy.</b> Try again in a few seconds.');
+        }
+    });
+
+    bot.on('callback_query', async (query) => {
+        const data = query.data || '';
+        if (!data.startsWith('brt_stk_') || !query.message) return;
+        const entry = bratCache.get(data.slice(8));
+        if (!entry) return bot.answerCallbackQuery(query.id, { text: 'Expired — run /brat again!', show_alert: true }).catch(() => {});
+        await bot.answerCallbackQuery(query.id, { text: 'Sending sticker...' }).catch(() => {});
+        await bot.sendSticker(query.message.chat.id, entry.buf, {}, { filename: 'brat.png', contentType: 'image/png' }).catch(() => {});
+    });
+};
+`
+    },
+    {
+        id: 'socialcards',
+        name: 'Fake Tweet & Spotify Card Studio',
+        category: 'Fun',
+        icon: 'layers',
+        commands: ['tweet', 'spocard'],
+        author: 'SuperBotTG Official',
+        verified: true,
+        description: 'Generate realistic Verified Tweet Cards (/tweet) and HD Spotify Now-Playing Cards (/spocard) via Siputzx Canvas Studio!',
+        code: `const { http, escapeHtml, getFooter, safeEdit, safeDelete } = require('../core/cmdHelper');
+
+const DEFAULT_AVATAR = 'https://avatars.githubusercontent.com/u/210572817?v=4';
+
+module.exports = (bot) => {
+    // /tweet Name | @handle | Your tweet text
+    bot.onText(/^\\/tweet(?:@[a-zA-Z0-9_]+)?(?:\\s+([\\s\\S]+))?$/i, async (msg, match) => {
+        const chatId = msg.chat.id;
+        const raw = match[1] ? match[1].trim() : '';
+        if (!raw) {
+            return bot.sendMessage(
+                chatId,
+                '🐦 <b>FAKE TWEET CARD STUDIO</b>\\n' +
+                '› <b>Quick:</b> <code>/tweet SuperBotTG is awesome!</code>\\n' +
+                '› <b>Custom:</b> <code>/tweet Name | username | Tweet message | light</code>',
+                { parse_mode: 'HTML', reply_to_message_id: msg.message_id }
+            );
+        }
+
+        const parts = raw.split('|').map(s => s.trim()).filter(Boolean);
+        let displayName = msg.from?.first_name || 'SuperBot User';
+        let username = (msg.from?.username || 'superbottg').replace(/^@/, '');
+        let comment = raw;
+        let theme = 'dark';
+
+        if (parts.length >= 3) {
+            displayName = parts[0];
+            username = parts[1].replace(/^@/, '');
+            comment = parts[2];
+            if (parts[3] && /light|dim|dark/i.test(parts[3])) theme = parts[3].toLowerCase();
+        } else if (parts.length === 2) {
+            displayName = parts[0];
+            username = parts[0].toLowerCase().replace(/[^a-z0-9_]/g, '') || 'user';
+            comment = parts[1];
+        }
+
+        const wait = await bot.sendMessage(chatId, '🐦 <i>Rendering Tweet card...</i>', {
+            parse_mode: 'HTML',
+            reply_to_message_id: msg.message_id
+        });
+
+        try {
+            const url = \`https://api.siputzx.my.id/api/canvas/tweet?displayName=\${encodeURIComponent(displayName)}&username=\${encodeURIComponent(username)}&comment=\${encodeURIComponent(comment.slice(0, 240))}&avatar=\${encodeURIComponent(DEFAULT_AVATAR)}&verified=true&theme=\${encodeURIComponent(theme)}\`;
+            const res = await http.get(url, { responseType: 'arraybuffer', timeout: 25000 });
+            const buf = Buffer.from(res.data);
+            if (buf.length < 1000) throw new Error('Render failed');
+
+            await bot.sendPhoto(chatId, buf, {
+                caption: \`🐦 <b>TWEET CARD</b> · <code>@\${escapeHtml(username)}</code>\\n<i>\${getFooter(bot)}</i>\`,
+                parse_mode: 'HTML',
+                reply_to_message_id: msg.message_id
+            }, { filename: 'tweet.png', contentType: 'image/png' });
+            safeDelete(bot, chatId, wait.message_id);
+        } catch {
+            safeEdit(bot, chatId, wait.message_id, '❌ <b>Could not generate Tweet card right now.</b>');
+        }
+    });
+
+    // /spocard Song Title | Artist | Album
+    bot.onText(/^\\/spocard(?:@[a-zA-Z0-9_]+)?(?:\\s+([\\s\\S]+))?$/i, async (msg, match) => {
+        const chatId = msg.chat.id;
+        const raw = match[1] ? match[1].trim() : '';
+        if (!raw) {
+            return bot.sendMessage(
+                chatId,
+                '🎵 <b>SPOTIFY NOW-PLAYING CARD</b>\\n' +
+                '› <b>Usage:</b> <code>/spocard Song Name | Artist | Album</code>\\n' +
+                '› <b>Example:</b> <code>/spocard Starboy | The Weeknd | Starboy</code>',
+                { parse_mode: 'HTML', reply_to_message_id: msg.message_id }
+            );
+        }
+
+        const parts = raw.split('|').map(s => s.trim()).filter(Boolean);
+        const title = parts[0] || 'Untitled';
+        const artist = parts[1] || (msg.from?.first_name || 'Artist');
+        const album = parts[2] || title;
+
+        const wait = await bot.sendMessage(chatId, '🎵 <i>Rendering Spotify card...</i>', {
+            parse_mode: 'HTML',
+            reply_to_message_id: msg.message_id
+        });
+
+        try {
+            const url = \`https://api.siputzx.my.id/api/canvas/spotify?title=\${encodeURIComponent(title)}&artist=\${encodeURIComponent(artist)}&album=\${encodeURIComponent(album)}&start=45000&end=210000&image=\${encodeURIComponent(DEFAULT_AVATAR)}\`;
+            const res = await http.get(url, { responseType: 'arraybuffer', timeout: 25000 });
+            const buf = Buffer.from(res.data);
+            if (buf.length < 1000) throw new Error('Render failed');
+
+            await bot.sendPhoto(chatId, buf, {
+                caption: \`🎵 <b>\${escapeHtml(title)}</b> — \${escapeHtml(artist)}\\n<i>\${getFooter(bot)}</i>\`,
+                parse_mode: 'HTML',
+                reply_to_message_id: msg.message_id
+            }, { filename: 'spotify_card.png', contentType: 'image/png' });
+            safeDelete(bot, chatId, wait.message_id);
+        } catch {
+            safeEdit(bot, chatId, wait.message_id, '❌ <b>Could not generate Spotify card right now.</b>');
+        }
+    });
+};
+`
+    },
+    {
+        id: 'quizarcade',
+        name: 'Flag, Logo & Math Quiz Arcade',
+        category: 'Group',
+        icon: 'zap',
+        commands: ['flagquiz', 'logoquiz', 'mathquiz'],
+        author: 'SuperBotTG Official',
+        verified: true,
+        description: 'Boost group activity with interactive Flag Guess (/flagquiz), Brand Logo Quiz (/logoquiz) & Speed Math Challenge (/mathquiz) via Siputzx Games API!',
+        code: `const { http, escapeHtml, getFooter, safeEdit, safeDelete } = require('../core/cmdHelper');
+
+const activeQuiz = new Map(); // chatId -> { type, answer, question, startedAt }
+
+async function launchQuiz(bot, chatId, type, replyToId = null) {
+    const wait = await bot.sendMessage(chatId, '🎮 <i>Loading quiz round...</i>', {
+        parse_mode: 'HTML',
+        reply_to_message_id: replyToId || undefined
+    });
+
+    try {
+        if (type === 'math') {
+            const res = await http.get('https://api.siputzx.my.id/api/games/maths?level=medium', { timeout: 20000 });
+            const d = res.data?.data;
+            if (!d?.str || d.result === undefined) throw new Error('No math data');
+            activeQuiz.set(chatId, { type: 'math', answer: String(d.result).trim(), startedAt: Date.now() });
+            const kb = { inline_keyboard: [[{ text: '💡 Reveal Answer', callback_data: 'qz_reveal' }, { text: '⏭ Next Math', callback_data: 'qz_next_math' }]] };
+            return safeEdit(bot, chatId, wait.message_id,
+                \`🧮 <b>SPEED MATH QUIZ</b>\\n\\n<blockquote>❓ Solve: <code>\${escapeHtml(d.str)} = ?</code></blockquote>\\n\\n💬 <i>Type the number directly in chat to win!</i>\\n<i>\${getFooter(bot)}</i>\`,
+                { reply_markup: kb }
+            );
+        }
+
+        if (type === 'flag') {
+            const res = await http.get('https://api.siputzx.my.id/api/games/tebakbendera', { timeout: 20000 });
+            const d = res.data?.data;
+            if (!d?.img || !d?.name) throw new Error('No flag data');
+            activeQuiz.set(chatId, { type: 'flag', answer: String(d.name).trim(), startedAt: Date.now() });
+            const img = await http.get(d.img, { responseType: 'arraybuffer', timeout: 20000 });
+            const kb = { inline_keyboard: [[{ text: '💡 Reveal Answer', callback_data: 'qz_reveal' }, { text: '⏭ Next Flag', callback_data: 'qz_next_flag' }]] };
+            await bot.sendPhoto(chatId, Buffer.from(img.data), {
+                caption: \`🏳️ <b>GUESS THE FLAG!</b>\\n\\n💬 <i>Type the country/state name in chat to score!</i>\\n<i>\${getFooter(bot)}</i>\`,
+                parse_mode: 'HTML',
+                reply_to_message_id: replyToId || undefined,
+                reply_markup: kb
+            }, { filename: 'flag.png', contentType: 'image/png' });
+            return safeDelete(bot, chatId, wait.message_id);
+        }
+
+        // logo
+        const res = await http.get('https://api.siputzx.my.id/api/games/tebaklogo', { timeout: 20000 });
+        const d = res.data?.data?.data || res.data?.data;
+        if (!d?.image || !d?.jawaban) throw new Error('No logo data');
+        activeQuiz.set(chatId, { type: 'logo', answer: String(d.jawaban).trim(), startedAt: Date.now() });
+        const img = await http.get(d.image, { responseType: 'arraybuffer', timeout: 20000 });
+        const kb = { inline_keyboard: [[{ text: '💡 Reveal Answer', callback_data: 'qz_reveal' }, { text: '⏭ Next Logo', callback_data: 'qz_next_logo' }]] };
+        await bot.sendPhoto(chatId, Buffer.from(img.data), {
+            caption: \`🎯 <b>GUESS THE BRAND LOGO!</b>\\n\\n💬 <i>Type the brand name in chat to win!</i>\\n<i>\${getFooter(bot)}</i>\`,
+            parse_mode: 'HTML',
+            reply_to_message_id: replyToId || undefined,
+            reply_markup: kb
+        }, { filename: 'logo.png', contentType: 'image/png' });
+        return safeDelete(bot, chatId, wait.message_id);
+    } catch {
+        safeEdit(bot, chatId, wait.message_id, '❌ <b>Quiz server temporarily busy.</b> Try again in a moment!');
+    }
+}
+
+module.exports = (bot) => {
+    bot.onText(/^\\/(flagquiz|logoquiz|mathquiz)(?:@[a-zA-Z0-9_]+)?$/i, async (msg, match) => {
+        const cmd = match[1].toLowerCase();
+        const type = cmd === 'flagquiz' ? 'flag' : cmd === 'logoquiz' ? 'logo' : 'math';
+        await launchQuiz(bot, msg.chat.id, type, msg.message_id);
+    });
+
+    bot.on('message', (msg) => {
+        if (!msg.text || msg.text.startsWith('/')) return;
+        const q = activeQuiz.get(msg.chat.id);
+        if (!q) return;
+        if (Date.now() - q.startedAt > 5 * 60 * 1000) {
+            activeQuiz.delete(msg.chat.id);
+            return;
+        }
+        const guess = msg.text.trim().toLowerCase();
+        const ans = q.answer.toLowerCase();
+        if (guess === ans) {
+            const elapsed = ((Date.now() - q.startedAt) / 1000).toFixed(1);
+            const nextType = q.type;
+            activeQuiz.delete(msg.chat.id);
+            const winner = escapeHtml(msg.from?.first_name || 'Player');
+            bot.sendMessage(
+                msg.chat.id,
+                \`🏆 <b>CORRECT!</b> \${winner} solved it in <code>\${elapsed}s</code>!\\n✅ Answer: <b>\${escapeHtml(q.answer)}</b>\`,
+                {
+                    parse_mode: 'HTML',
+                    reply_to_message_id: msg.message_id,
+                    reply_markup: { inline_keyboard: [[{ text: '🎮 Play Next Round', callback_data: \`qz_next_\${nextType}\` }]] }
+                }
+            ).catch(() => {});
+        }
+    });
+
+    bot.on('callback_query', async (query) => {
+        const data = query.data || '';
+        if (!data.startsWith('qz_') || !query.message) return;
+        const chatId = query.message.chat.id;
+
+        if (data === 'qz_reveal') {
+            const q = activeQuiz.get(chatId);
+            if (!q) return bot.answerCallbackQuery(query.id, { text: 'No active quiz round!', show_alert: true }).catch(() => {});
+            const ans = q.answer;
+            const t = q.type;
+            activeQuiz.delete(chatId);
+            await bot.answerCallbackQuery(query.id, { text: \`Answer: \${ans}\`, show_alert: true }).catch(() => {});
+            return bot.sendMessage(chatId, \`💡 <b>Answer Revealed:</b> <code>\${escapeHtml(ans)}</code>\`, {
+                parse_mode: 'HTML',
+                reply_markup: { inline_keyboard: [[{ text: '🎮 Next Round', callback_data: \`qz_next_\${t}\` }]] }
+            }).catch(() => {});
+        }
+
+        if (data.startsWith('qz_next_')) {
+            const type = data.slice(8);
+            await bot.answerCallbackQuery(query.id).catch(() => {});
+            return launchQuiz(bot, chatId, type);
+        }
     });
 };
 `

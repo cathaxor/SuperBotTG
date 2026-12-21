@@ -52,6 +52,13 @@ const COMMAND_META = {
     obfuscate:  { cat: 'util',  level: 0, usage: '/obfuscate <code>', desc: 'Obfuscate inline/replied JS code.', example: '/obfuscate console.log("hi")' },
 
     // --- Marketplace Official Plugins (auto-appear when installed) ---
+    sticker:       { cat: 'util',  level: 0, usage: '/sticker <keyword>', desc: 'Search Telegram sticker packs with 1-tap Add & WebP preview.', example: '/sticker cat' },
+    brat:          { cat: 'util',  level: 0, usage: '/brat <text>', desc: 'Generate viral Brat meme PNG & 1-tap Telegram sticker.', example: '/brat SuperBotTG' },
+    tweet:         { cat: 'util',  level: 0, usage: '/tweet Name | user | text', desc: 'Create a realistic verified Dark/Light Tweet card.', example: '/tweet CatHaxor | cathaxor | Hello World!' },
+    spocard:       { cat: 'util',  level: 0, usage: '/spocard Song | Artist | Album', desc: 'Generate an HD Spotify Now-Playing card image.', example: '/spocard Starboy | The Weeknd | Starboy' },
+    flagquiz:      { cat: 'group', level: 0, usage: '/flagquiz', desc: 'Interactive Guess-the-Flag quiz game for groups & DMs.', example: '/flagquiz' },
+    logoquiz:      { cat: 'group', level: 0, usage: '/logoquiz', desc: 'Interactive Brand Logo quiz game for groups & DMs.', example: '/logoquiz' },
+    mathquiz:      { cat: 'group', level: 0, usage: '/mathquiz', desc: 'Interactive Speed Math quiz challenge with live timer.', example: '/mathquiz' },
     prayer:        { cat: 'util',  level: 0, usage: '/prayer [city]', desc: 'Live daily prayer times (Fajr–Isha), Sehri/Iftar & Hijri date.', example: '/prayer Dhaka' },
     nextprayer:    { cat: 'util',  level: 0, usage: '/nextprayer [city]', desc: 'Check the exact next upcoming Namaz/Waqt time.', example: '/nextprayer Dhaka' },
     prayermonth:   { cat: 'util',  level: 0, usage: '/prayermonth [city] [month] [year]', desc: 'Paginated monthly prayer & Sehri/Iftar calendar.', example: '/prayermonth Dhaka' },
@@ -158,6 +165,11 @@ const COMMAND_META = {
     // --- Recon & Lookup ---
     igstalk:    { cat: 'recon', level: 0, usage: '/igstalk <username>', desc: 'View public Instagram profile stats.', example: '/igstalk abdullah_trzz' },
     ttstalk:    { cat: 'recon', level: 0, usage: '/ttstalk <username>', desc: 'View public TikTok profile stats.', example: '/ttstalk tiktok' },
+    ghstalk:    { cat: 'recon', level: 0, usage: '/ghstalk <username>  |  /github <user>', desc: 'Inspect GitHub profile, repos, bio & followers.', example: '/ghstalk CATHAXOR' },
+    subdomains: { cat: 'recon', level: 0, usage: '/subdomains <domain>', desc: 'Scan public certificate logs & subdomains for any domain.', example: '/subdomains cathaxor.com' },
+    ssweb:      { cat: 'util',  level: 0, usage: '/ssweb <url>  |  /screenshot <url>', desc: 'Capture live Desktop/Mobile website screenshot (Light/Dark).', example: '/ssweb cathaxor.com' },
+    pinterest:  { cat: 'dl',    level: 0, usage: '/pinterest <query>  |  /imgsearch <query>', desc: 'Search HD Pinterest & Bing images with Prev/Next gallery.', example: '/pinterest cyberpunk wallpaper' },
+    country:    { cat: 'util',  level: 0, usage: '/country <name>', desc: 'Get country flag, capital, calling code, area & map link.', example: '/country Bangladesh' },
     site:       { cat: 'recon', level: 0, usage: '/site <domain>', desc: 'Scan website IP, geo, latency & security headers.', example: '/site cathaxor.com' },
     bin:        { cat: 'recon', level: 0, usage: '/bin <6-8 digits>', desc: 'Lookup Bank Identification Number (BIN) info.', example: '/bin 457173' },
     gen:        { cat: 'recon', level: 0, usage: '/gen <bin>', desc: 'Generate Luhn-valid test card numbers.', example: '/gen 457173' },

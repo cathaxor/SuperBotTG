@@ -36,14 +36,14 @@
 | **🎨 Pro White-Blue Dashboard UI** | Executive Workspace Hero Banner (`Open in Telegram ↗`), **`Ctrl+K` Global Quick Command Palette**, Theme Accent Switcher (`Royal Blue` / `Ocean Sky` / `Indigo Pro`), Commands Filter Pills (`All` / `Enabled` / `Disabled`), and 1-click Copy Hash & Share Link in File Store Manager — zero lag on Mobile & PC. |
 | **🗄️ Smart File Store Button Wizard** | Send `/file` or `/store` to open an interactive category & **⚡ Auto-Detect** button wizard (`Document`, `Video`, `Photo`, `Audio/Voice`, `GIF/Sticker`), batch/album staging queue, **`📝 Add / Edit Note`** button, **`✅ Done & Save`**, **`🔍 Find by Hash`**, and filtered `/myfiles` cards. |
 | **📩 Custom Command Request System** | Users request tailored custom commands right from the Marketplace — triggers an **instant Telegram alert to Admin `OWNER_ID`** + live **Superadmin Request Inbox** with status tracking, Admin replies (notifies requester on Telegram), and **1-click Code in Studio**. |
-| **🏪 Plugin & Bot Marketplace** | 1-click install/disable **13 live-verified Official Plugins** (including the full **AlAdhan & Al-Quran Islamic Suite**), publish/install **Community Command Packs**, and showcase hosted bots in the **Community Bot Directory** with live online status & Featured badges. |
+| **🏪 Plugin & Bot Marketplace** | 1-click install/disable **17 live-verified Official Plugins** (full **AlAdhan & Al-Quran Islamic Suite** + **Siputzx Viral Tools & Quiz Arcade**), publish/install **Community Command Packs**, and showcase hosted bots in the **Community Bot Directory** with live online status & Featured badges. |
 | **💻 Web Code Studio (Superadmin IDE)** | Browse, create, edit, delete, and live hot-reload `commands/*.js` directly in the browser with `vm.Script` syntax diagnostics & zero downtime. |
 | **🖥️ Pterodactyl-Style Live Console** | TrueColor ANSI `stdout`/`stderr` log streaming, live HTTP request monitor, real-time CPU/RAM/Uptime telemetry cards, and an interactive `container@superbottg:~$` terminal bar. |
 | **🤖 Native Bot `/` Menu & Modern Telemetry** | Auto-syncs Telegram's native bottom-left `/` Command Menu on boot (`setMyCommands`), interactive `<blockquote>` `/stats` & `/ping` monitor tabs (`Overview` / `Hardware` / `Bot Info`), and paginated `/help`. |
 
 ---
 
-## 🧩 Official 1-Click Marketplace Plugins (13 Live-Verified)
+## 🧩 Official 1-Click Marketplace Plugins (17 Live-Verified)
 
 Every external API used by Official Plugins is verified live (or runs 100% natively offline):
 
@@ -62,6 +62,10 @@ Every external API used by Official Plugins is verified live (or runs 100% nativ
 | **Stylish Unicode Fonts** | `/font`, `/stylish` | Convert any text into 6 stylish Unicode fonts (100% offline) |
 | **Group Fun Pack** | `/truth`, `/dare`, `/8ball`, `/love` | Classic interactive group party games (100% offline) |
 | **World Clocks** | `/time`, `/clock` | Live synced clocks for Dhaka, Makkah, London, New York & Tokyo (100% offline) |
+| **Telegram Sticker Pack Finder** | `/sticker`, `/stickers` | Search Telegram sticker packs with 1-tap Add links & instant WebP previews (Siputzx Combot API) |
+| **Viral Brat Meme & Sticker Maker** | `/brat` | Generate viral Brat meme PNGs & 1-tap Telegram stickers (Siputzx Maker API) |
+| **Fake Tweet & Spotify Card Studio** | `/tweet`, `/spocard` | Render realistic Verified Tweet cards & HD Spotify Now-Playing cards (Siputzx Canvas API) |
+| **Flag, Logo & Math Quiz Arcade** | `/flagquiz`, `/logoquiz`, `/mathquiz` | Interactive Flag Guess, Brand Logo & Speed Math quizzes with live chat scoring (Siputzx Games API) |
 
 ---
 
@@ -82,7 +86,7 @@ Every external API used by Official Plugins is verified live (or runs 100% nativ
 * **Smart TG File Store Wizard:** `/file`, `/store`, `/get`, `/myfiles`, `/fileinfo`, `/delfile` — category picker + **Auto-Detect**, batch/album queue, Add/Edit Note buttons, permanent **12-char SHA-256 Hash**, Share Links (`?start=file_<HASH>`), plus Secret Vault (`/drop`, `/pickup`).
 * **Auto-Detect Downloaders (90s–300s Long Timeouts):** Paste any YouTube Video, YouTube Shorts, Facebook, or TikTok link directly in chat — or use `/yt`, `/yta`, `/fbdl`, `/tikdl`, `/spo`, `/dl`.
 * **Complete Group Auto-Moderation (30+ Commands):** `/welcome`, `/goodbye`, `/antilink`, `/autokick`, `/antiflood`, `/addword`, `/delword`, `/wordlist`, `/save`, `/note`, `/notes`, `/delnote`, `/filter`, `/filters`, `/delfilter`, `/kick`, `/ban`, `/unban`, `/mute`, `/unmute`, `/warn`, `/unwarn`, `/warns`, `/pin`, `/unpin`, `/del`, `/purge`, `/promote`, `/demote`, `/lock`, `/unlock`, `/rules`, `/groupinfo`, `/userinfo`, `/admins`.
-* **AI Studio, Voice & Utilities:** `/gem`, `/ai` (Multi-Model AI: Groq / Cohere / Cloudflare AI), `/gpt`, `/flux`, `/deepimg`, `/sora`, `/upload` (ImgBB), `/tts`, `/text2voice`, `/qr`, `/short`, `/tr`, `/dict`, `/wiki`, `/weather`, `/calc`, `/pass`, `/base64`, `/hash`, `/poll`, `/remind`, `/site`, `/ip`, `/tempmail`, `/inbox`, `/read`, `/encode`, `/obfuscate`, `/chat`, `/stats`, `/ping`, `/myid`, `/broadcast`, `/userlist`.
+* **AI Studio, Voice & Utilities:** `/gem`, `/ai` (Multi-Model AI: Groq / Cohere / Cloudflare AI), `/gpt`, `/flux`, `/deepimg`, `/sora`, `/ssweb` (Live Website Screenshot), `/pinterest`, `/imgsearch` (HD Image Gallery), `/ghstalk`, `/subdomains`, `/country`, `/upload` (ImgBB), `/tts`, `/text2voice`, `/qr`, `/short`, `/tr`, `/dict`, `/wiki`, `/weather`, `/calc`, `/pass`, `/base64`, `/hash`, `/poll`, `/remind`, `/site`, `/ip`, `/tempmail`, `/inbox`, `/read`, `/encode`, `/obfuscate`, `/chat`, `/stats`, `/ping`, `/myid`, `/broadcast`, `/userlist`.
 * **Git-Free GitHub ZIP Updater:** Safely update code files directly from GitHub inside Pterodactyl Panel without needing `git` — preserves `.env` and `data/`.
 
 ---

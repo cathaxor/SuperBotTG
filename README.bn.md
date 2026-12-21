@@ -31,7 +31,7 @@
 * **📑 Multi-Photo to PDF Studio (`/topdf`, `/pdf` — NEW!):** ১–৩০টি নোট বা ডকুমেন্টের ছবি (অ্যালবামসহ) পাঠিয়ে কাস্টম নাম ও **Auto-Fit / A4 Print** লেআউট সিলেক্ট করে ১ ক্লিকে ক্লিন PDF বানান (১০০% লোকাল ইঞ্জিন, কোনো এক্সটার্নাল API ছাড়াই)।
 * **⏰ Scheduled Auto-Post (গ্রুপ ও চ্যানেল অটোমেশন — NEW!):** Web Dashboard-এর **Scheduled Posts** ট্যাব থেকে যেকোনো গ্রুপ বা চ্যানেলে **Daily (`09:00 Asia/Dhaka`)**, **Interval (প্রতি ৩০মি / ১ঘ / ৬ঘ / ১২ঘ)** অথবা **One-Time** পোস্ট শিডিউল করুন — ছবি, HTML টেমপ্লেট (`{date}`, `{time}`, `{day}`, `{botName}`), ইনলাইন বাটন, **Auto-Pin**, **Send Now** টেস্ট এবং টেলিগ্রামে `/schedules` ও `/chatid` কমান্ডসহ!
 * **🎨 Pro White-Blue Web Dashboard + `Ctrl+K` Command Palette:** Workspace Hero Banner (`Open in Telegram ↗`), দ্রুত পেজ/বট সুইচ করার `Ctrl+K` Command Palette, Theme Accent Switcher (`Royal Blue` / `Ocean Sky` / `Indigo Pro`), Commands Filter Pills ও File Store-এ ১-ক্লিক Copy Share Link।
-* **🏪 Plugin & Bot Marketplace + Custom Command Requests:** ১-ক্লিকে **১৩টি লাইভ-ভেরিফাইড অফিসিয়াল প্লাগইন** ইনস্টল — সম্পূর্ণ **AlAdhan & Al-Quran ইসলামিক স্যুট** (Prayer Times & Next Namaz, Monthly/Ramadan Calendar, Qibla Live PNG Compass, 99 Names of Allah, Hijri Converter/Holidays/12 Months, Al-Quran Arabic+বাংলা+English+Tilawat Audio) + Live Crypto USD/BDT, Currency FX, Tech News, Giveaway, Stylish Fonts, Fun Pack, World Clocks — সাথে **Community Command Packs**, **Community Bot Directory**, এবং ইউজারদের **Custom Command Request** সিস্টেম যা সরাসরি আপনার **Telegram Admin ID (`OWNER_ID`)**-তে অ্যালার্ট পাঠায়!
+* **🏪 Plugin & Bot Marketplace + Custom Command Requests:** ১-ক্লিকে **১৭টি লাইভ-ভেরিফাইড অফিসিয়াল প্লাগইন** ইনস্টল — সম্পূর্ণ **AlAdhan & Al-Quran ইসলামিক স্যুট** (Prayer Times & Next Namaz, Monthly/Ramadan Calendar, Qibla Live PNG Compass, 99 Names of Allah, Hijri Converter/Holidays/12 Months, Al-Quran Arabic+বাংলা+English+Tilawat Audio) + **Siputzx Viral স্যুট** (Telegram Sticker Finder, Brat Meme/Sticker Maker, Fake Tweet & Spotify Card Studio, Flag/Logo/Math Quiz Arcade) + Live Crypto USD/BDT, Currency FX, Tech News, Giveaway, Stylish Fonts, Fun Pack, World Clocks — সাথে **Community Command Packs**, **Community Bot Directory**, এবং ইউজারদের **Custom Command Request** সিস্টেম!
 * **🗄️ Smart TG File Store Button Wizard (`/file`, `/store`):** ক্যাটাগরি ও **⚡ Auto-Detect** বাটন মেনু, মাল্টি-ফাইল ব্যাচ কিউ, **`📝 Add / Edit Note`**, **`✅ Done & Save`**, **`🔍 Find by Hash`** এবং ফিল্টারসহ `/myfiles`।
 * **💻 Web Code Studio (Superadmin IDE):** ব্রাউজার থেকেই সরাসরি `commands/*.js` ফাইল তৈরি, এডিট, ডিলিট ও লাইভ হট-রিলোড করুন — বিল্ট-ইন `vm.Script` সিনট্যাক্স চেকারসহ।
 * **🤖 Multi-Bot Engine (48+ Modules, 110+ Commands):** মেইন বট + আনলিমিটেড সাব-বট, অটোমেটিক Telegram নেটিভ `/` মেনু বাটন (`setMyCommands`), এবং ইন্টারঅ্যাক্টিভ `<blockquote>` `/stats` ও `/help` UI।
@@ -211,6 +211,10 @@
 | কমান্ড | ব্যবহার পদ্ধতি | কাজ |
 | :--- | :--- | :--- |
 | `/site` | `/site cathaxor.com` | ওয়েবসাইটের IP, Geo-location, Latency ও Security Headers স্ক্যান |
+| `/ssweb` / `/screenshot` | `/ssweb cathaxor.com` | যেকোনো ওয়েবসাইটের লাইভ HD Desktop/Mobile ও Light/Dark স্ক্রিনশট |
+| `/pinterest` / `/imgsearch` | `/pinterest cyberpunk wallpaper` | Pinterest ও Bing HD ছবি সার্চ (Prev/Next গ্যালারি বাটনসহ) |
+| `/ghstalk` / `/subdomains` | `/ghstalk CATHAXOR` \| `/subdomains cathaxor.com` | GitHub প্রোফাইল স্টকার ও ডোমেইন সাব-ডোমেইন স্ক্যানার |
+| `/country` | `/country Bangladesh` | যেকোনো দেশের পতাকা, রাজধানী, ফোন কোড, আয়তন, ভাষা ও ম্যাপ লিংক |
 | `/ip` | `/ip 8.8.8.8` | IP অ্যাড্রেস ও ISP লুকআপ |
 | `/tempmail` / `/inbox` / `/read` | `/tempmail` → `/inbox <mail>` → `/read <mail> <id>` | ডিসপোজেবল টেম্পোরারি ইমেইল তৈরি ও ইনবক্স পড়া |
 | `/encode` | ফাইলে রিপ্লাই করে `/encode` | কোড এনকোডার টুল |
