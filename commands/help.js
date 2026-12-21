@@ -123,8 +123,8 @@ const COMMAND_META = {
     sora:       { cat: 'ai',    level: 0, usage: '/sora <prompt>', desc: 'Generate AI visuals with Sora.', example: '/sora Astronaut riding a horse' },
 
     // --- File Store & Social ---
-    store:      { cat: 'store', level: 0, usage: '/store [note] (reply file)', desc: 'Save any file & get permanent SHA-256 Hash + Share Link.', example: 'Reply to file with /store Notes' },
-    get:        { cat: 'store', level: 0, usage: '/get <hash>', desc: 'Download a saved file using its Hash ID.', example: '/get 4A9F2C81B0E3' },
+    store:      { cat: 'store', level: 0, usage: '/store [note] (or reply/caption a file)', desc: 'Upload 1 or multiple files & get permanent SHA-256 Hash + Share Link.', example: '/store (then send file, or reply with /store)' },
+    get:        { cat: 'store', level: 0, usage: '/get <hash>  |  /file [hash]', desc: 'Download a saved file by Hash/Link, or use /file alone to upload.', example: '/get 4A9F2C81B0E3' },
     fileinfo:   { cat: 'store', level: 0, usage: '/fileinfo <hash>', desc: 'Check file name, size & download count.', example: '/fileinfo 4A9F2C81B0E3' },
     myfiles:    { cat: 'store', level: 0, usage: '/myfiles', desc: 'List all files you uploaded to File Store.', example: '/myfiles' },
     delfile:    { cat: 'store', level: 0, usage: '/delfile <hash>', desc: 'Delete your uploaded file from File Store.', example: '/delfile 4A9F2C81B0E3' },
