@@ -171,7 +171,7 @@ function extractCommandsFromRegex(regex) {
     if (/\\\/start\\s\+file_/i.test(src)) return [];
 
     const found = new Set();
-    const groupRegex = /\\\/\(\?:?([a-zA-Z0-9_|]+)\)/g;
+    const groupRegex = /\\\/\((?:\?:)?([a-zA-Z0-9_|]+)\)/g;
     let m;
     while ((m = groupRegex.exec(src)) !== null) {
         m[1].split('|').forEach(cmd => {
