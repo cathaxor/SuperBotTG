@@ -8,11 +8,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css?v=4.3.0" />
-  <script data-cfasync="false" src="/icons.js?v=4.4.1"></script>
+  <link rel="stylesheet" href="/style.css?v=4.5.0" />
+  <script data-cfasync="false" src="/icons.js?v=4.5.0"></script>
 </head>
 <body>
   <div class="bg-mesh" aria-hidden="true">
+    <div class="bg-orb orb-1"></div>
+    <div class="bg-orb orb-2"></div>
     <div class="grid-overlay"></div>
   </div>
 
@@ -31,7 +33,7 @@
         <div class="hero-top-badges">
           <div class="version-chip">
             <span data-icon="zap" data-ic-class="ic-xs"></span>
-            <span>SuperBotTG v4.3</span>
+            <span>SuperBotTG v4.5 Pro</span>
           </div>
           <div class="live-pill">
             <span class="pulse-dot"></span>
@@ -294,15 +296,15 @@
         </div>
         <div class="enc-badge">
           <span data-icon="lock" data-ic-class="ic-xs"></span>
-          <span>AES-256-GCM • v4.3</span>
+          <span>AES-256-GCM • v4.5</span>
         </div>
         <div class="sidebar-footer-actions">
-          <button id="openAccountModalBtn" class="btn btn-ghost btn-sm btn-full">
-            <span data-icon="key-round" data-ic-class="ic-sm"></span>
-            <span>Change Password</span>
+          <button id="openAccountModalBtn" class="btn btn-ghost btn-sm" title="Change Password">
+            <span data-icon="key-round" data-ic-class="ic-xs"></span>
+            <span>Password</span>
           </button>
-          <button id="logoutBtn" class="btn btn-danger btn-sm btn-full">
-            <span data-icon="log-out" data-ic-class="ic-sm"></span>
+          <button id="logoutBtn" class="btn btn-danger btn-sm" title="Sign Out">
+            <span data-icon="log-out" data-ic-class="ic-xs"></span>
             <span>Sign Out</span>
           </button>
         </div>
@@ -1048,7 +1050,7 @@
             <div class="ptero-mode-tabs">
               <button type="button" class="ptero-tab active" data-market-tab="official">
                 <span data-icon="shield-check" data-ic-class="ic-xs"></span>
-                <span>Official Plugins (<span id="mkOfficialCount">8</span>)</span>
+                <span>Official Plugins (<span id="mkOfficialCount">17</span>)</span>
               </button>
               <button type="button" class="ptero-tab" data-market-tab="community">
                 <span data-icon="blocks" data-ic-class="ic-xs"></span>
@@ -1445,6 +1447,6 @@
   <!-- Toast Container -->
   <div id="toastStack" class="toast-stack"></div>
 
-  <script data-cfasync="false" src="/app.js?v=4.3.0"></script>
+  <script data-cfasync="false" src="/app.js?v=4.5.0"></script>
 </body>
 </html>

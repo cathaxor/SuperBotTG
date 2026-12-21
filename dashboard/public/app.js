@@ -600,10 +600,12 @@
   function openSidebar() {
     $('sidebar').classList.add('open');
     $('sidebarBackdrop').classList.remove('hidden');
+    document.body.classList.add('drawer-open');
   }
   function closeSidebar() {
     $('sidebar').classList.remove('open');
     $('sidebarBackdrop').classList.add('hidden');
+    document.body.classList.remove('drawer-open');
   }
 
   $('openSidebarBtn').addEventListener('click', openSidebar);
@@ -621,6 +623,7 @@
 
     document.querySelectorAll('.panel-section').forEach(sec => sec.classList.add('hidden'));
     closeSidebar();
+    if (window.scrollY > 40) window.scrollTo({ top: 0, behavior: 'smooth' });
 
     const isGlobalTab = panel === 'admin' || panel === 'updater' || panel === 'marketplace' || panel === 'studio';
     const isSuperHostConsole = panel === 'console' && state.user?.role === 'superadmin';
