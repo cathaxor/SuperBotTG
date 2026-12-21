@@ -2,17 +2,39 @@ const crypto = require('crypto');
 const { escapeHtml, getFooter } = require('../core/cmdHelper');
 
 // ==========================================
-// 🗄️ TELEGRAM FILE STORE (Per-Bot Isolated DB)
-// Supports:
-//  1) /store or /file              -> Interactive Multi-File Upload Mode
-//  2) Reply to any media + /store  -> Instant Save (works with /file too!)
-//  3) Send media with caption /store or /file [note] -> Instant Save!
-//  4) /get <HASH> or /file <HASH> or Share Link (?start=file_<HASH>)
-//  5) /myfiles (interactive 1-click download/delete buttons)
-//  6) /fileinfo <HASH> & /delfile <HASH>
+// 🗄️ TELEGRAM FILE STORE — MODERN BUTTON WIZARD
+// Per-Bot Isolated DB (filestore.json)
 // ==========================================
-const SESSION_TTL_MS = 10 * 60 * 1000; // 10 minutes per upload session
+const SESSION_TTL_MS = 15 * 60 * 1000; // 15 minutes
 const getSessionKey = (chatId, userId) => `${chatId}_${userId}`;
+
+const MODE_CONFIG = {
+    auto:     { label: 'Auto-Detect (Any Media)', short: '⚡ Auto-Detect', icon: '⚡', types: null },
+    document: { label: 'Documents & Files',       short: '📄 Document',    icon: '📄', types: ['document'] },
+    video:    { label: 'Videos & Video Notes',    short: '🎬 Video',       icon: '🎬', types: ['video', 'video_note'] },
+    photo:    { label: 'Photos & Images',         short: '🖼️ Photo',       icon: '🖼️', types: ['photo'] },
+    audio:    { label: 'Audio & Voice Notes',     short: '🎵 Audio/Voice', icon: '🎵', types: ['audio', 'voice'] },
+    media:    { label: 'GIFs & Stickers',         short: '🎞️ GIF/Sticker', icon: '🎞️', types: ['animation', 'sticker'] }
+};
+
+const TYPE_ICONS = {
+    document: '📄',
+    video: '🎬',
+    video_note: '⏺️',
+    audio: '🎵',
+    voice: '🎙️',
+    animation: '🎞️',
+    photo: '🖼️',
+    sticker: '✨'
+};
+
+const FILTER_MAP = {
+    all:   { label: 'All',      types: null },
+    doc:   { label: 'Docs',     types: ['document'] },
+    video: { label: 'Video',    types: ['video', 'video_note'] },
+    photo: { label: 'Photo',    types: ['photo'] },
+    audio: { label: 'Audio',    types: ['audio', 'voice'] }
+};
 
 const formatBytes = (bytes) => {
     const b = Number(bytes) || 0;
@@ -26,14 +48,12 @@ const formatBytes = (bytes) => {
 const extractHashFromInput = (raw = '') => {
     const s = String(raw || '').trim();
     if (!s) return null;
-    // Matches full Telegram share link (?start=file_XXXX), file_XXXX, or direct hash
     const linkMatch = s.match(/(?:start=)?file_([a-zA-Z0-9]{6,32})/i);
     if (linkMatch) return linkMatch[1].toUpperCase();
     const direct = s.match(/^([a-zA-Z0-9]{6,32})$/);
     return direct ? direct[1].toUpperCase() : null;
 };
 
-// Extract Telegram media metadata from ANY supported media message
 const extractFilePayload = (msg) => {
     if (!msg) return null;
 
@@ -122,7 +142,15 @@ const extractFilePayload = (msg) => {
     return null;
 };
 
-// Deterministic 12-char SHA-256 hash based on Telegram's file_unique_id
+const cleanCommandCaption = (caption = '') => {
+    const raw = String(caption || '').trim();
+    if (!raw) return '';
+    if (/^\/(store|savefile|filestore|file)(?:@[a-zA-Z0-9_]+)?(?:\s|$)/i.test(raw)) {
+        return raw.replace(/^\/(store|savefile|filestore|file)(?:@[a-zA-Z0-9_]+)?\s*/i, '').trim();
+    }
+    return raw;
+};
+
 const generateFileHash = (fileUniqueId) => {
     return crypto
         .createHash('sha256')
@@ -132,19 +160,12 @@ const generateFileHash = (fileUniqueId) => {
         .toUpperCase();
 };
 
-const TYPE_ICONS = {
-    document: '📄',
-    video: '🎬',
-    video_note: '⏺️',
-    audio: '🎵',
-    voice: '🎙️',
-    animation: '🎞️',
-    photo: '🖼️',
-    sticker: '✨'
-};
-
 module.exports = (bot) => {
-    const uploadSessions = new Map();
+    // Active wizard sessions per (chatId, userId)
+    // session = { state: 'collecting'|'awaiting_note'|'awaiting_hash'|'editing_saved_note',
+    //             mode: 'auto'|'document'|..., items: [{ payload, caption }], note: '',
+    //             panelMsgId: number|null, editHash?: string, updatedAt: number, flushTimer?: Timeout }
+    const sessions = new Map();
     let cachedBotUsername = null;
 
     const isStoreDisabled = () => {
@@ -180,50 +201,291 @@ module.exports = (bot) => {
         return cachedBotUsername;
     };
 
-    const getActiveSession = (chatId, userId) => {
+    const getSession = (chatId, userId) => {
         const sKey = getSessionKey(chatId, userId);
-        const session = uploadSessions.get(sKey);
-        if (!session) return null;
-        if (Date.now() - session.updatedAt > SESSION_TTL_MS) {
-            uploadSessions.delete(sKey);
+        const s = sessions.get(sKey);
+        if (!s) return null;
+        if (Date.now() - s.updatedAt > SESSION_TTL_MS) {
+            if (s.flushTimer) clearTimeout(s.flushTimer);
+            sessions.delete(sKey);
             return null;
         }
+        return s;
+    };
+
+    const clearSession = (chatId, userId) => {
+        const sKey = getSessionKey(chatId, userId);
+        const s = sessions.get(sKey);
+        if (s?.flushTimer) clearTimeout(s.flushTimer);
+        sessions.delete(sKey);
+    };
+
+    const upsertPanelMessage = async (chatId, existingMsgId, text, replyMarkup, replyToMsgId = null) => {
+        if (existingMsgId) {
+            try {
+                await bot.editMessageText(text, {
+                    chat_id: chatId,
+                    message_id: existingMsgId,
+                    parse_mode: 'HTML',
+                    disable_web_page_preview: true,
+                    reply_markup: replyMarkup
+                });
+                return existingMsgId;
+            } catch (err) {
+                if (/message is not modified/i.test(err?.message || '')) return existingMsgId;
+            }
+        }
+        const sent = await bot.sendMessage(chatId, text, {
+            parse_mode: 'HTML',
+            disable_web_page_preview: true,
+            reply_to_message_id: replyToMsgId || undefined,
+            reply_markup: replyMarkup
+        });
+        return sent?.message_id || null;
+    };
+
+    // ==========================================
+    // 🏠 VIEW 1: SMART FILE STORE HUB (MODE PICKER)
+    // ==========================================
+    const buildHubView = (userId) => {
+        const store = readStore();
+        const myCount = Object.values(store.files).filter(f => Number(f.uploaderId) === Number(userId)).length;
+        const totalCount = Object.keys(store.files).length;
+
+        const text =
+            `🗄️ <b>TG FILE STORE — SMART VAULT</b>\n` +
+            `<i>Choose a file type or use Auto-Detect to save anything!</i>\n\n` +
+            `<blockquote>⚡ <b>Auto-Detect:</b> Detects Audio, Video, Photo, Document, Voice, GIF &amp; Sticker automatically.\n` +
+            `📝 <b>Custom Notes:</b> Add or edit a note before or after saving.\n` +
+            `✅ <b>Batch Ready:</b> Drop 1 or multiple files, then tap <b>Done &amp; Save</b>!\n` +
+            `📊 <b>Your Files:</b> <code>${myCount}</code>  ·  <b>Vault Total:</b> <code>${totalCount}</code></blockquote>\n\n` +
+            `<i>${getFooter(bot)}</i>`;
+
+        const reply_markup = {
+            inline_keyboard: [
+                [{ text: '⚡ Auto-Detect (Upload Any File)', callback_data: 'fs_mode_auto' }],
+                [
+                    { text: '📄 Document', callback_data: 'fs_mode_document' },
+                    { text: '🎬 Video', callback_data: 'fs_mode_video' }
+                ],
+                [
+                    { text: '🖼️ Photo', callback_data: 'fs_mode_photo' },
+                    { text: '🎵 Audio / Voice', callback_data: 'fs_mode_audio' }
+                ],
+                [
+                    { text: '🎞️ GIF / Sticker', callback_data: 'fs_mode_media' }
+                ],
+                [
+                    { text: `📂 My Files (${myCount})`, callback_data: 'fs_my_all_0' },
+                    { text: '🔍 Find by Hash', callback_data: 'fs_find' }
+                ]
+            ]
+        };
+
+        return { text, reply_markup };
+    };
+
+    // ==========================================
+    // 📦 VIEW 2: ACTIVE UPLOAD & STAGING QUEUE CARD
+    // ==========================================
+    const buildStagingView = (session) => {
+        const cfg = MODE_CONFIG[session.mode] || MODE_CONFIG.auto;
+        const count = session.items.length;
+
+        if (count === 0) {
+            const text =
+                `📤 <b>UPLOAD READY</b>  ·  <code>${escapeHtml(cfg.short)}</code>\n\n` +
+                `<blockquote>🎯 <b>Mode:</b> ${escapeHtml(cfg.label)}\n` +
+                `📥 Send <b>1 or multiple files</b> now — I will detect them automatically!\n` +
+                (session.note ? `📝 <b>Note Preset:</b> <i>${escapeHtml(session.note)}</i>\n` : '') +
+                `✅ Once sent, tap <b>Done &amp; Save</b> (or add a note first).</blockquote>\n\n` +
+                `<i>${getFooter(bot)}</i>`;
+
+            const kb = [
+                [
+                    { text: session.note ? '✏️ Edit Note' : '📝 Add Note First', callback_data: 'fs_asknote' },
+                    { text: '🔄 Change Type', callback_data: 'fs_hub' }
+                ],
+                [{ text: '❌ Cancel', callback_data: 'fs_cancel' }]
+            ];
+            return { text, reply_markup: { inline_keyboard: kb } };
+        }
+
+        const totalSize = session.items.reduce((acc, it) => acc + (Number(it.payload.fileSize) || 0), 0);
+        const previewLines = session.items.slice(0, 8).map((it, idx) => {
+            const ic = TYPE_ICONS[it.payload.fileType] || '📦';
+            const name = it.payload.fileName.length > 34 ? it.payload.fileName.slice(0, 31) + '...' : it.payload.fileName;
+            return `${idx + 1}. ${ic} <b>${escapeHtml(name)}</b> <i>(${it.payload.fileType.toUpperCase()} · ${formatBytes(it.payload.fileSize)})</i>`;
+        });
+        if (count > 8) previewLines.push(`<i>+ ${count - 8} more file(s) queued...</i>`);
+
+        const noteDisplay = session.note
+            ? `📝 <b>Note:</b> <i>${escapeHtml(session.note)}</i>`
+            : `📝 <b>Note:</b> <i>None (tap button below to add)</i>`;
+
+        const text =
+            `📦 <b>UPLOAD QUEUE</b>  ·  <code>${count} File${count > 1 ? 's' : ''} Ready</code>\n` +
+            `<i>Mode: ${escapeHtml(cfg.short)}  •  Total: ${formatBytes(totalSize)}</i>\n\n` +
+            `<blockquote>${previewLines.join('\n')}\n\n${noteDisplay}</blockquote>\n\n` +
+            `👉 Send more files to add to this batch, or tap <b>Done &amp; Save</b> now!`;
+
+        const kb = [
+            [{ text: `✅ Done & Save (${count} File${count > 1 ? 's' : ''})`, callback_data: 'fs_done' }],
+            [
+                { text: session.note ? '✏️ Edit Note' : '📝 Add Note', callback_data: 'fs_asknote' },
+                { text: '🗑️ Clear Queue', callback_data: 'fs_clearq' }
+            ],
+            [
+                { text: '🔄 Change Mode', callback_data: 'fs_hub' },
+                { text: '❌ Cancel', callback_data: 'fs_cancel' }
+            ]
+        ];
+        return { text, reply_markup: { inline_keyboard: kb } };
+    };
+
+    const startWizardSession = async (chatId, userId, mode = 'auto', note = '', editMsgId = null, replyToMsgId = null) => {
+        const sKey = getSessionKey(chatId, userId);
+        const existing = sessions.get(sKey);
+        if (existing?.flushTimer) clearTimeout(existing.flushTimer);
+
+        const session = {
+            state: 'collecting',
+            mode: MODE_CONFIG[mode] ? mode : 'auto',
+            items: existing?.items ? existing.items : [],
+            note: note !== undefined && note !== '' ? String(note).trim().slice(0, 300) : (existing?.note || ''),
+            panelMsgId: editMsgId || null,
+            updatedAt: Date.now()
+        };
+        sessions.set(sKey, session);
+
+        const view = buildStagingView(session);
+        session.panelMsgId = await upsertPanelMessage(chatId, editMsgId, view.text, view.reply_markup, replyToMsgId);
         return session;
     };
 
-    const openUploadMode = async (chatId, userId, note = '', replyToMsgId = null) => {
-        const sKey = getSessionKey(chatId, userId);
-        uploadSessions.set(sKey, {
-            note: String(note || '').trim(),
-            startedAt: Date.now(),
-            updatedAt: Date.now(),
-            savedCount: 0
-        });
+    // ==========================================
+    // 💾 COMMIT QUEUED OR SINGLE FILE(S) TO STORE
+    // ==========================================
+    const persistEntries = (uploader, items, sharedNote = '') => {
+        const store = readStore();
+        const saved = [];
 
-        const text =
-            `🗄️ <b>TG FILE STORE — UPLOAD MODE ACTIVE</b>\n\n` +
-            `<blockquote>📤 Send any <b>Document, Video, Photo, Audio, Voice, GIF, Sticker, or Video Note</b> now!\n` +
-            `📦 You can send <b>1 or multiple files</b> in a row — each file gets a permanent <b>SHA-256 Hash ID</b> &amp; <b>Share Link</b>.` +
-            (note ? `\n📝 <b>Default Note:</b> <i>${escapeHtml(note)}</i>` : '') +
-            `</blockquote>\n\n` +
-            `💡 <b>Quick Shortcuts:</b>\n` +
-            `• Reply to any file with <code>/store</code> or <code>/file</code>\n` +
-            `• Attach a file with caption <code>/store [note]</code>\n` +
-            `• Retrieve anytime: <code>/get &lt;HASH&gt;</code> or <code>/file &lt;HASH&gt;</code>\n\n` +
-            `<i>${getFooter(bot)}</i>`;
+        for (const it of items) {
+            const payload = it.payload;
+            const hash = generateFileHash(payload.fileUniqueId);
+            const alreadyExists = Boolean(store.files[hash]);
+            const itemNote = String(sharedNote || it.caption || '').trim().slice(0, 300);
 
-        return bot.sendMessage(chatId, text, {
-            parse_mode: 'HTML',
-            reply_to_message_id: replyToMsgId || undefined,
-            reply_markup: {
-                inline_keyboard: [[
-                    { text: '📂 My Stored Files', callback_data: 'fs_my_0' },
-                    { text: '✅ Done / Cancel', callback_data: 'fs_cancel' }
-                ]]
+            if (!alreadyExists) {
+                store.files[hash] = {
+                    hash,
+                    fileId: payload.fileId,
+                    fileUniqueId: payload.fileUniqueId,
+                    fileType: payload.fileType,
+                    fileName: payload.fileName,
+                    mimeType: payload.mimeType,
+                    fileSize: payload.fileSize,
+                    note: itemNote,
+                    uploaderId: uploader.id,
+                    uploaderName: uploader.first_name || 'Unknown',
+                    createdAt: new Date().toISOString(),
+                    downloads: 0
+                };
+            } else {
+                store.files[hash].fileId = payload.fileId;
+                if (itemNote) store.files[hash].note = itemNote;
             }
-        });
+            saved.push({ entry: store.files[hash], alreadyExists });
+        }
+
+        writeStore(store);
+        return saved;
     };
 
+    const sendSavedResultCard = async (chatId, savedList, editMsgId = null, replyToMsgId = null) => {
+        const botUser = await getBotUsername();
+
+        // Single file saved -> rich detailed card
+        if (savedList.length === 1) {
+            const { entry, alreadyExists } = savedList[0];
+            const hash = entry.hash;
+            const shareLink = botUser ? `https://t.me/${botUser}?start=file_${hash}` : null;
+            const icon = TYPE_ICONS[entry.fileType] || '📦';
+            const header = alreadyExists
+                ? `♻️ <b>FILE ALREADY IN STORE</b>  ·  <code>${hash}</code>`
+                : `✅ <b>SAVED TO TG FILE STORE</b>  ·  <code>${hash}</code>`;
+
+            const text =
+                `${header}\n\n` +
+                `<blockquote>${icon} <b>File:</b> <code>${escapeHtml(entry.fileName)}</code>\n` +
+                `📂 <b>Detected Type:</b> <code>${entry.fileType.toUpperCase()}</code>  ·  📏 <b>Size:</b> <code>${formatBytes(entry.fileSize)}</code>\n` +
+                `🔑 <b>Hash ID:</b> <code>${hash}</code>` +
+                (entry.note ? `\n📝 <b>Note:</b> <i>${escapeHtml(entry.note)}</i>` : '') +
+                `</blockquote>\n\n` +
+                `📥 <b>Retrieve:</b> <code>/get ${hash}</code>\n` +
+                (shareLink ? `🔗 <b>Share Link:</b>\n<code>${shareLink}</code>\n` : '') +
+                `\n<i>${getFooter(bot)}</i>`;
+
+            const kb = [
+                [
+                    { text: '📥 Get File Now', callback_data: `fs_get_${hash}` },
+                    { text: entry.note ? '✏️ Edit Note' : '📝 Add Note', callback_data: `fs_note_${hash}` }
+                ],
+                [
+                    { text: 'ℹ️ File Info', callback_data: `fs_info_${hash}` },
+                    { text: '🗑️ Delete', callback_data: `fs_del_${hash}` }
+                ]
+            ];
+            if (shareLink) kb.push([{ text: '🔗 Open Share Link', url: shareLink }]);
+            kb.push([
+                { text: '📤 Upload Another', callback_data: 'fs_hub' },
+                { text: '📂 My Files', callback_data: 'fs_my_all_0' }
+            ]);
+
+            return upsertPanelMessage(chatId, editMsgId, text, { inline_keyboard: kb }, replyToMsgId);
+        }
+
+        // Batch of multiple files saved -> summary card with quick download buttons
+        let lines = [];
+        savedList.slice(0, 12).forEach(({ entry }, idx) => {
+            const ic = TYPE_ICONS[entry.fileType] || '📦';
+            const link = botUser ? `https://t.me/${botUser}?start=file_${entry.hash}` : `/get ${entry.hash}`;
+            lines.push(
+                `${idx + 1}. ${ic} <b>${escapeHtml(entry.fileName.slice(0, 32))}</b> (${formatBytes(entry.fileSize)})\n` +
+                `   🔑 <code>${entry.hash}</code> · <a href="${link}">Open Link</a>`
+            );
+        });
+        if (savedList.length > 12) lines.push(`<i>+ ${savedList.length - 12} more files saved!</i>`);
+
+        const sharedNote = savedList[0]?.entry?.note || '';
+        const text =
+            `✅ <b>BATCH SAVED TO FILE STORE</b>  ·  <code>${savedList.length} Files</code>\n\n` +
+            `<blockquote>${lines.join('\n')}` +
+            (sharedNote ? `\n\n📝 <b>Note:</b> <i>${escapeHtml(sharedNote)}</i>` : '') +
+            `</blockquote>\n\n` +
+            `<i>Tap any file below to download instantly, or browse all in My Files.</i>`;
+
+        const kb = [];
+        const btnSlice = savedList.slice(0, 6);
+        for (let i = 0; i < btnSlice.length; i += 2) {
+            const row = [];
+            for (const { entry } of btnSlice.slice(i, i + 2)) {
+                const lbl = entry.fileName.length > 15 ? entry.fileName.slice(0, 13) + '..' : entry.fileName;
+                row.push({ text: `📥 ${lbl}`, callback_data: `fs_get_${entry.hash}` });
+            }
+            kb.push(row);
+        }
+        kb.push([
+            { text: '📤 Upload More', callback_data: 'fs_hub' },
+            { text: '📂 My Files', callback_data: 'fs_my_all_0' }
+        ]);
+
+        return upsertPanelMessage(chatId, editMsgId, text, { inline_keyboard: kb }, replyToMsgId);
+    };
+
+    // ==========================================
+    // 📤 DELIVER STORED FILE BY HASH
+    // ==========================================
     const deliverStoredFile = async (chatId, rawInput, replyToMsgId = null) => {
         const cleanHash = extractHashFromInput(rawInput) || String(rawInput || '').trim().toUpperCase();
         const store = readStore();
@@ -232,8 +494,17 @@ module.exports = (bot) => {
         if (!entry) {
             return bot.sendMessage(
                 chatId,
-                `❌ <b>File Not Found</b>\n\n<blockquote>No stored file matches hash <code>${escapeHtml(cleanHash)}</code>.\nCheck your saved hashes with <code>/myfiles</code>.</blockquote>`,
-                { parse_mode: 'HTML', reply_to_message_id: replyToMsgId || undefined }
+                `❌ <b>File Not Found</b>\n\n<blockquote>No stored file matches hash <code>${escapeHtml(cleanHash)}</code>.</blockquote>`,
+                {
+                    parse_mode: 'HTML',
+                    reply_to_message_id: replyToMsgId || undefined,
+                    reply_markup: {
+                        inline_keyboard: [[
+                            { text: '📂 My Files', callback_data: 'fs_my_all_0' },
+                            { text: '📤 Upload File', callback_data: 'fs_hub' }
+                        ]]
+                    }
+                }
             );
         }
 
@@ -245,7 +516,8 @@ module.exports = (bot) => {
         const caption =
             `${icon} <b>${escapeHtml(entry.fileName)}</b>\n\n` +
             `<blockquote>🔑 <b>Hash:</b> <code>${cleanHash}</code>\n` +
-            `📏 <b>Size:</b> <code>${formatBytes(entry.fileSize)}</code>  ·  📥 <b>Downloads:</b> <code>${entry.downloads}</code>` +
+            `📂 <b>Type:</b> <code>${entry.fileType.toUpperCase()}</code>  ·  📏 <b>Size:</b> <code>${formatBytes(entry.fileSize)}</code>\n` +
+            `📥 <b>Downloads:</b> <code>${entry.downloads}</code>` +
             (entry.note ? `\n📝 <b>Note:</b> <i>${escapeHtml(entry.note)}</i>` : '') +
             `</blockquote>\n<i>${getFooter(bot)}</i>`;
 
@@ -279,182 +551,188 @@ module.exports = (bot) => {
                     return await bot.sendDocument(chatId, entry.fileId, sendOpts);
             }
         } catch (err) {
-            // Retry without reply_to_message_id if original message was deleted
             if (replyToMsgId && /reply message not found|replied message/i.test(err.message || '')) {
                 return deliverStoredFile(chatId, cleanHash, null);
             }
             console.error('[FileStore Deliver Error]:', err.message);
             return bot.sendMessage(
                 chatId,
-                `❌ <b>Failed to deliver file:</b> <code>${escapeHtml(err.message)}</code>\n<i>Note: Files saved on one bot token cannot be fetched by a different bot token.</i>`,
+                `❌ <b>Failed to deliver file:</b> <code>${escapeHtml(err.message)}</code>`,
                 { parse_mode: 'HTML' }
             );
         }
     };
 
-    const saveMediaToStore = async (chatId, uploader, mediaMsg, note = '', isSessionMode = false) => {
-        const payload = extractFilePayload(mediaMsg);
-        if (!payload) {
-            return bot.sendMessage(
-                chatId,
-                `⚠️ <b>Unsupported Message</b>\nPlease send or reply to a Document, Video, Photo, Audio, Voice, GIF, Sticker, or Video Note.`,
-                { parse_mode: 'HTML', reply_to_message_id: mediaMsg?.message_id || undefined }
-            );
-        }
-
-        const hash = generateFileHash(payload.fileUniqueId);
+    // ==========================================
+    // 📂 VIEW 3: MY FILES WITH TYPE FILTER BUTTONS
+    // ==========================================
+    const buildMyFilesView = (userId, filterKey = 'all', page = 0) => {
+        const filter = FILTER_MAP[filterKey] || FILTER_MAP.all;
         const store = readStore();
-        const alreadyExists = Boolean(store.files[hash]);
-
-        // Clean caption if it starts with /store or /file command
-        let rawCaption = String(mediaMsg.caption || '').trim();
-        if (/^\/(store|savefile|filestore|file)(?:@[a-zA-Z0-9_]+)?(?:\s|$)/i.test(rawCaption)) {
-            rawCaption = rawCaption.replace(/^\/(store|savefile|filestore|file)(?:@[a-zA-Z0-9_]+)?\s*/i, '').trim();
-        }
-        const finalNote = String(note || rawCaption || '').trim().slice(0, 300);
-
-        if (!alreadyExists) {
-            store.files[hash] = {
-                hash,
-                fileId: payload.fileId,
-                fileUniqueId: payload.fileUniqueId,
-                fileType: payload.fileType,
-                fileName: payload.fileName,
-                mimeType: payload.mimeType,
-                fileSize: payload.fileSize,
-                note: finalNote,
-                uploaderId: uploader.id,
-                uploaderName: uploader.first_name || 'Unknown',
-                createdAt: new Date().toISOString(),
-                downloads: 0
-            };
-            writeStore(store);
-        } else {
-            // Refresh fileId (keeps fresh Telegram handle) & update note if provided
-            store.files[hash].fileId = payload.fileId;
-            if (finalNote) store.files[hash].note = finalNote;
-            writeStore(store);
-        }
-
-        const entry = store.files[hash];
-        const botUser = await getBotUsername();
-        const shareLink = botUser ? `https://t.me/${botUser}?start=file_${hash}` : null;
-        const icon = TYPE_ICONS[entry.fileType] || '📦';
-
-        const header = alreadyExists
-            ? `♻️ <b>FILE ALREADY IN STORE</b>  ·  <code>${hash}</code>`
-            : `✅ <b>SAVED TO TG FILE STORE</b>  ·  <code>${hash}</code>`;
-
-        let out =
-            `${header}\n\n` +
-            `<blockquote>${icon} <b>File:</b> <code>${escapeHtml(entry.fileName)}</code>\n` +
-            `📂 <b>Type:</b> <code>${entry.fileType.toUpperCase()}</code>  ·  📏 <b>Size:</b> <code>${formatBytes(entry.fileSize)}</code>\n` +
-            `🔑 <b>Hash ID:</b> <code>${hash}</code>` +
-            (entry.note ? `\n📝 <b>Note:</b> <i>${escapeHtml(entry.note)}</i>` : '') +
-            `</blockquote>\n\n` +
-            `📥 <b>Retrieve:</b> <code>/get ${hash}</code>\n` +
-            (shareLink ? `🔗 <b>Share Link:</b>\n<code>${shareLink}</code>\n` : '');
-
-        if (isSessionMode) {
-            out += `\n📤 <i>Upload Mode still active — send more files or tap <b>Done</b>.</i>`;
-        } else {
-            out += `\n<i>${getFooter(bot)}</i>`;
-        }
-
-        const buttons = [
-            [
-                { text: '📥 Get File Now', callback_data: `fs_get_${hash}` },
-                { text: 'ℹ️ File Info', callback_data: `fs_info_${hash}` },
-                { text: '🗑️ Delete', callback_data: `fs_del_${hash}` }
-            ]
-        ];
-        const row2 = [];
-        if (shareLink) row2.push({ text: '🔗 Open Share Link', url: shareLink });
-        if (isSessionMode) row2.push({ text: '✅ Done Uploading', callback_data: 'fs_cancel' });
-        if (row2.length) buttons.push(row2);
-
-        return bot.sendMessage(chatId, out, {
-            parse_mode: 'HTML',
-            disable_web_page_preview: true,
-            reply_to_message_id: mediaMsg?.message_id || undefined,
-            reply_markup: { inline_keyboard: buttons }
-        });
-    };
-
-    const buildMyFilesView = (userId, page = 0) => {
-        const store = readStore();
-        const myList = Object.values(store.files)
+        const allMine = Object.values(store.files)
             .filter(f => Number(f.uploaderId) === Number(userId))
             .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
-        if (myList.length === 0) {
+        const filtered = filter.types
+            ? allMine.filter(f => filter.types.includes(f.fileType))
+            : allMine;
+
+        const filterRow = [
+            { text: `${filterKey === 'all' ? '• ' : ''}All`, callback_data: 'fs_my_all_0' },
+            { text: `${filterKey === 'doc' ? '• ' : ''}📄`, callback_data: 'fs_my_doc_0' },
+            { text: `${filterKey === 'video' ? '• ' : ''}🎬`, callback_data: 'fs_my_video_0' },
+            { text: `${filterKey === 'photo' ? '• ' : ''}🖼️`, callback_data: 'fs_my_photo_0' },
+            { text: `${filterKey === 'audio' ? '• ' : ''}🎵`, callback_data: 'fs_my_audio_0' }
+        ];
+
+        if (filtered.length === 0) {
+            const msg = allMine.length === 0
+                ? `📂 <b>YOUR FILE STORE IS EMPTY</b>\n\n<blockquote>Tap <b>Upload File</b> below to pick a category or Auto-Detect &amp; save your first file!</blockquote>`
+                : `📂 <b>NO ${filter.label.toUpperCase()} FILES YET</b>\n\n<blockquote>You have <code>${allMine.length}</code> file(s) in other categories. Switch tabs or upload a new file!</blockquote>`;
             return {
-                text:
-                    `📂 <b>YOUR FILE STORE IS EMPTY</b>\n\n` +
-                    `<blockquote>Tap <b>Upload File</b> below, reply to any file with <code>/store</code>, or attach a file with caption <code>/store</code>!</blockquote>`,
+                text: msg,
                 reply_markup: {
-                    inline_keyboard: [[{ text: '📤 Upload First File', callback_data: 'fs_start_up' }]]
+                    inline_keyboard: [
+                        filterRow,
+                        [{ text: '📤 Upload File', callback_data: 'fs_hub' }]
+                    ]
                 }
             };
         }
 
-        const PER_PAGE = 8;
-        const totalPages = Math.max(1, Math.ceil(myList.length / PER_PAGE));
+        const PER_PAGE = 6;
+        const totalPages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
         const safePage = Math.max(0, Math.min(page, totalPages - 1));
-        const slice = myList.slice(safePage * PER_PAGE, (safePage + 1) * PER_PAGE);
+        const slice = filtered.slice(safePage * PER_PAGE, (safePage + 1) * PER_PAGE);
 
         let text =
-            `🗄️ <b>YOUR STORED FILES</b>  ·  <code>${myList.length} total</code>\n` +
-            `<i>Page ${safePage + 1}/${totalPages} — Tap any button below to receive the file instantly!</i>\n\n` +
+            `🗄️ <b>YOUR STORED FILES</b>  ·  <code>${filtered.length} ${filter.label}</code>\n` +
+            `<i>Page ${safePage + 1}/${totalPages} — Tap any file button to download or manage!</i>\n\n` +
             `<blockquote>`;
 
         slice.forEach((f, idx) => {
             const num = safePage * PER_PAGE + idx + 1;
             const icon = TYPE_ICONS[f.fileType] || '📦';
-            text += `${num}. ${icon} <b>${escapeHtml(f.fileName.slice(0, 38))}</b>\n`;
-            text += `   <code>${f.hash}</code> · ${formatBytes(f.fileSize)} · 📥 ${f.downloads || 0}\n`;
+            text += `${num}. ${icon} <b>${escapeHtml(f.fileName.slice(0, 34))}</b>\n`;
+            text += `   🔑 <code>${f.hash}</code> · ${formatBytes(f.fileSize)} · 📥 ${f.downloads || 0}` +
+                    (f.note ? `\n   📝 <i>${escapeHtml(f.note.slice(0, 42))}</i>` : '') + `\n`;
         });
         text += `</blockquote>\n<i>${getFooter(bot)}</i>`;
 
-        // Quick 1-click download buttons (2 per row)
-        const kb = [];
+        const kb = [filterRow];
         for (let i = 0; i < slice.length; i += 2) {
             const row = [];
             for (const f of slice.slice(i, i + 2)) {
-                const label = f.fileName.length > 16 ? f.fileName.slice(0, 14) + '..' : f.fileName;
-                row.push({ text: `📥 ${label}`, callback_data: `fs_get_${f.hash}` });
+                const lbl = f.fileName.length > 14 ? f.fileName.slice(0, 12) + '..' : f.fileName;
+                row.push({ text: `📥 ${lbl}`, callback_data: `fs_card_${f.hash}` });
             }
             kb.push(row);
         }
 
         const navRow = [];
-        if (safePage > 0) navRow.push({ text: '◀️ Prev', callback_data: `fs_my_${safePage - 1}` });
-        navRow.push({ text: '📤 Upload More', callback_data: 'fs_start_up' });
-        if (safePage < totalPages - 1) navRow.push({ text: 'Next ▶️', callback_data: `fs_my_${safePage + 1}` });
+        if (safePage > 0) navRow.push({ text: '◀️ Prev', callback_data: `fs_my_${filterKey}_${safePage - 1}` });
+        navRow.push({ text: '📤 Upload', callback_data: 'fs_hub' });
+        if (safePage < totalPages - 1) navRow.push({ text: 'Next ▶️', callback_data: `fs_my_${filterKey}_${safePage + 1}` });
         kb.push(navRow);
 
         return { text, reply_markup: { inline_keyboard: kb } };
     };
 
+    const buildFileDetailCard = async (entry) => {
+        const botUser = await getBotUsername();
+        const shareLink = botUser ? `https://t.me/${botUser}?start=file_${entry.hash}` : null;
+        const icon = TYPE_ICONS[entry.fileType] || '📦';
+
+        const text =
+            `ℹ️ <b>STORED FILE CARD</b>  ·  <code>${entry.hash}</code>\n\n` +
+            `<blockquote>${icon} <b>Name:</b> <code>${escapeHtml(entry.fileName)}</code>\n` +
+            `📂 <b>Type:</b> <code>${entry.fileType.toUpperCase()}</code>  ·  📏 <b>Size:</b> <code>${formatBytes(entry.fileSize)}</code>\n` +
+            `👤 <b>Uploader:</b> ${escapeHtml(entry.uploaderName)} (<code>${entry.uploaderId}</code>)\n` +
+            `📥 <b>Downloads:</b> <code>${entry.downloads || 0}</code>\n` +
+            `📅 <b>Saved:</b> <code>${new Date(entry.createdAt).toLocaleString('en-US', { timeZone: 'Asia/Dhaka' })}</code>` +
+            (entry.note ? `\n📝 <b>Note:</b> <i>${escapeHtml(entry.note)}</i>` : '') +
+            `</blockquote>` +
+            (shareLink ? `\n\n🔗 <b>Share Link:</b>\n<code>${shareLink}</code>` : '');
+
+        const kb = [
+            [
+                { text: '📥 Download Now', callback_data: `fs_get_${entry.hash}` },
+                { text: entry.note ? '✏️ Edit Note' : '📝 Add Note', callback_data: `fs_note_${entry.hash}` }
+            ],
+            [
+                { text: '🗑️ Delete File', callback_data: `fs_del_${entry.hash}` },
+                { text: '📂 Back to My Files', callback_data: 'fs_my_all_0' }
+            ]
+        ];
+        if (shareLink) kb.splice(1, 0, [{ text: '🔗 Open Share Link', url: shareLink }]);
+        return { text, reply_markup: { inline_keyboard: kb } };
+    };
+
+    // Helper: stage a replied or captioned media item -> if note already given, save immediately; else show Done + Add Note card!
+    const handleDirectMediaCommand = async (chatId, user, mediaMsg, note = '', replyToMsgId = null) => {
+        const payload = extractFilePayload(mediaMsg);
+        if (!payload) {
+            const hub = buildHubView(user.id);
+            return bot.sendMessage(chatId, hub.text, {
+                parse_mode: 'HTML',
+                reply_to_message_id: replyToMsgId || undefined,
+                reply_markup: hub.reply_markup
+            });
+        }
+
+        const cleanNote = String(note || '').trim();
+        if (cleanNote) {
+            // Note already supplied inline -> save instantly!
+            const saved = persistEntries(user, [{ payload, caption: cleanNote }], cleanNote);
+            return sendSavedResultCard(chatId, saved, null, replyToMsgId || mediaMsg.message_id);
+        }
+
+        // No note supplied -> put in staging card with [ ✅ Done & Save ] + [ 📝 Add Note ]!
+        const sKey = getSessionKey(chatId, user.id);
+        const existing = sessions.get(sKey);
+        if (existing?.flushTimer) clearTimeout(existing.flushTimer);
+
+        const session = {
+            state: 'collecting',
+            mode: 'auto',
+            items: [{ payload, caption: cleanCommandCaption(mediaMsg.caption) }],
+            note: cleanCommandCaption(mediaMsg.caption),
+            panelMsgId: null,
+            updatedAt: Date.now()
+        };
+        sessions.set(sKey, session);
+        const view = buildStagingView(session);
+        session.panelMsgId = await upsertPanelMessage(chatId, null, view.text, view.reply_markup, replyToMsgId || mediaMsg.message_id);
+    };
+
     // ==========================================
-    // 📥 COMMAND: /store, /savefile, /filestore
+    // 📥 COMMANDS: /store, /savefile, /filestore
     // ==========================================
     bot.onText(/^\/(store|savefile|filestore)(?:@[a-zA-Z0-9_]+)?(?:\s+([\s\S]+))?$/i, async (msg, match) => {
         const chatId = msg.chat.id;
         const userId = msg.from.id;
         const note = match[2] ? match[2].trim() : '';
 
-        // 1) Direct reply mode: reply to any media message with /store [note]
         if (msg.reply_to_message && extractFilePayload(msg.reply_to_message)) {
-            return saveMediaToStore(chatId, msg.from, msg.reply_to_message, note, false);
+            return handleDirectMediaCommand(chatId, msg.from, msg.reply_to_message, note, msg.message_id);
         }
 
-        // 2) Interactive upload mode
-        return openUploadMode(chatId, userId, note, msg.message_id);
+        // If user typed `/store My Note`, jump directly into Auto-Detect Upload Mode with note preset
+        if (note) {
+            return startWizardSession(chatId, userId, 'auto', note, null, msg.message_id);
+        }
+
+        // Open modern Hub with Category + Auto-Detect Buttons
+        const hub = buildHubView(userId);
+        return bot.sendMessage(chatId, hub.text, {
+            parse_mode: 'HTML',
+            reply_to_message_id: msg.message_id,
+            reply_markup: hub.reply_markup
+        });
     });
 
     // ==========================================
-    // 📤 COMMAND: /get [hash], /file [hash or upload!]
+    // 📤 COMMANDS: /get [hash], /file [hash or Smart Hub]
     // ==========================================
     bot.onText(/^\/(get|file)(?:@[a-zA-Z0-9_]+)?(?:\s+([\s\S]+))?$/i, async (msg, match) => {
         const chatId = msg.chat.id;
@@ -462,37 +740,36 @@ module.exports = (bot) => {
         const cmdUsed = match[1].toLowerCase();
         const arg = match[2] ? match[2].trim() : '';
 
-        // Smart /file behavior:
-        // - Reply to a file with /file [note] -> Saves it directly!
-        // - Type /file with no hash -> Opens interactive Upload Mode!
-        // - Type /file <HASH or link> -> Delivers the stored file!
         if (cmdUsed === 'file') {
             if (msg.reply_to_message && extractFilePayload(msg.reply_to_message)) {
-                return saveMediaToStore(chatId, msg.from, msg.reply_to_message, arg, false);
+                return handleDirectMediaCommand(chatId, msg.from, msg.reply_to_message, arg, msg.message_id);
             }
             if (!arg) {
-                return openUploadMode(chatId, userId, '', msg.message_id);
+                const hub = buildHubView(userId);
+                return bot.sendMessage(chatId, hub.text, {
+                    parse_mode: 'HTML',
+                    reply_to_message_id: msg.message_id,
+                    reply_markup: hub.reply_markup
+                });
             }
             const hash = extractHashFromInput(arg);
-            if (hash) {
-                return deliverStoredFile(chatId, hash, msg.message_id);
-            }
-            // If user wrote `/file my notes` (not a hash), treat as note & open upload mode
-            return openUploadMode(chatId, userId, arg, msg.message_id);
+            if (hash) return deliverStoredFile(chatId, hash, msg.message_id);
+            // Non-hash text -> preset note & open Auto-Detect upload
+            return startWizardSession(chatId, userId, 'auto', arg, null, msg.message_id);
         }
 
-        // /get <HASH or link>
+        // /get
         if (!arg) {
             return bot.sendMessage(
                 chatId,
-                `📥 <b>RETRIEVE STORED FILE</b>\n\n<blockquote><b>Usage:</b> <code>/get &lt;HASH&gt;</code>\n<b>Example:</b> <code>/get 4A9F2C81B0E3</code>\n\n💡 You can also paste a full Share Link, or use <code>/store</code> to upload a new file.</blockquote>`,
+                `📥 <b>RETRIEVE STORED FILE</b>\n\n<blockquote><b>Usage:</b> <code>/get &lt;HASH&gt;</code>\n<b>Example:</b> <code>/get 4A9F2C81B0E3</code>\n\nOr tap a button below to browse your files or upload!</blockquote>`,
                 {
                     parse_mode: 'HTML',
                     reply_to_message_id: msg.message_id,
                     reply_markup: {
                         inline_keyboard: [[
-                            { text: '📤 Upload a File', callback_data: 'fs_start_up' },
-                            { text: '📂 My Files', callback_data: 'fs_my_0' }
+                            { text: '📂 My Files', callback_data: 'fs_my_all_0' },
+                            { text: '📤 Upload File', callback_data: 'fs_hub' }
                         ]]
                     }
                 }
@@ -503,77 +780,158 @@ module.exports = (bot) => {
         return deliverStoredFile(chatId, hash, msg.message_id);
     });
 
-    // Cancel or finish interactive upload session
-    bot.onText(/^\/(cancel|done)(?:@[a-zA-Z0-9_]+)?$/i, (msg) => {
-        const sKey = getSessionKey(msg.chat.id, msg.from.id);
-        const session = uploadSessions.get(sKey);
-        if (session) {
-            uploadSessions.delete(sKey);
-            const summary = session.savedCount > 0
-                ? `✅ <b>Upload Session Complete!</b> Saved <code>${session.savedCount}</code> file(s). Type <code>/myfiles</code> anytime to browse them.`
-                : `🛑 <b>File Store Upload Cancelled.</b>`;
-            bot.sendMessage(msg.chat.id, summary, { parse_mode: 'HTML' });
+    // /done -> commit queued files immediately; /cancel -> abort wizard
+    bot.onText(/^\/(cancel|done)(?:@[a-zA-Z0-9_]+)?$/i, async (msg, match) => {
+        const chatId = msg.chat.id;
+        const userId = msg.from.id;
+        const cmd = match[1].toLowerCase();
+        const session = getSession(chatId, userId);
+        if (!session) return;
+
+        if (cmd === 'done' && session.items.length > 0) {
+            const items = [...session.items];
+            const note = session.note || '';
+            const panelId = session.panelMsgId;
+            clearSession(chatId, userId);
+            const saved = persistEntries(msg.from, items, note);
+            return sendSavedResultCard(chatId, saved, panelId, msg.message_id);
         }
+
+        clearSession(chatId, userId);
+        return bot.sendMessage(chatId, `🛑 <b>File Store session closed.</b>`, { parse_mode: 'HTML' });
     });
 
     // ==========================================
-    // 📨 MESSAGE LISTENER:
-    //  A) Media sent WITH caption /store or /file [note] (instant 1-step save!)
-    //  B) Media sent during an active interactive Upload Session (supports batches!)
+    // 📨 MESSAGE HANDLER (Caption Upload + Queue Collection + Note / Hash Input)
     // ==========================================
     bot.on('message', async (msg) => {
-        if (!msg.from) return;
-        if (isStoreDisabled()) return;
+        if (!msg.from || isStoreDisabled()) return;
 
         const chatId = msg.chat.id;
         const userId = msg.from.id;
         const payload = extractFilePayload(msg);
 
-        // A) Instant 1-step caption upload: user attached a file and wrote `/store` or `/file` in caption!
+        // A) 1-step media with caption `/store` or `/file`
         if (payload && msg.caption) {
             const capMatch = msg.caption.trim().match(/^\/(store|savefile|filestore|file)(?:@[a-zA-Z0-9_]+)?(?:\s+([\s\S]+))?$/i);
             if (capMatch) {
                 const capNote = capMatch[2] ? capMatch[2].trim() : '';
-                return saveMediaToStore(chatId, msg.from, msg, capNote, false);
+                return handleDirectMediaCommand(chatId, msg.from, msg, capNote, msg.message_id);
             }
         }
 
-        // Ignore slash commands in text
+        // Ignore other slash commands
         if (msg.text && msg.text.startsWith('/')) return;
 
-        // B) Active interactive upload session
-        const session = getActiveSession(chatId, userId);
+        const session = getSession(chatId, userId);
         if (!session) return;
+        session.updatedAt = Date.now();
 
-        if (!payload) {
-            // Gently remind user if they sent plain text while Upload Mode is waiting for a file
-            if (msg.text && !session.reminded) {
-                session.reminded = true;
-                bot.sendMessage(
-                    chatId,
-                    `📤 <b>Upload Mode is waiting for a file!</b>\nSend a Document, Photo, Video, Audio, Voice, GIF, or Sticker — or tap <b>Done</b> to exit.`,
-                    {
-                        parse_mode: 'HTML',
-                        reply_markup: { inline_keyboard: [[{ text: '✅ Done / Cancel', callback_data: 'fs_cancel' }]] }
-                    }
-                ).catch(() => {});
+        // B) Waiting for user to type a Hash / Share Link (from "Find by Hash" button)
+        if (session.state === 'awaiting_hash' && msg.text) {
+            const hash = extractHashFromInput(msg.text.trim()) || msg.text.trim().split(/\s+/)[0];
+            clearSession(chatId, userId);
+            return deliverStoredFile(chatId, hash, msg.message_id);
+        }
+
+        // C) Waiting for user to type a Note for an ALREADY SAVED file
+        if (session.state === 'editing_saved_note' && msg.text) {
+            const targetHash = session.editHash;
+            const newNote = msg.text.trim().slice(0, 300);
+            clearSession(chatId, userId);
+
+            const store = readStore();
+            const entry = store.files[targetHash];
+            if (!entry) {
+                return bot.sendMessage(chatId, `❌ <b>File not found.</b>`, { parse_mode: 'HTML' });
             }
+            entry.note = newNote;
+            store.files[targetHash] = entry;
+            writeStore(store);
+
+            const card = await buildFileDetailCard(entry);
+            return bot.sendMessage(chatId, `✅ <b>Note Updated!</b>\n\n${card.text}`, {
+                parse_mode: 'HTML',
+                disable_web_page_preview: true,
+                reply_to_message_id: msg.message_id,
+                reply_markup: card.reply_markup
+            });
+        }
+
+        // D) Waiting for user to type a Note for the STAGING QUEUE
+        if (session.state === 'awaiting_note' && msg.text) {
+            session.note = msg.text.trim().slice(0, 300);
+            session.state = 'collecting';
+            const view = buildStagingView(session);
+            // Send fresh staging card below user's note so buttons are right at their thumb!
+            session.panelMsgId = await upsertPanelMessage(chatId, null, `✅ <b>Note Attached!</b>\n\n${view.text}`, view.reply_markup, msg.message_id);
             return;
         }
 
-        session.savedCount = (session.savedCount || 0) + 1;
-        session.updatedAt = Date.now();
-        session.reminded = false;
-        await saveMediaToStore(chatId, msg.from, msg, session.note, true);
+        // E) Collecting files in Upload Queue (supports Auto-Detect + specific type filter + albums!)
+        if (session.state === 'collecting') {
+            if (!payload) {
+                if (msg.text && !session.reminded) {
+                    session.reminded = true;
+                    const kb = session.items.length > 0
+                        ? [[
+                            { text: `✅ Done & Save (${session.items.length})`, callback_data: 'fs_done' },
+                            { text: '📝 Add Note', callback_data: 'fs_asknote' }
+                        ]]
+                        : [[{ text: '🔄 Switch Mode', callback_data: 'fs_hub' }, { text: '❌ Cancel', callback_data: 'fs_cancel' }]];
+                    bot.sendMessage(
+                        chatId,
+                        `📤 <b>Waiting for media!</b> Send a file, or tap a button below.`,
+                        { parse_mode: 'HTML', reply_markup: { inline_keyboard: kb } }
+                    ).catch(() => {});
+                }
+                return;
+            }
+
+            // Check selected mode filter (if not Auto-Detect)
+            const cfg = MODE_CONFIG[session.mode] || MODE_CONFIG.auto;
+            if (cfg.types && !cfg.types.includes(payload.fileType)) {
+                return bot.sendMessage(
+                    chatId,
+                    `⚠️ <b>Type Mismatch!</b>\nYou chose <b>${escapeHtml(cfg.label)}</b>, but sent a <code>${payload.fileType.toUpperCase()}</code>.\n\nSend a matching file or switch to <b>Auto-Detect</b>!`,
+                    {
+                        parse_mode: 'HTML',
+                        reply_to_message_id: msg.message_id,
+                        reply_markup: {
+                            inline_keyboard: [[
+                                { text: '⚡ Switch to Auto-Detect', callback_data: 'fs_mode_auto' },
+                                { text: '❌ Cancel', callback_data: 'fs_cancel' }
+                            ]]
+                        }
+                    }
+                );
+            }
+
+            // Avoid duplicate unique file in same staging batch
+            if (!session.items.some(it => it.payload.fileUniqueId === payload.fileUniqueId)) {
+                session.items.push({ payload, caption: cleanCommandCaption(msg.caption) });
+            }
+            session.reminded = false;
+
+            // Debounce panel update by 350ms so Telegram multi-photo albums update cleanly in ONE card!
+            if (session.flushTimer) clearTimeout(session.flushTimer);
+            const flushDelay = msg.media_group_id ? 400 : 80;
+            session.flushTimer = setTimeout(async () => {
+                session.flushTimer = null;
+                if (!sessions.has(getSessionKey(chatId, userId))) return;
+                const view = buildStagingView(session);
+                // Always place the Done/Note buttons at the bottom of the chat for easy thumb access
+                session.panelMsgId = await upsertPanelMessage(chatId, null, view.text, view.reply_markup, msg.message_id);
+            }, flushDelay);
+        }
     });
 
     // ==========================================
     // 🔗 DEEP LINK HANDLER: /start file_<hash>
-    // (Keep exact regex prefix so botManager does not register `start` under filestore)
+    // (Keep exact regex prefix so botManager excludes `start` from filestore registry)
     // ==========================================
     bot.onText(/^\/start\s+file_([a-zA-Z0-9]+)$/i, async (msg, match) => {
-        const hash = match[1];
-        await deliverStoredFile(msg.chat.id, hash, msg.message_id);
+        await deliverStoredFile(msg.chat.id, match[1], msg.message_id);
     });
 
     // ==========================================
@@ -582,55 +940,28 @@ module.exports = (bot) => {
     bot.onText(/^\/fileinfo(?:@[a-zA-Z0-9_]+)?(?:\s+([\s\S]+))?$/i, async (msg, match) => {
         const chatId = msg.chat.id;
         const hash = extractHashFromInput(match[1] || '');
-
         if (!hash) {
-            return bot.sendMessage(
-                chatId,
-                `⚠️ <b>Usage:</b> <code>/fileinfo &lt;HASH&gt;</code>`,
-                { parse_mode: 'HTML', reply_to_message_id: msg.message_id }
-            );
+            return bot.sendMessage(chatId, `⚠️ <b>Usage:</b> <code>/fileinfo &lt;HASH&gt;</code>`, { parse_mode: 'HTML', reply_to_message_id: msg.message_id });
         }
-
         const store = readStore();
         const entry = store.files[hash];
         if (!entry) {
             return bot.sendMessage(chatId, `❌ <b>Not Found:</b> Hash <code>${escapeHtml(hash)}</code> does not exist.`, { parse_mode: 'HTML' });
         }
-
-        const botUser = await getBotUsername();
-        const shareLink = botUser ? `https://t.me/${botUser}?start=file_${hash}` : 'N/A';
-        const icon = TYPE_ICONS[entry.fileType] || '📦';
-
-        const info =
-            `ℹ️ <b>STORED FILE DETAILS</b>  ·  <code>${hash}</code>\n\n` +
-            `<blockquote>${icon} <b>Name:</b> <code>${escapeHtml(entry.fileName)}</code>\n` +
-            `📂 <b>Type:</b> <code>${entry.fileType.toUpperCase()}</code>  ·  📏 <b>Size:</b> <code>${formatBytes(entry.fileSize)}</code>\n` +
-            `👤 <b>Uploader:</b> ${escapeHtml(entry.uploaderName)} (<code>${entry.uploaderId}</code>)\n` +
-            `📥 <b>Downloads:</b> <code>${entry.downloads || 0}</code>\n` +
-            `📅 <b>Saved:</b> <code>${new Date(entry.createdAt).toLocaleString('en-US', { timeZone: 'Asia/Dhaka' })}</code>` +
-            (entry.note ? `\n📝 <b>Note:</b> <i>${escapeHtml(entry.note)}</i>` : '') +
-            `</blockquote>\n\n` +
-            `🔗 <b>Share Link:</b>\n<code>${shareLink}</code>`;
-
-        const kb = [[
-            { text: '📥 Download File', callback_data: `fs_get_${hash}` },
-            { text: '🗑️ Delete', callback_data: `fs_del_${hash}` }
-        ]];
-        if (shareLink !== 'N/A') kb.push([{ text: '🔗 Open Share Link', url: shareLink }]);
-
-        bot.sendMessage(chatId, info, {
+        const card = await buildFileDetailCard(entry);
+        return bot.sendMessage(chatId, card.text, {
             parse_mode: 'HTML',
             disable_web_page_preview: true,
             reply_to_message_id: msg.message_id,
-            reply_markup: { inline_keyboard: kb }
+            reply_markup: card.reply_markup
         });
     });
 
     // ==========================================
-    // 📋 COMMAND: /myfiles (User's Stored Files)
+    // 📋 COMMAND: /myfiles
     // ==========================================
     bot.onText(/^\/myfiles(?:@[a-zA-Z0-9_]+)?$/i, (msg) => {
-        const view = buildMyFilesView(msg.from.id, 0);
+        const view = buildMyFilesView(msg.from.id, 'all', 0);
         bot.sendMessage(msg.chat.id, view.text, {
             parse_mode: 'HTML',
             reply_to_message_id: msg.message_id,
@@ -645,29 +976,25 @@ module.exports = (bot) => {
         const chatId = msg.chat.id;
         const userId = Number(msg.from.id);
         const hash = extractHashFromInput(match[1] || '');
-
         if (!hash) {
             return bot.sendMessage(chatId, `⚠️ <b>Usage:</b> <code>/delfile &lt;HASH&gt;</code>`, { parse_mode: 'HTML' });
         }
-
         const store = readStore();
         const entry = store.files[hash];
         if (!entry) {
             return bot.sendMessage(chatId, `❌ <b>Not Found:</b> Hash <code>${escapeHtml(hash)}</code> does not exist.`, { parse_mode: 'HTML' });
         }
-
         const isAdmin = typeof bot.isAdmin === 'function' ? bot.isAdmin(userId) : false;
         if (Number(entry.uploaderId) !== userId && !isAdmin) {
             return bot.sendMessage(chatId, `⛔ <b>Access Denied:</b> Only the uploader or an Admin can delete this file.`, { parse_mode: 'HTML' });
         }
-
         delete store.files[hash];
         writeStore(store);
-        bot.sendMessage(chatId, `🗑️ <b>Deleted!</b> File <code>${escapeHtml(entry.fileName)}</code> (<code>${escapeHtml(hash)}</code>) removed from File Store.`, { parse_mode: 'HTML' });
+        bot.sendMessage(chatId, `🗑️ <b>Deleted!</b> <code>${escapeHtml(entry.fileName)}</code> (<code>${escapeHtml(hash)}</code>) removed.`, { parse_mode: 'HTML' });
     });
 
     // ==========================================
-    // 🔘 INLINE BUTTON CALLBACKS
+    // 🔘 INLINE BUTTON CALLBACK WIZARD ENGINE
     // ==========================================
     bot.on('callback_query', async (query) => {
         const data = query.data || '';
@@ -678,67 +1005,187 @@ module.exports = (bot) => {
         const userId = Number(query.from?.id || 0);
         if (!chatId) return bot.answerCallbackQuery(query.id).catch(() => {});
 
-        if (data === 'fs_start_up') {
-            await bot.answerCallbackQuery(query.id, { text: '📤 Upload Mode Ready!' }).catch(() => {});
-            return openUploadMode(chatId, userId);
+        // 1) Open Hub (Mode Picker)
+        if (data === 'fs_hub' || data === 'fs_start_up') {
+            await bot.answerCallbackQuery(query.id, { text: '🗄️ File Store Menu' }).catch(() => {});
+            const hub = buildHubView(userId);
+            return upsertPanelMessage(chatId, messageId, hub.text, hub.reply_markup);
         }
 
+        // 2) Select Upload Mode (auto / document / video / photo / audio / media)
+        if (data.startsWith('fs_mode_')) {
+            const mode = data.replace('fs_mode_', '');
+            const cfg = MODE_CONFIG[mode] || MODE_CONFIG.auto;
+            await bot.answerCallbackQuery(query.id, { text: `${cfg.short} Active!` }).catch(() => {});
+            return startWizardSession(chatId, userId, mode, '', messageId);
+        }
+
+        // 3) Ask for Note on Staging Queue
+        if (data === 'fs_asknote') {
+            const session = getSession(chatId, userId);
+            if (!session) {
+                await bot.answerCallbackQuery(query.id, { text: 'Session expired — starting fresh!' }).catch(() => {});
+                return startWizardSession(chatId, userId, 'auto', '', messageId);
+            }
+            session.state = 'awaiting_note';
+            session.updatedAt = Date.now();
+            await bot.answerCallbackQuery(query.id, { text: '📝 Send your note text now!' }).catch(() => {});
+
+            const text =
+                `📝 <b>ADD / EDIT FILE NOTE</b>\n\n` +
+                `<blockquote>Send any text message now to attach it as the note for your queued file(s).` +
+                (session.note ? `\n\n<b>Current Note:</b> <i>${escapeHtml(session.note)}</i>` : '') +
+                `</blockquote>`;
+            const kb = [];
+            if (session.items.length > 0) {
+                kb.push([{ text: '⏭️ Skip Note & Save Now', callback_data: 'fs_done' }]);
+            }
+            kb.push([
+                { text: '◀️ Back to Queue', callback_data: 'fs_backq' },
+                { text: '❌ Cancel', callback_data: 'fs_cancel' }
+            ]);
+            session.panelMsgId = await upsertPanelMessage(chatId, messageId, text, { inline_keyboard: kb });
+            return;
+        }
+
+        // 4) Back to Staging Queue
+        if (data === 'fs_backq') {
+            const session = getSession(chatId, userId);
+            if (!session) {
+                await bot.answerCallbackQuery(query.id).catch(() => {});
+                const hub = buildHubView(userId);
+                return upsertPanelMessage(chatId, messageId, hub.text, hub.reply_markup);
+            }
+            session.state = 'collecting';
+            session.updatedAt = Date.now();
+            await bot.answerCallbackQuery(query.id).catch(() => {});
+            const view = buildStagingView(session);
+            session.panelMsgId = await upsertPanelMessage(chatId, messageId, view.text, view.reply_markup);
+            return;
+        }
+
+        // 5) Clear Staging Queue
+        if (data === 'fs_clearq') {
+            const session = getSession(chatId, userId);
+            if (session) {
+                session.items = [];
+                session.note = '';
+                session.state = 'collecting';
+                session.updatedAt = Date.now();
+                await bot.answerCallbackQuery(query.id, { text: '🗑️ Queue cleared!' }).catch(() => {});
+                const view = buildStagingView(session);
+                session.panelMsgId = await upsertPanelMessage(chatId, messageId, view.text, view.reply_markup);
+            } else {
+                await bot.answerCallbackQuery(query.id).catch(() => {});
+            }
+            return;
+        }
+
+        // 6) ✅ DONE & SAVE NOW!
+        if (data === 'fs_done') {
+            const session = getSession(chatId, userId);
+            if (!session || session.items.length === 0) {
+                return bot.answerCallbackQuery(query.id, { text: '⚠️ Send at least 1 file first!', show_alert: true }).catch(() => {});
+            }
+            const items = [...session.items];
+            const note = session.note || '';
+            clearSession(chatId, userId);
+
+            await bot.answerCallbackQuery(query.id, { text: `✅ Saving ${items.length} file(s)...` }).catch(() => {});
+            const saved = persistEntries(query.from, items, note);
+            return sendSavedResultCard(chatId, saved, messageId);
+        }
+
+        // 7) Cancel Wizard
         if (data === 'fs_cancel') {
-            const sKey = getSessionKey(chatId, userId);
-            const session = uploadSessions.get(sKey);
-            uploadSessions.delete(sKey);
-            const msgText = session && session.savedCount > 0
-                ? `✅ Upload complete (${session.savedCount} saved)!`
-                : '🛑 Upload mode closed.';
-            await bot.answerCallbackQuery(query.id, { text: msgText }).catch(() => {});
-            return bot.sendMessage(
+            clearSession(chatId, userId);
+            await bot.answerCallbackQuery(query.id, { text: '🛑 Cancelled' }).catch(() => {});
+            return upsertPanelMessage(
                 chatId,
-                session && session.savedCount > 0
-                    ? `✅ <b>Upload Session Closed!</b> Saved <code>${session.savedCount}</code> file(s). Use <code>/myfiles</code> to manage them.`
-                    : `🛑 <b>File Store Upload Mode Closed.</b>`,
-                { parse_mode: 'HTML' }
+                messageId,
+                `🛑 <b>File Store Session Closed.</b>\n<i>Tap below anytime to open File Store again.</i>`,
+                { inline_keyboard: [[{ text: '🗄️ Open File Store', callback_data: 'fs_hub' }]] }
             );
         }
 
+        // 8) Find by Hash Button
+        if (data === 'fs_find') {
+            const sKey = getSessionKey(chatId, userId);
+            sessions.set(sKey, { state: 'awaiting_hash', mode: 'auto', items: [], note: '', panelMsgId: messageId, updatedAt: Date.now() });
+            await bot.answerCallbackQuery(query.id, { text: '🔍 Send Hash ID or Link!' }).catch(() => {});
+            return upsertPanelMessage(
+                chatId,
+                messageId,
+                `🔍 <b>FIND FILE BY HASH</b>\n\n<blockquote>Paste a <b>12-char Hash ID</b> (e.g. <code>4A9F2C81B0E3</code>) or a <b>Share Link</b> now — I will send the file immediately!</blockquote>`,
+                { inline_keyboard: [[{ text: '◀️ Back to Menu', callback_data: 'fs_hub' }]] }
+            );
+        }
+
+        // 9) My Files (supports both new `fs_my_<filter>_<page>` and legacy `fs_my_<page>`)
         if (data.startsWith('fs_my_')) {
-            const page = parseInt(data.replace('fs_my_', ''), 10) || 0;
+            const rest = data.replace('fs_my_', '');
+            const parts = rest.split('_');
+            const filterKey = parts.length >= 2 ? parts[0] : 'all';
+            const page = parseInt(parts[parts.length - 1], 10) || 0;
             await bot.answerCallbackQuery(query.id).catch(() => {});
-            const view = buildMyFilesView(userId, page);
-            if (messageId) {
-                return bot.editMessageText(view.text, {
-                    chat_id: chatId,
-                    message_id: messageId,
-                    parse_mode: 'HTML',
-                    reply_markup: view.reply_markup
-                }).catch(() => bot.sendMessage(chatId, view.text, { parse_mode: 'HTML', reply_markup: view.reply_markup }));
-            }
-            return bot.sendMessage(chatId, view.text, { parse_mode: 'HTML', reply_markup: view.reply_markup });
+            const view = buildMyFilesView(userId, filterKey, page);
+            return upsertPanelMessage(chatId, messageId, view.text, view.reply_markup);
         }
 
-        if (data.startsWith('fs_get_')) {
-            const hash = data.replace('fs_get_', '');
-            await bot.answerCallbackQuery(query.id, { text: '📥 Sending file...' }).catch(() => {});
-            return deliverStoredFile(chatId, hash);
-        }
-
-        if (data.startsWith('fs_info_')) {
-            const hash = data.replace('fs_info_', '').toUpperCase();
-            await bot.answerCallbackQuery(query.id).catch(() => {});
+        // 10) View Detailed Card for a Saved File
+        if (data.startsWith('fs_card_') || data.startsWith('fs_info_')) {
+            const hash = data.replace(/^fs_(card|info)_/, '').toUpperCase();
             const store = readStore();
             const entry = store.files[hash];
             if (!entry) {
-                return bot.sendMessage(chatId, `❌ <b>File no longer exists.</b>`, { parse_mode: 'HTML' });
+                return bot.answerCallbackQuery(query.id, { text: '❌ File no longer exists.', show_alert: true }).catch(() => {});
             }
-            const botUser = await getBotUsername();
-            const shareLink = botUser ? `https://t.me/${botUser}?start=file_${hash}` : '';
-            return bot.sendMessage(
+            await bot.answerCallbackQuery(query.id).catch(() => {});
+            const card = await buildFileDetailCard(entry);
+            return upsertPanelMessage(chatId, messageId, card.text, card.reply_markup);
+        }
+
+        // 11) Download File Now
+        if (data.startsWith('fs_get_')) {
+            const hash = data.replace('fs_get_', '').toUpperCase();
+            await bot.answerCallbackQuery(query.id, { text: '📥 Delivering file...' }).catch(() => {});
+            return deliverStoredFile(chatId, hash);
+        }
+
+        // 12) Edit Note on an Already-Saved File
+        if (data.startsWith('fs_note_')) {
+            const hash = data.replace('fs_note_', '').toUpperCase();
+            const store = readStore();
+            const entry = store.files[hash];
+            if (!entry) {
+                return bot.answerCallbackQuery(query.id, { text: '❌ File not found.', show_alert: true }).catch(() => {});
+            }
+            const isAdmin = typeof bot.isAdmin === 'function' ? bot.isAdmin(userId) : false;
+            if (Number(entry.uploaderId) !== userId && !isAdmin) {
+                return bot.answerCallbackQuery(query.id, { text: '⛔ Only uploader or Admin can edit note!', show_alert: true }).catch(() => {});
+            }
+            const sKey = getSessionKey(chatId, userId);
+            sessions.set(sKey, {
+                state: 'editing_saved_note',
+                editHash: hash,
+                mode: 'auto',
+                items: [],
+                note: entry.note || '',
+                panelMsgId: messageId,
+                updatedAt: Date.now()
+            });
+            await bot.answerCallbackQuery(query.id, { text: '📝 Send new note text!' }).catch(() => {});
+            return upsertPanelMessage(
                 chatId,
-                `ℹ️ <b>${escapeHtml(entry.fileName)}</b>\n<blockquote>🔑 <b>Hash:</b> <code>${hash}</code>\n📂 <b>Type:</b> <code>${entry.fileType.toUpperCase()}</code> · 📏 ${formatBytes(entry.fileSize)}\n📥 <b>Downloads:</b> <code>${entry.downloads || 0}</code>` +
-                (shareLink ? `\n🔗 <code>${shareLink}</code>` : '') + `</blockquote>`,
-                { parse_mode: 'HTML', disable_web_page_preview: true }
+                messageId,
+                `📝 <b>EDIT NOTE</b>  ·  <code>${hash}</code>\n\n<blockquote>📄 <b>File:</b> <code>${escapeHtml(entry.fileName)}</code>` +
+                (entry.note ? `\n💬 <b>Current Note:</b> <i>${escapeHtml(entry.note)}</i>` : '') +
+                `\n\nSend the new note text now!</blockquote>`,
+                { inline_keyboard: [[{ text: '◀️ Cancel', callback_data: `fs_card_${hash}` }]] }
             );
         }
 
+        // 13) Delete Confirmation Prompt
         if (data.startsWith('fs_del_')) {
             const hash = data.replace('fs_del_', '').toUpperCase();
             const store = readStore();
@@ -750,10 +1197,47 @@ module.exports = (bot) => {
             if (Number(entry.uploaderId) !== userId && !isAdmin) {
                 return bot.answerCallbackQuery(query.id, { text: '⛔ Only the uploader or Admin can delete this file!', show_alert: true }).catch(() => {});
             }
+            await bot.answerCallbackQuery(query.id).catch(() => {});
+            return upsertPanelMessage(
+                chatId,
+                messageId,
+                `🗑️ <b>CONFIRM DELETE</b>\n\n<blockquote>Are you sure you want to permanently remove <b>${escapeHtml(entry.fileName)}</b> (<code>${hash}</code>)?</blockquote>`,
+                {
+                    inline_keyboard: [[
+                        { text: '✅ Yes, Delete', callback_data: `fs_delok_${hash}` },
+                        { text: '◀️ Keep File', callback_data: `fs_card_${hash}` }
+                    ]]
+                }
+            );
+        }
+
+        // 14) Execute Confirmed Delete
+        if (data.startsWith('fs_delok_')) {
+            const hash = data.replace('fs_delok_', '').toUpperCase();
+            const store = readStore();
+            const entry = store.files[hash];
+            if (!entry) {
+                return bot.answerCallbackQuery(query.id, { text: 'Already deleted.' }).catch(() => {});
+            }
+            const isAdmin = typeof bot.isAdmin === 'function' ? bot.isAdmin(userId) : false;
+            if (Number(entry.uploaderId) !== userId && !isAdmin) {
+                return bot.answerCallbackQuery(query.id, { text: '⛔ Permission denied.', show_alert: true }).catch(() => {});
+            }
+            const name = entry.fileName;
             delete store.files[hash];
             writeStore(store);
             await bot.answerCallbackQuery(query.id, { text: '🗑️ File deleted!' }).catch(() => {});
-            return bot.sendMessage(chatId, `🗑️ <b>Deleted:</b> <code>${escapeHtml(entry.fileName)}</code> (<code>${hash}</code>)`, { parse_mode: 'HTML' });
+            return upsertPanelMessage(
+                chatId,
+                messageId,
+                `🗑️ <b>Deleted!</b>\n<code>${escapeHtml(name)}</code> (<code>${hash}</code>) has been removed from File Store.`,
+                {
+                    inline_keyboard: [[
+                        { text: '📂 My Files', callback_data: 'fs_my_all_0' },
+                        { text: '📤 Upload New', callback_data: 'fs_hub' }
+                    ]]
+                }
+            );
         }
     });
 };
