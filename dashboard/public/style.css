@@ -474,15 +474,15 @@ html[data-home-lang="bn"] .hero-headline {
 /* 3-Step Quick Launch Strip */
 .hero-steps {
   margin-top: 16px;
-  padding: 15px 16px;
-  border-radius: 16px;
+  padding: 16px 18px;
+  border-radius: 17px;
 }
 .hs-head {
-  font-size: 0.68rem;
+  font-size: 0.69rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   color: var(--blue-dark);
-  margin-bottom: 11px;
+  margin-bottom: 12px;
 }
 .hs-grid {
   display: grid;
@@ -492,35 +492,47 @@ html[data-home-lang="bn"] .hero-headline {
 .hs-item {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: 11px;
   min-width: 0;
+  padding: 10px 11px;
+  border-radius: 13px;
+  background: #f8fbff;
+  border: 1px solid #e4eefb;
+  transition: transform 0.2s var(--ease), border-color 0.2s, background 0.2s;
 }
-.hs-num {
-  width: 26px;
-  height: 26px;
+.hs-item:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-blue);
+  background: #ffffff;
+}
+.hs-item > .hs-num {
+  width: 28px;
+  height: 28px;
   border-radius: 999px;
   flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  font-size: 0.76rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
   font-weight: 800;
+  line-height: 1;
   color: #ffffff;
   background: linear-gradient(135deg, var(--blue), #0ea5e9);
-  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.26);
+  box-shadow: 0 5px 12px rgba(37, 99, 235, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
-.hs-item strong {
+.hs-item > div strong {
   display: block;
-  font-size: 0.81rem;
+  font-size: 0.82rem;
   font-weight: 800;
   color: var(--text);
-  line-height: 1.25;
+  line-height: 1.28;
 }
-.hs-item span {
+.hs-item > div span {
   display: block;
   font-size: 0.73rem;
   color: var(--muted);
-  margin-top: 2px;
-  line-height: 1.38;
+  margin-top: 3px;
+  line-height: 1.4;
 }
 
 /* Create Account Perks Strip & Switch Hint */
