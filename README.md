@@ -29,6 +29,7 @@
 
 | Module | Highlights |
 | :--- | :--- |
+| **✨ Multi-Model AI Studio (`/gem`, `/ai`)** | Switch between **⚡ Groq Fast** (`GPT-OSS 120B` / `Qwen 3.8`), **🧠 Cohere Pro** (`Command A+`), and **☁️ Edge Coder** (**Cloudflare Workers AI** `Qwen 2.5 Coder 32B` / `Llama 3.3 70B`) with 1-tap inline buttons, Regenerate & smart failover — plug in your own free no-card API keys in `.env` (or use built-in free fallback)! |
 | **🎵 Smart Song Downloader & Lyrics** | Send `/song <name>` (no URL required!) to browse Top 5 interactive track buttons and download HD audio in 1 tap — paired with live `/lyrics` (English, Hindi & Bangla via LRCLIB) and 1-tap Lyrics ⇄ Audio buttons! |
 | **📑 Multi-Photo to PDF Studio (`/topdf`)** | Zero-dependency native PDF 1.4 engine (`core/pdfBuilder.js`, JPEG & PNG supported) with an interactive button wizard: upload 1–30 photos/albums, set custom PDF filename, toggle **📱 Auto-Fit** or **🖨️ A4 Print**, Undo/Clear, and build instantly! |
 | **⏰ Scheduled Auto-Post Engine** | Automate **Daily (`HH:MM` in Asia/Dhaka or any IANA timezone)**, **Recurring Interval (5m–30d)**, or **One-Time** posts to any Group or Channel — with Photos, HTML variables (`{date}`, `{time}`, `{day}`, `{botName}`), Inline Buttons, **Auto-Pin**, instant **Send Now** test, and Telegram `/schedules` + `/chatid` commands! |
@@ -76,7 +77,7 @@ Every external API used by Official Plugins is verified live (or runs 100% nativ
 * **Smart TG File Store Wizard:** `/file`, `/store`, `/get`, `/myfiles`, `/fileinfo`, `/delfile` — category picker + **Auto-Detect**, batch/album queue, Add/Edit Note buttons, permanent **12-char SHA-256 Hash**, Share Links (`?start=file_<HASH>`), plus Secret Vault (`/drop`, `/pickup`).
 * **Auto-Detect Downloaders (90s–300s Long Timeouts):** Paste any YouTube Video, YouTube Shorts, Facebook, or TikTok link directly in chat — or use `/yt`, `/yta`, `/fbdl`, `/tikdl`, `/spo`, `/dl`.
 * **Complete Group Auto-Moderation (30+ Commands):** `/welcome`, `/goodbye`, `/antilink`, `/autokick`, `/antiflood`, `/addword`, `/delword`, `/wordlist`, `/save`, `/note`, `/notes`, `/delnote`, `/filter`, `/filters`, `/delfilter`, `/kick`, `/ban`, `/unban`, `/mute`, `/unmute`, `/warn`, `/unwarn`, `/warns`, `/pin`, `/unpin`, `/del`, `/purge`, `/promote`, `/demote`, `/lock`, `/unlock`, `/rules`, `/groupinfo`, `/userinfo`, `/admins`.
-* **AI Studio, Voice & Utilities:** `/gem`, `/prp`, `/gpt`, `/flux`, `/deepimg`, `/sora`, `/img` (7-in-1 AI Image Tools), `/upload` (ImgBB), `/tts`, `/text2voice`, `/qr`, `/short`, `/tr`, `/dict`, `/wiki`, `/weather`, `/calc`, `/pass`, `/base64`, `/hash`, `/poll`, `/remind`, `/site`, `/ip`, `/tempmail`, `/inbox`, `/read`, `/encode`, `/obfuscate`, `/chat`, `/stats`, `/ping`, `/myid`, `/broadcast`, `/userlist`.
+* **AI Studio, Voice & Utilities:** `/gem`, `/ai` (Multi-Model AI: Groq / Cohere / Cloudflare AI), `/gpt`, `/flux`, `/deepimg`, `/sora`, `/upload` (ImgBB), `/tts`, `/text2voice`, `/qr`, `/short`, `/tr`, `/dict`, `/wiki`, `/weather`, `/calc`, `/pass`, `/base64`, `/hash`, `/poll`, `/remind`, `/site`, `/ip`, `/tempmail`, `/inbox`, `/read`, `/encode`, `/obfuscate`, `/chat`, `/stats`, `/ping`, `/myid`, `/broadcast`, `/userlist`.
 * **Git-Free GitHub ZIP Updater:** Safely update code files directly from GitHub inside Pterodactyl Panel without needing `git` — preserves `.env` and `data/`.
 
 ---
@@ -123,6 +124,10 @@ cp .env.example .env
 | `GITHUB_REPO` | Default `CATHAXOR/SuperBotTG` (update checker & ZIP updater) |
 | `GBAN_URL` | Mandatory security & update feed URL (`CATHAXOR/gbantg`) — do not remove |
 | `IMGBB_API_KEY` | Optional ImgBB API key for `/upload` |
+| `GROQ_API_KEY` | Optional free Groq LPU API key (`~1,000 req/day`, no card) for `/gem` — [Get Key](https://console.groq.com/keys) |
+| `COHERE_API_KEY` | Optional free Cohere Trial key (`1,000 calls/month`, no card) for `/gem` — [Get Key](https://dashboard.cohere.com/api-keys) |
+| `CLOUDFLARE_API_TOKEN` | Optional free Cloudflare Workers AI token (`10,000 neurons/day`) for `/gem` — [Cloudflare Dashboard](https://dash.cloudflare.com) |
+| `CLOUDFLARE_ACCOUNT_ID` | Your 32-char Cloudflare Account ID (paired with `CLOUDFLARE_API_TOKEN`) |
 
 ### 3. Launch
 ```bash

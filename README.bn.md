@@ -26,6 +26,7 @@
 **SuperBotTG** হলো একটি প্রোডাকশন-রেডি, অল-ইন-ওয়ান **Telegram Multi-Bot Platform** যার সাথে বিল্ট-ইন **Crisp White & Royal Blue Web Dashboard** আছে। এর মাধ্যমে আপনি নিজের Main Bot চালানোর পাশাপাশি একই সার্ভারে **Unlimited Personal Sub-Bots** হোস্ট করতে পারবেন — কোনো License Key ছাড়াই।
 
 ### মূল আর্কিটেকচার ও হাইলাইটস (v4.4.0 Pro)
+* **✨ Multi-Model AI Studio (`/gem`, `/ai` — NEW!):** ৩টি AI মোড ইনলাইন বাটনে — **⚡ Groq Fast** (`GPT-OSS 120B` / `Qwen 3.8`), **🧠 Cohere Pro** (`Command A+`), ও **☁️ Edge Coder** (**Cloudflare Workers AI** `Qwen 2.5 Coder 32B`), সাথে ১-ট্যাপ মডেল সুইচ ও **🔄 Regenerate**। পাবলিক ইউজাররা নিজেদের ফ্রি API Key শুধু `.env`-এ বসালেই চলবে (Key ছাড়াও বিল্ট-ইন ফ্রি ফলব্যাক চলে)!
 * **🎵 Name-to-Song Downloader & Lyrics (`/song`, `/lyrics` — NEW!):** লিংক ছাড়াই শুধু গানের নাম লিখলেই টপ ৫টি রেজাল্ট বাটন আকারে দেখাবে ➜ ১ ক্লিকে HD M4A অডিও + লাইভ লিরিক্স (English/Hindi/Bangla)।
 * **📑 Multi-Photo to PDF Studio (`/topdf`, `/pdf` — NEW!):** ১–৩০টি নোট বা ডকুমেন্টের ছবি (অ্যালবামসহ) পাঠিয়ে কাস্টম নাম ও **Auto-Fit / A4 Print** লেআউট সিলেক্ট করে ১ ক্লিকে ক্লিন PDF বানান (১০০% লোকাল ইঞ্জিন, কোনো এক্সটার্নাল API ছাড়াই)।
 * **⏰ Scheduled Auto-Post (গ্রুপ ও চ্যানেল অটোমেশন — NEW!):** Web Dashboard-এর **Scheduled Posts** ট্যাব থেকে যেকোনো গ্রুপ বা চ্যানেলে **Daily (`09:00 Asia/Dhaka`)**, **Interval (প্রতি ৩০মি / ১ঘ / ৬ঘ / ১২ঘ)** অথবা **One-Time** পোস্ট শিডিউল করুন — ছবি, HTML টেমপ্লেট (`{date}`, `{time}`, `{day}`, `{botName}`), ইনলাইন বাটন, **Auto-Pin**, **Send Now** টেস্ট এবং টেলিগ্রামে `/schedules` ও `/chatid` কমান্ডসহ!
@@ -168,8 +169,7 @@
 ### 🤖 AI & Image Generators
 | কমান্ড | ব্যবহার পদ্ধতি | কাজ |
 | :--- | :--- | :--- |
-| `/gem` | `/gem Explain quantum computing` | Gemini AI অ্যাসিস্ট্যান্ট |
-| `/prp` / `/ask` | `/prp Latest tech news` | Perplexity AI রিসার্চ ও প্রশ্নোত্তর |
+| `/gem` / `/ai` | `/gem Explain quantum computing` *(বা শুধু `/gem`)* | **Multi-Model AI Studio** — `⚡ Groq Fast`, `🧠 Cohere Pro`, `☁️ Edge Coder` (Cloudflare AI) + ১-ট্যাপ সুইচ ও Regenerate |
 | `/flux` | `/flux Cyberpunk Dhaka at night` | FLUX AI দিয়ে HD ইমেজ জেনারেট |
 | `/sora` / `/imagine` / `/draw` | `/sora Futuristic neon car` | Sora AI টেক্সট-টু-ইমেজ জেনারেটর |
 | `/deepimg` / `/deep` | `/deepimg Anime warrior` | Deep AI আর্ট জেনারেটর |
@@ -260,6 +260,11 @@ cd SuperBotTG
 npm install
 cp .env.example .env
 # .env ফাইলে BOT_TOKEN, OWNER_ID, PORT, APP_SECRET, ADMIN_USERNAME, ADMIN_PASSWORD বসান
+# (অপশনাল) ফ্রি Multi-Model AI-এর জন্য .env-এ নিচের কীগুলো দিন (কোনো কার্ড লাগে না):
+# GROQ_API_KEY=...            (https://console.groq.com/keys)
+# COHERE_API_KEY=...          (https://dashboard.cohere.com/api-keys)
+# CLOUDFLARE_API_TOKEN=...    (https://dash.cloudflare.com -> AI -> Workers AI)
+# CLOUDFLARE_ACCOUNT_ID=...   (32-char Cloudflare Account ID)
 npm start
 ```
 
