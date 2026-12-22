@@ -10,30 +10,19 @@ const {
     extractViaPikoSave,
     sendVideoSmart
 } = require('../core/cmdHelper');
+const {
+    FB_DOMAINS,
+    isFacebookUrl,
+    resolveFacebookVideo,
+    sendFacebookVideo
+} = require('../core/fbEngine');
 
 // Verified live-tested extractors ordered fastest-first per platform
 async function extractAutoMedia(link) {
-    // Facebook: Siputzx (2.1s) -> Nayan alldown (4.5s) -> PikoSave (9.2s)
-    if (/facebook\.com|fb\.watch|fb\.gg/i.test(link)) {
-        try {
-            const r = await http.get(`https://api.siputzx.my.id/api/d/facebook?url=${encodeURIComponent(link)}`, { timeout: TIMEOUTS.DOWNLOAD_API });
-            const list = r.data?.data?.downloads || [];
-            const pick = list.find(x => /hd|720|1080/i.test(x.quality || '')) || list[0];
-            if (pick?.url) return { url: pick.url, title: r.data?.data?.title || 'Facebook Video' };
-        } catch {}
-
-        try {
-            const r = await withTimeout(alldown(link), TIMEOUTS.DOWNLOAD_API, 'API_TIMEOUT');
-            const v = r?.data?.high || r?.data?.hd || r?.data?.video || r?.data?.low || r?.data?.sd || r?.data?.url;
-            if (v) return { url: v, title: r?.data?.title || 'Facebook Video' };
-        } catch {}
-
-        try {
-            const res = await extractViaPikoSave(link);
-            if (res.videoUrl) return { url: res.videoUrl, title: res.title || 'Facebook Video' };
-        } catch {}
-
-        throw new Error('API_EXTRACT_FAILED');
+    // Facebook: Direct ID-verified FB JSON -> PikoSave -> Nayan direct fbcdn (never snapcdn random reels!)
+    if (isFacebookUrl(link)) {
+        const fb = await resolveFacebookVideo(link);
+        return { ...fb, isFacebook: true };
     }
 
     // TikTok: TikWM (4.5s) -> PikoSave (4.8s) -> Nayan tikdown (5.0s) -> Nayan alldown (5.5s)
@@ -96,9 +85,10 @@ module.exports = (bot) => {
         if (!urls) return;
 
         // YouTube disabled here — handled exclusively by commands/yt.js (@distube/ytdl-core v5)
-        const supportedLinks = ['facebook.com', 'fb.watch', 'fb.gg', 'tiktok.com', 'vt.tiktok.com', 'instagram.com', 'reels'];
+        const supportedLinks = [...FB_DOMAINS, 'tiktok.com', 'vt.tiktok.com', 'instagram.com', 'reels'];
         let linkToDownload = urls.find(url => supportedLinks.some(domain => url.toLowerCase().includes(domain)));
         if (!linkToDownload) return;
+        linkToDownload = linkToDownload.replace(/[),.!?;:'"\]>]+$/, '');
 
         if (linkToDownload.includes('instagram.com')) {
             linkToDownload = linkToDownload.split('?')[0];
@@ -115,11 +105,17 @@ module.exports = (bot) => {
 
             await safeEdit(bot, chatId, waitMsg.message_id, '📥 <b>Downloading &amp; Uploading to Telegram...</b>');
 
-            await sendVideoSmart(bot, chatId, media.url, {
+            const sendOpts = {
                 caption: `🎬 <b>Title:</b> ${escapeHtml(media.title)}\n━━━━━━━━━━━━━━━━━━━━━━\n<i>${getFooter(bot)}</i>`,
                 parse_mode: 'HTML',
                 reply_to_message_id: messageId
-            });
+            };
+
+            if (media.isFacebook) {
+                await sendFacebookVideo(bot, chatId, media, sendOpts);
+            } else {
+                await sendVideoSmart(bot, chatId, media.url, sendOpts);
+            }
 
             safeDelete(bot, chatId, waitMsg.message_id);
         } catch (err) {
@@ -130,6 +126,8 @@ module.exports = (bot) => {
                 reason = 'Download server took too long to respond.';
             } else if (err.message === 'API_EXTRACT_FAILED') {
                 reason = 'Could not extract a downloadable video from this link.';
+            } else if (err.message && /facebook/i.test(err.message)) {
+                reason = err.message;
             }
 
             await safeEdit(bot, chatId, waitMsg.message_id, `❌ <b>Auto Download Failed!</b>\n<i>${escapeHtml(reason)}</i>`);

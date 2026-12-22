@@ -1,60 +1,29 @@
-const { alldown } = require('nayan-media-downloaders');
 const {
-    http,
-    TIMEOUTS,
     escapeHtml,
     getFooter,
-    withTimeout,
     safeEdit,
-    safeDelete,
-    extractViaPikoSave,
-    sendVideoSmart
+    safeDelete
 } = require('../core/cmdHelper');
-
-// Verified live-tested Facebook extractors ordered fastest-first
-async function resolveFacebookVideo(url) {
-    // 1. Primary: Siputzx Facebook API (live verified ~2.1s, HTTP 200 video/mp4)
-    try {
-        const r = await http.get(`https://api.siputzx.my.id/api/d/facebook?url=${encodeURIComponent(url)}`, {
-            timeout: TIMEOUTS.DOWNLOAD_API
-        });
-        const list = r.data?.data?.downloads || [];
-        const pick = list.find(x => /hd|720|1080/i.test(x.quality || '')) || list[0];
-        if (pick?.url) {
-            return { url: pick.url, title: r.data?.data?.title || 'Facebook Video', quality: pick.quality || 'HD' };
-        }
-    } catch {}
-
-    // 2. Backup 1: Nayan alldown (live verified ~4.5s, HTTP 200 video/mp4)
-    try {
-        const r = await withTimeout(alldown(url), TIMEOUTS.DOWNLOAD_API, 'API_TIMEOUT');
-        const v = r?.data?.high || r?.data?.hd || r?.data?.video || r?.data?.low || r?.data?.sd || r?.data?.url;
-        if (v) return { url: v, title: r?.data?.title || 'Facebook Video', quality: r?.data?.high ? 'HD' : 'SD' };
-    } catch {}
-
-    // 3. Backup 2: PikoSave API (live verified ~9.2s, HTTP 200 video/mp4)
-    try {
-        const res = await extractViaPikoSave(url);
-        if (res.videoUrl) return { url: res.videoUrl, title: res.title || 'Facebook Video', quality: res.quality || 'MP4' };
-    } catch {}
-
-    throw new Error('Could not extract a downloadable Facebook video from this link.');
-}
+const {
+    isFacebookUrl,
+    resolveFacebookVideo,
+    sendFacebookVideo
+} = require('../core/fbEngine');
 
 module.exports = (bot) => {
     bot.onText(/^\/fbdl(?:\s+(\S+))?$/i, async (msg, match) => {
         const chatId = msg.chat.id;
         const url = match[1];
 
-        if (!url || !/^https?:\/\//i.test(url)) {
+        if (!url || !/^https?:\/\//i.test(url) || !isFacebookUrl(url)) {
             return bot.sendMessage(
                 chatId,
-                `📘 <b>FACEBOOK VIDEO DOWNLOADER</b>\n› <b>Usage:</b> <code>/fbdl &lt;facebook_url&gt;</code>`,
+                `📘 <b>FACEBOOK VIDEO DOWNLOADER</b>\n› <b>Usage:</b> <code>/fbdl &lt;facebook_url&gt;</code>\n💡 <i>Supports Facebook Videos, Reels, Watch, Share &amp; fb.watch links.</i>`,
                 { parse_mode: 'HTML', reply_to_message_id: msg.message_id }
             );
         }
 
-        const loading = await bot.sendMessage(chatId, '📥 <i>Extracting &amp; downloading Facebook video... (Please wait)</i>', {
+        const loading = await bot.sendMessage(chatId, '📥 <i>Extracting &amp; verifying Facebook video... (Please wait)</i>', {
             parse_mode: 'HTML',
             reply_to_message_id: msg.message_id
         });
@@ -63,7 +32,7 @@ module.exports = (bot) => {
             const media = await resolveFacebookVideo(url);
             await safeEdit(bot, chatId, loading.message_id, '📤 <b>Uploading Facebook video to Telegram...</b>');
 
-            await sendVideoSmart(bot, chatId, media.url, {
+            await sendFacebookVideo(bot, chatId, media, {
                 caption: `📘 <b>${escapeHtml(media.title)}</b>\n🎞️ <code>${escapeHtml(media.quality || 'MP4')}</code>\n\n<i>${getFooter(bot)}</i>`,
                 parse_mode: 'HTML',
                 reply_to_message_id: msg.message_id
@@ -72,7 +41,7 @@ module.exports = (bot) => {
         } catch (err) {
             const reason = err.message === 'FILE_TOO_LARGE'
                 ? 'Video exceeds Telegram 50MB Bot limit.'
-                : 'Video may be private, expired, or unsupported.';
+                : (err.message || 'Video may be private, friends-only, expired, or unsupported.');
             safeEdit(bot, chatId, loading.message_id, `❌ <b>Facebook Download Failed</b>\n<i>${escapeHtml(reason)}</i>`);
         }
     });

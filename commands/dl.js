@@ -13,33 +13,17 @@ const {
     sendVideoSmart
 } = require('../core/cmdHelper');
 const { isYouTubeUrl, downloadYouTubeVideo } = require('../core/ytEngine');
+const { isFacebookUrl, resolveFacebookVideo, sendFacebookVideo } = require('../core/fbEngine');
 
 // Domain-aware resolver using ONLY live-verified working APIs (fastest-first)
 async function resolveUniversalVideo(rawUrl) {
     let url = rawUrl;
     if (url.includes('instagram.com')) url = url.split('?')[0];
 
-    // Facebook: Siputzx (2.1s) -> Nayan alldown (4.5s) -> PikoSave (9.2s)
-    if (/facebook\.com|fb\.watch|fb\.gg/i.test(url)) {
-        try {
-            const r = await http.get(`https://api.siputzx.my.id/api/d/facebook?url=${encodeURIComponent(url)}`, { timeout: TIMEOUTS.DOWNLOAD_API });
-            const list = r.data?.data?.downloads || [];
-            const pick = list.find(x => /hd|720|1080/i.test(x.quality || '')) || list[0];
-            if (pick?.url) return { url: pick.url, title: r.data?.data?.title || 'Facebook Video' };
-        } catch {}
-
-        try {
-            const r = await withTimeout(alldown(url), TIMEOUTS.DOWNLOAD_API, 'API_TIMEOUT');
-            const v = r?.data?.high || r?.data?.hd || r?.data?.video || r?.data?.low || r?.data?.sd || r?.data?.url;
-            if (v) return { url: v, title: r?.data?.title || 'Facebook Video' };
-        } catch {}
-
-        try {
-            const res = await extractViaPikoSave(url);
-            if (res.videoUrl) return { url: res.videoUrl, title: res.title || 'Facebook Video' };
-        } catch {}
-
-        throw new Error('Facebook video may be private or expired.');
+    // Facebook: Direct ID-verified FB JSON -> PikoSave -> Nayan direct fbcdn (never snapcdn random reels!)
+    if (isFacebookUrl(url)) {
+        const fb = await resolveFacebookVideo(url);
+        return { ...fb, isFacebook: true };
     }
 
     // TikTok: TikWM (4.5s) -> PikoSave (4.8s) -> Nayan tikdown (5.0s) -> Nayan alldown (5.5s)
@@ -133,11 +117,17 @@ module.exports = (bot) => {
             const media = await resolveUniversalVideo(url);
             await safeEdit(bot, chatId, loading.message_id, '📤 <b>Uploading Video to Telegram...</b>');
 
-            await sendVideoSmart(bot, chatId, media.url, {
+            const sendOpts = {
                 caption: `🎬 <b>${escapeHtml(media.title)}</b>\n\n<i>${getFooter(bot)}</i>`,
                 parse_mode: 'HTML',
                 reply_to_message_id: msg.message_id
-            });
+            };
+
+            if (media.isFacebook) {
+                await sendFacebookVideo(bot, chatId, media, sendOpts);
+            } else {
+                await sendVideoSmart(bot, chatId, media.url, sendOpts);
+            }
             safeDelete(bot, chatId, loading.message_id);
         } catch (err) {
             const reason = err.message === 'FILE_TOO_LARGE'

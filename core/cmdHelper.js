@@ -104,6 +104,12 @@ async function downloadUrlToTempFile(url, ext = 'mp4', extraHeaders = {}) {
         }
     });
 
+    const contentType = String(res.headers['content-type'] || '');
+    if (/text\/html|application\/json|text\/plain/i.test(contentType)) {
+        res.data.destroy();
+        throw new Error('INVALID_MEDIA_RESPONSE');
+    }
+
     const contentLen = Number(res.headers['content-length'] || 0);
     if (contentLen > MAX_TG_BYTES) {
         res.data.destroy();
