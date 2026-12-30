@@ -141,6 +141,10 @@ const COMMAND_META = {
     // --- AI & Generators ---
     prp:        { cat: 'ai',    level: 0, usage: '/prp <question>', desc: 'Ask Perplexity AI for researched answers.', example: '/prp Latest Node.js LTS' },
     gem:        { cat: 'ai',    level: 0, usage: '/gem [question]  |  /ai [question]', desc: 'Multi-Model AI Studio (Flash, Deep Study & Coder Pro) with 1-tap switcher.', example: '/gem Explain Docker in Bangla' },
+    tr:         { cat: 'util',  level: 0, usage: '/tr [lang] <text> (or reply)', desc: 'Smart Translator (20+ languages, auto 🇧🇩⇄🇺🇸, 1-tap switcher & 🔊 Voice).', example: '/tr bn Good morning friend' },
+    tldr:       { cat: 'ai',    level: 0, usage: '/tldr [bn|en] <url|text> (or reply)', desc: 'Summarize YouTube transcripts, web articles, long texts & .txt files via AI.', example: '/tldr https://youtu.be/aircAruvnKk' },
+    ocr:        { cat: 'ai',    level: 0, usage: '/ocr (reply photo)', desc: 'Extract Bangla, English, Arabic & math text from any photo or note.', example: 'Reply to photo with /ocr' },
+    solve:      { cat: 'ai',    level: 0, usage: '/solve [question] (or reply photo)', desc: 'AI Study Solver — solves math, science, MCQ & code photos step-by-step.', example: 'Reply to math photo with /solve' },
     gpt:        { cat: 'ai',    level: 0, usage: '/gpt <question>', desc: 'Ask ChatGPT (VIP/Admin) for code & help.', example: '/gpt Write an Express route' },
     flux:       { cat: 'ai',    level: 0, usage: '/flux <prompt>', desc: 'Generate HD AI images with FLUX.', example: '/flux Cyberpunk Dhaka night' },
     deepimg:    { cat: 'ai',    level: 0, usage: '/deepimg <prompt>', desc: 'Generate AI artwork with DeepImg.', example: '/deepimg Futuristic city' },

@@ -882,6 +882,11 @@ async function startBotInstance({ botId, token, ownerTelegramId, isSubBot, meta 
             const menuCandidates = [
                 { command: 'start', description: 'Open interactive welcome & command menu' },
                 { command: 'help', description: 'Browse all command categories & examples' },
+                { command: 'gem', description: 'Multi-Model AI Studio (Groq, Cohere, Edge)' },
+                { command: 'tr', description: 'Smart Translator + Voice pronunciation' },
+                { command: 'tldr', description: 'Summarize YouTube videos & web articles' },
+                { command: 'ocr', description: 'Extract text from any photo (OCR)' },
+                { command: 'solve', description: 'AI step-by-step photo & study solver' },
                 { command: 'file', description: 'Open Smart TG File Store button wizard' },
                 { command: 'topdf', description: 'Convert multiple photos into a clean PDF' },
                 { command: 'song', description: 'Search & download any song by name' },
