@@ -33,8 +33,8 @@ const makeMeter = (percent, slots = 10) => {
 };
 
 const getPingBadge = (ms) => {
-    if (ms < 150) return '🟢 Ultra Fast';
-    if (ms < 350) return '🟡 Good';
+    if (ms < 230) return '🟢 Fast';
+    if (ms < 450) return '🟡 Good';
     return '🔴 High';
 };
 

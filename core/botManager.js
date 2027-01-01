@@ -1,3 +1,4 @@
+process.env.NTBA_FIX_350 = process.env.NTBA_FIX_350 || '1';
 const TelegramBot = require('node-telegram-bot-api');
 const axios = require('axios');
 const path = require('path');
@@ -560,9 +561,13 @@ async function startBotInstance({ botId, token, ownerTelegramId, isSubBot, meta 
         },
         request: {
             timeout: 25000,
-            forever: false,
+            forever: true,
             agentOptions: {
-                keepAlive: false,
+                keepAlive: true,
+                keepAliveMsecs: 15000,
+                maxSockets: 20,
+                maxFreeSockets: 4,
+                scheduling: 'lifo',
                 family: 4
             }
         }
