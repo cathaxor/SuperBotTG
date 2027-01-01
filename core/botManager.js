@@ -568,11 +568,7 @@ async function startBotInstance({ botId, token, ownerTelegramId, isSubBot, meta 
     });
 
     const botOpts = {
-        polling: {
-            autoStart: true,
-            interval: 0,
-            params: { timeout: 25 }
-        },
+        polling: false,
         request: {
             timeout: 35000,
             agent: apiAgent
@@ -587,6 +583,93 @@ async function startBotInstance({ botId, token, ownerTelegramId, isSubBot, meta 
     rt._apiAgent = apiAgent;
     bot.lastApiLatencyMs = 0;
     bot.lastApiCallAt = 0;
+
+    // Bulletproof single-loop poller (eliminates node-telegram-bot-api's stop({cancel:true}) zombie-loop 409 Conflict bug!)
+    let pollGen = 0;
+    let pollRunning = false;
+    let pollOffset = 0;
+    let pollTimer = null;
+    let pollConsecutiveErr = 0;
+
+    const scheduleNextPoll = (gen, delayMs) => {
+        if (!pollRunning || gen !== pollGen) return;
+        if (pollTimer) clearTimeout(pollTimer);
+        if (delayMs <= 0) {
+            setImmediate(() => runPollCycle(gen));
+        } else {
+            pollTimer = setTimeout(() => {
+                pollTimer = null;
+                runPollCycle(gen);
+            }, delayMs);
+            if (typeof pollTimer.unref === 'function') pollTimer.unref();
+        }
+    };
+
+    const runPollCycle = async (gen) => {
+        if (!pollRunning || gen !== pollGen) return;
+        try {
+            const updates = await bot.getUpdates({ offset: pollOffset, timeout: 25 });
+            if (!pollRunning || gen !== pollGen) return;
+            pollConsecutiveErr = 0;
+            if (rt.status === 'error' && rt.bot === bot) {
+                rt.status = 'running';
+                rt.lastError = null;
+            }
+            if (Array.isArray(updates) && updates.length > 0) {
+                for (const u of updates) {
+                    if (typeof u.update_id === 'number' && u.update_id >= pollOffset) {
+                        pollOffset = u.update_id + 1;
+                    }
+                    try {
+                        bot.processUpdate(u);
+                    } catch {}
+                }
+            }
+            scheduleNextPoll(gen, 0);
+        } catch (err) {
+            if (!pollRunning || gen !== pollGen) return;
+            pollConsecutiveErr++;
+            const errMsg = err?.message || String(err);
+            // If webhook was previously set on this token, clear it once cleanly
+            if (/409 Conflict.*webhook/i.test(errMsg)) {
+                try { await bot.deleteWebHook(); } catch {}
+            }
+            bot.emit('polling_error', err);
+            // Stop polling automatically on invalid/revoked token
+            if (/401 Unauthorized/i.test(errMsg)) {
+                pollRunning = false;
+                return;
+            }
+            // Smart single-loop backoff (never spawns a second loop!)
+            const is409 = /409 Conflict/i.test(errMsg);
+            const delayMs = is409
+                ? Math.min(10000, 4000 + pollConsecutiveErr * 1500)
+                : Math.min(5000, 1200 * pollConsecutiveErr);
+            scheduleNextPoll(gen, delayMs);
+        }
+    };
+
+    bot.startPolling = () => {
+        if (pollRunning) return Promise.resolve();
+        pollRunning = true;
+        pollGen++;
+        pollConsecutiveErr = 0;
+        const gen = pollGen;
+        scheduleNextPoll(gen, 0);
+        return Promise.resolve();
+    };
+
+    bot.stopPolling = () => {
+        pollRunning = false;
+        pollGen++;
+        if (pollTimer) {
+            clearTimeout(pollTimer);
+            pollTimer = null;
+        }
+        return Promise.resolve();
+    };
+
+    bot.isPolling = () => pollRunning;
 
     // Lightweight non-blocking RTT tracker on actual API calls (skips long-poll getUpdates)
     if (typeof bot._request === 'function') {
@@ -827,7 +910,7 @@ async function startBotInstance({ botId, token, ownerTelegramId, isSubBot, meta 
 
     let consecutiveNetErrors = 0;
     let lastNetWarnAt = 0;
-    let isRecoveringPoll = false;
+    let last409WarnAt = 0;
 
     const TRANSIENT_NET_RX = /ETIMEDOUT|ESOCKETTIMEDOUT|ECONNRESET|ECONNREFUSED|socket hang up|EAI_AGAIN|ENOTFOUND|EPIPE|ENETUNREACH|502 Bad Gateway|503 Service|504 Gateway/i;
 
@@ -840,33 +923,32 @@ async function startBotInstance({ botId, token, ownerTelegramId, isSubBot, meta 
         const msg = err?.message || String(err);
         if (msg.includes('cb is not a function')) return;
 
-        // Fatal token / duplicate-instance conflict errors: surface immediately
-        if (msg.includes('401 Unauthorized') || msg.includes('409 Conflict')) {
+        // Fatal token error: surface immediately
+        if (msg.includes('401 Unauthorized')) {
             rt.lastError = msg;
             rt.status = 'error';
             pushBotLog(botId, 'err', 'NET', msg, !isSubBot);
             return;
         }
 
-        // Transient ISP / NAT / Telegram long-poll hiccups: auto-recover cleanly without console spam
+        // 409 Conflict (external duplicate instance or brief restart overlap): throttle log spam (1x / 30s)
+        if (msg.includes('409 Conflict')) {
+            rt.lastError = msg;
+            const now = Date.now();
+            if (now - last409WarnAt > 30000) {
+                last409WarnAt = now;
+                pushBotLog(botId, 'warn', 'NET', `${msg} (backing off cleanly — check if another instance is using this token)`, !isSubBot);
+            }
+            return;
+        }
+
+        // Transient ISP / NAT / Telegram long-poll hiccups: single-loop poller auto-retries with backoff (no restart spam!)
         if (TRANSIENT_NET_RX.test(msg)) {
             consecutiveNetErrors++;
             const now = Date.now();
             if (consecutiveNetErrors >= 3 && now - lastNetWarnAt > 60000) {
                 lastNetWarnAt = now;
-                pushBotLog(botId, 'warn', 'NET', `Temporary network hiccup (${consecutiveNetErrors}x) — auto-reconnecting to Telegram...`, !isSubBot);
-            }
-            if (consecutiveNetErrors >= 5 && !isRecoveringPoll && rt.bot === bot) {
-                isRecoveringPoll = true;
-                consecutiveNetErrors = 0;
-                bot.stopPolling({ cancel: true }).catch(() => {}).finally(() => {
-                    setTimeout(() => {
-                        isRecoveringPoll = false;
-                        if (rt.bot === bot && rt.status === 'running') {
-                            bot.startPolling().catch(() => {});
-                        }
-                    }, 2000);
-                });
+                pushBotLog(botId, 'warn', 'NET', `Temporary network hiccup (${consecutiveNetErrors}x) — auto-reconnecting cleanly...`, !isSubBot);
             }
             return;
         }
@@ -897,6 +979,9 @@ async function startBotInstance({ botId, token, ownerTelegramId, isSubBot, meta 
     rt.startedAt = Date.now();
     rt.lastError = null;
     rt.loadedModules = loaded;
+
+    // Start single-loop polling ONLY after all modules & error handlers are attached
+    bot.startPolling();
 
     // Fetch bot identity with automatic retry on transient network glitches
     const verifyBotIdentity = async (attempt = 1) => {
