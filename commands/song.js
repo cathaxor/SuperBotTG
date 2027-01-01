@@ -27,38 +27,13 @@ async function searchSongs(query) {
     const clean = String(query || '').trim();
     if (!clean) return [];
 
-    // 1. Primary: Piped YT Music (official audio tracks)
-    for (const filter of ['music_songs', 'videos']) {
-        try {
-            const res = await http.get(
-                `https://api.piped.private.coffee/search?q=${encodeURIComponent(clean)}&filter=${filter}`,
-                { timeout: 15000 }
-            );
-            const items = Array.isArray(res.data?.items) ? res.data.items : [];
-            const tracks = items
-                .filter(it => it && it.url && /watch\?v=([a-zA-Z0-9_-]{11})/.test(it.url) && (!it.duration || it.duration <= 900))
-                .slice(0, 5)
-                .map(it => {
-                    const idMatch = it.url.match(/v=([a-zA-Z0-9_-]{11})/);
-                    return {
-                        videoId: idMatch[1],
-                        title: String(it.title || 'Unknown Title').trim(),
-                        artist: String(it.uploaderName || 'YouTube Music').replace(/\s*-\s*Topic$/i, '').trim(),
-                        duration: Number(it.duration || 0),
-                        thumbnail: it.thumbnail || ''
-                    };
-                });
-            if (tracks.length > 0) return tracks;
-        } catch {}
-    }
-
-    // 2. Fallback: Direct YouTube HTML ytInitialData parser
+    // 1. Primary: Direct YouTube HTML ytInitialData parser (~700ms, zero third-party failure)
     try {
         const res = await http.get(
             `https://www.youtube.com/results?search_query=${encodeURIComponent(clean + ' audio')}`,
             {
                 timeout: 15000,
-                headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/125.0.0.0 Safari/537.36' }
+                headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36' }
             }
         );
         const html = String(res.data || '');
@@ -73,7 +48,7 @@ async function searchSongs(query) {
                     const v = item?.videoRenderer;
                     if (!v?.videoId) continue;
                     const title = v.title?.runs?.[0]?.text || 'Unknown Title';
-                    const artist = v.ownerText?.runs?.[0]?.text || 'YouTube';
+                    const artist = (v.ownerText?.runs?.[0]?.text || 'YouTube').replace(/\s*-\s*Topic$/i, '').trim();
                     const durTxt = v.lengthText?.simpleText || '';
                     let duration = 0;
                     const dp = durTxt.split(':').map(Number);

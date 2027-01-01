@@ -27,32 +27,7 @@ module.exports = (bot) => {
         }
     });
 
-    // 2. TRANSLATOR (/tr <lang> <text>)
-    bot.onText(/^\/tr(?:\s+([a-zA-Z-]{2,5}))?(?:\s+([\s\S]+))?$/i, async (msg, match) => {
-        const chatId = msg.chat.id;
-        const lang = match[1] ? match[1].toLowerCase() : null;
-        const text = match[2] ? match[2].trim() : (msg.reply_to_message?.text || '');
-
-        if (!lang || !text) {
-            return bot.sendMessage(chatId, '🔠 <b>TRANSLATOR</b>\n› <b>Usage:</b> <code>/tr bn Good morning</code>\n<i>Or reply to any message with <code>/tr bn</code></i>', { parse_mode: 'HTML' });
-        }
-
-        try {
-            const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(lang)}&dt=t&q=${encodeURIComponent(text)}`;
-            const res = await http.get(url, { timeout: 60000 });
-            const translated = (res.data?.[0] || []).map(chunk => chunk[0]).join('');
-            if (!translated) throw new Error('Empty translation');
-
-            bot.sendMessage(chatId, `🔠 <b>Translation (${escapeHtml(lang.toUpperCase())}):</b>\n\n${escapeHtml(translated)}`, {
-                parse_mode: 'HTML',
-                reply_to_message_id: msg.message_id
-            });
-        } catch {
-            bot.sendMessage(chatId, '❌ Translation failed. Use a valid ISO language code (e.g. bn, en, hi, ar, es).');
-        }
-    });
-
-    // 3. DICTIONARY (/dict <word>)
+    // 2. DICTIONARY (/dict <word>) — (/tr is handled by commands/translate.js)
     bot.onText(/^\/dict(?:\s+(\S+))?$/i, async (msg, match) => {
         const chatId = msg.chat.id;
         const word = match[1];

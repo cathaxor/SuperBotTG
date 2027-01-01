@@ -193,12 +193,17 @@ module.exports = (bot) => {
         if (cfg.antiFlood) {
             const fKey = `${chatId}_${msg.from.id}`;
             const now = Date.now();
+            if (floodTracker.size > 300) {
+                for (const [k, arr] of floodTracker.entries()) {
+                    if (!arr.length || now - arr[arr.length - 1] > 10000) floodTracker.delete(k);
+                }
+            }
             const recent = (floodTracker.get(fKey) || []).filter(t => now - t < 5000);
             recent.push(now);
             floodTracker.set(fKey, recent);
             if (recent.length >= cfg.floodLimit) {
                 isFlooding = true;
-                floodTracker.set(fKey, []);
+                floodTracker.delete(fKey);
             }
         }
 

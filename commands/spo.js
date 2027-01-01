@@ -41,20 +41,10 @@ async function fetchSpotifyMetadata(spotifyUrl) {
 }
 
 async function searchYouTubeTrack(query) {
-    // 1. Primary: Piped YouTube Music search
-    try {
-        const r = await http.get(
-            `https://api.piped.private.coffee/search?q=${encodeURIComponent(query)}&filter=music_songs`,
-            { timeout: TIMEOUTS.API }
-        );
-        const first = (r.data?.items || []).find(i => i?.url && i.url.includes('/watch?v='));
-        if (first?.url) return `https://www.youtube.com${first.url}`;
-    } catch {}
-
-    // 2. Fallback: Direct YouTube search HTML scrape for first videoId
+    // Primary: Direct YouTube HTML search (~700ms, fast & zero third-party outage)
     const htmlRes = await http.get(
         `https://www.youtube.com/results?search_query=${encodeURIComponent(query + ' official audio')}`,
-        { timeout: TIMEOUTS.API }
+        { timeout: 20000 }
     );
     const idMatch = String(htmlRes.data || '').match(/"videoId":"([a-zA-Z0-9_-]{11})"/);
     if (idMatch?.[1]) return `https://www.youtube.com/watch?v=${idMatch[1]}`;

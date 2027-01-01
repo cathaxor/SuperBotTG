@@ -1,4 +1,54 @@
-const { http, escapeHtml, getFooter, safeEdit, safeDelete, sendPhotoSmart } = require('../core/cmdHelper');
+const { http, BROWSER_UA, escapeHtml, getFooter, safeEdit, safeDelete, sendPhotoSmart } = require('../core/cmdHelper');
+
+async function fetchTikTokProfile(username) {
+    const clean = String(username || '').replace(/^@+/, '').replace(/[^a-zA-Z0-9._]/g, '');
+    if (!clean) throw new Error('Invalid username');
+
+    const profileUrl = `https://www.tiktok.com/@${encodeURIComponent(clean)}`;
+
+    // 1. Primary: Direct TikTok Web Rehydration JSON (~500ms, zero third-party API dependency)
+    try {
+        const res = await http.get(profileUrl, {
+            timeout: 20000,
+            headers: {
+                'User-Agent': BROWSER_UA,
+                'Accept-Language': 'en-US,en;q=0.9',
+                'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+            }
+        });
+        const html = String(res.data || '');
+        const match = html.match(/<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>([\s\S]*?)<\/script>/);
+        if (match) {
+            const parsed = JSON.parse(match[1]);
+            const detail = parsed?.__DEFAULT_SCOPE__?.['webapp.user-detail'];
+            const info = detail?.userInfo;
+            if (info?.user?.id) {
+                const u = info.user;
+                const s = info.stats || {};
+                return {
+                    handle: u.uniqueId || clean,
+                    url: profileUrl,
+                    user: {
+                        id: u.id,
+                        nickname: u.nickname || clean,
+                        verified: Boolean(u.verified),
+                        privateAccount: Boolean(u.privateAccount),
+                        signature: u.signature || '',
+                        avatar: u.avatarLarger || u.avatarMedium || u.avatarThumb || ''
+                    },
+                    stats: {
+                        followers: Number(s.followerCount || 0),
+                        following: Number(s.followingCount || 0),
+                        likes: Number(s.heartCount ?? s.heart ?? 0),
+                        videos: Number(s.videoCount || 0)
+                    }
+                };
+            }
+        }
+    } catch {}
+
+    throw new Error('User not found');
+}
 
 module.exports = (bot) => {
     bot.onText(/^\/(ttstalk|tiktok)(?:@[a-zA-Z0-9_]+)?(?:\s+(.+))?$/i, async (msg, match) => {
@@ -14,30 +64,25 @@ module.exports = (bot) => {
             );
         }
 
-        const cleanUsername = rawUser.replace(/^@+/, '').split(/\s+/)[0];
+        const cleanUsername = rawUser.replace(/^@+/, '').split(/\s+/)[0].replace(/[^a-zA-Z0-9._]/g, '');
+        if (!cleanUsername) {
+            return bot.sendMessage(chatId, '⚠️ <b>Invalid TikTok username.</b>', { parse_mode: 'HTML', reply_to_message_id: messageId });
+        }
+
         const waitMsg = await bot.sendMessage(chatId, `🔍 <i>Looking up TikTok @${escapeHtml(cleanUsername)}...</i>`, {
             parse_mode: 'HTML',
             reply_to_message_id: messageId
         });
 
         try {
-            const res = await http.get(
-                `https://api.siputzx.my.id/api/stalk/tiktok?username=${encodeURIComponent(cleanUsername)}`,
-                { timeout: 60000 }
-            );
-            const d = res.data?.data;
-            if (!res.data?.status || !d?.found || !d?.user) {
-                throw new Error('User not found');
-            }
-
+            const d = await fetchTikTokProfile(cleanUsername);
             const u = d.user;
-            const s = d.stats || {};
+            const s = d.stats;
             const fmtNum = (n) => Number(n || 0).toLocaleString('en-US');
-            const profileUrl = d.url || `https://www.tiktok.com/@${cleanUsername}`;
 
             const captionText =
-                `🎵 <b>TIKTOK PROFILE</b>  ·  <code>@${escapeHtml(d.handle || cleanUsername)}</code>\n\n` +
-                `<blockquote>👤 <b>Name:</b> ${escapeHtml(u.nickname || cleanUsername)}${u.verified ? ' ✅' : ''}\n` +
+                `🎵 <b>TIKTOK PROFILE</b>  ·  <code>@${escapeHtml(d.handle)}</code>\n\n` +
+                `<blockquote>👤 <b>Name:</b> ${escapeHtml(u.nickname)}${u.verified ? ' ✅' : ''}\n` +
                 `🆔 <b>UID:</b> <code>${escapeHtml(u.id || 'N/A')}</code>\n` +
                 `👥 <b>Followers:</b> <code>${fmtNum(s.followers)}</code>  ·  <b>Following:</b> <code>${fmtNum(s.following)}</code>\n` +
                 `❤️ <b>Likes:</b> <code>${fmtNum(s.likes)}</code>  ·  🎬 <b>Videos:</b> <code>${fmtNum(s.videos)}</code>\n` +
@@ -49,7 +94,7 @@ module.exports = (bot) => {
                 caption: captionText,
                 parse_mode: 'HTML',
                 reply_to_message_id: messageId,
-                reply_markup: { inline_keyboard: [[{ text: '🎵 Open on TikTok ↗', url: profileUrl }]] }
+                reply_markup: { inline_keyboard: [[{ text: '🎵 Open on TikTok ↗', url: d.url }]] }
             };
 
             if (u.avatar) {
@@ -68,3 +113,5 @@ module.exports = (bot) => {
         }
     });
 };
+
+module.exports.fetchTikTokProfile = fetchTikTokProfile;
