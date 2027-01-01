@@ -136,7 +136,7 @@ const COMMAND_META = {
     img:        { cat: 'dl',    level: 0, usage: '/img (reply photo)', desc: '7-in-1 VIP AI Image Studio (Upscale, Enhance, OCR, Remove BG).', example: 'Reply to photo with /img' },
     upload:     { cat: 'dl',    level: 0, usage: '/upload (reply photo)', desc: 'Upload photo to ImgBB for direct/HTML/BBCode links.', example: 'Reply to photo with /upload' },
     tts:        { cat: 'dl',    level: 0, usage: '/tts <text>', desc: 'Convert Bengali/English text into a voice note.', example: '/tts Hello welcome!' },
-    tinyasr:    { cat: 'ai',    level: 0, usage: '/tinyasr [lang|offline] (reply voice/song/video)  |  /stt', desc: '99+ Language Voice & Song Transcriber — Whisper Large v3 Pro + Telegram TinyASR Offline WASM (M4A/MP3/OGG/MP4).', example: 'Reply to any song or voice note with /tinyasr' },
+    tinyasr:    { cat: 'ai',    level: 0, usage: '/tinyasr [lang] (reply voice/audio/video)  |  /stt', desc: '100% Offline Voice-to-Text via Telegram TinyASR + TinyLID (75+ languages, OGG/MP3/M4A/MP4/WAV, zero API keys).', example: 'Reply to voice/audio with /tinyasr or /tinyasr bn' },
     text2voice: { cat: 'dl',    level: 0, usage: '/text2voice [lang] (reply .txt)', desc: 'Convert a .txt file into a full MP3 audio.', example: 'Reply .txt with /text2voice bn' },
 
     // --- AI & Generators ---

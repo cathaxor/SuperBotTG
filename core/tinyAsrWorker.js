@@ -1,13 +1,15 @@
 // ==========================================
 // 🎙️ TINYASR ISOLATED WASM WORKER (Child Process)
-// Runs dkaraush/tinyasr (TelegramMessenger/TinyASR) completely offline inside
-// a short-lived Node.js child process so 100% of WASM RAM is returned to the OS
-// immediately after transcription finishes!
+// 100% Offline TelegramMessenger/TinyASR + TinyLID + Silero VAD + TinyPar
+// Runs inside a short-lived child process so 100% of WASM RAM is returned
+// to the OS immediately after transcription finishes!
 // ==========================================
 const fs = require('fs');
 const { execFileSync } = require('child_process');
 
-// --- Audio Decoding Utilities (16kHz Mono Float32 PCM) ---
+const MAX_AUDIO_SECONDS = 300; // Cap at 5 min (19.2 MB Float32 PCM) to protect low-RAM hosts
+
+// --- Audio Decoding & Normalization Utilities (16kHz Mono Float32 PCM) ---
 
 function mixToMonoAndResample(channels, srcRate, dstRate = 16000) {
     const chCount = channels.length;
@@ -26,10 +28,13 @@ function mixToMonoAndResample(channels, srcRate, dstRate = 16000) {
         }
     }
 
-    if (srcRate === dstRate) return mono;
+    if (srcRate === dstRate) {
+        const maxLen = dstRate * MAX_AUDIO_SECONDS;
+        return mono.length > maxLen ? mono.subarray(0, maxLen) : mono;
+    }
 
     const ratio = srcRate / dstRate;
-    const outLen = Math.max(1, Math.floor(mono.length / ratio));
+    const outLen = Math.min(dstRate * MAX_AUDIO_SECONDS, Math.max(1, Math.floor(mono.length / ratio)));
     const out = new Float32Array(outLen);
     for (let i = 0; i < outLen; i++) {
         const pos = i * ratio;
@@ -40,6 +45,25 @@ function mixToMonoAndResample(channels, srcRate, dstRate = 16000) {
         out[i] = s0 + (s1 - s0) * frac;
     }
     return out;
+}
+
+// Gentle peak normalization for very quiet voice notes so Silero VAD never drops soft speech
+function normalizeQuietPcm(pcm) {
+    let maxAbs = 0;
+    for (let i = 0; i < pcm.length; i++) {
+        const a = Math.abs(pcm[i]);
+        if (a > maxAbs) maxAbs = a;
+    }
+    if (maxAbs > 0.0005 && maxAbs < 0.18) {
+        const gain = Math.min(8, 0.72 / maxAbs);
+        const boosted = new Float32Array(pcm.length);
+        for (let i = 0; i < pcm.length; i++) {
+            const v = pcm[i] * gain;
+            boosted[i] = v > 1 ? 1 : (v < -1 ? -1 : v);
+        }
+        return boosted;
+    }
+    return pcm;
 }
 
 // Pure-JS OGG container packet extractor (for Telegram .oga/.ogg Opus voice notes)
@@ -72,7 +96,6 @@ function extractOggOpusPackets(buf) {
             if (segLen < 255) {
                 const pkt = pending.length === 1 ? pending[0] : Buffer.concat(pending);
                 pending = [];
-                // Skip OpusHead & OpusTags header packets
                 const hdr = pkt.length >= 8 ? pkt.subarray(0, 8).toString('ascii') : '';
                 if (pkt.length > 0 && hdr !== 'OpusHead' && hdr !== 'OpusTags') {
                     packets.push(new Uint8Array(pkt.buffer, pkt.byteOffset, pkt.byteLength));
@@ -84,7 +107,7 @@ function extractOggOpusPackets(buf) {
     return packets;
 }
 
-// Pure-JS WAV PCM parser (16-bit PCM / 32-bit float)
+// Pure-JS WAV PCM parser (8/16-bit PCM & 32-bit float)
 function decodeWavBuffer(buf) {
     if (buf.length < 44 || buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WAVE') {
         throw new Error('Not a valid WAV file');
@@ -134,25 +157,46 @@ function decodeWavBuffer(buf) {
     return mixToMonoAndResample(channels, sampleRate, 16000);
 }
 
-async function decodeAudioToPcm16k(audioPath) {
-    // 1. Fast path: use system ffmpeg if installed (supports OGG, MP3, M4A, WAV, MP4, Video Notes)
+function tryFfmpegDecode(ffmpegBin, audioPath) {
+    if (!ffmpegBin) return null;
     try {
         const pcmBuf = execFileSync(
-            'ffmpeg',
-            ['-y', '-i', audioPath, '-vn', '-ar', '16000', '-ac', '1', '-f', 'f32le', 'pipe:1'],
-            { stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024, timeout: 45000 }
+            ffmpegBin,
+            [
+                '-hide_banner', '-loglevel', 'error', '-y',
+                '-i', audioPath,
+                '-vn',
+                '-t', String(MAX_AUDIO_SECONDS),
+                '-ar', '16000',
+                '-ac', '1',
+                '-f', 'f32le',
+                'pipe:1'
+            ],
+            { stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 32 * 1024 * 1024, timeout: 45000 }
         );
         if (pcmBuf && pcmBuf.length >= 1600) {
-            return new Float32Array(pcmBuf.buffer, pcmBuf.byteOffset, pcmBuf.byteLength / 4);
+            const aligned = Buffer.from(pcmBuf);
+            return new Float32Array(aligned.buffer, aligned.byteOffset, Math.floor(aligned.byteLength / 4));
         }
     } catch {}
+    return null;
+}
 
-    // 2. Zero-ffmpeg pure JS/WASM decoders
+async function decodeAudioToPcm16k(audioPath, ffmpegPath = null) {
+    // 1. Universal fast path: cached static ffmpeg or system ffmpeg (supports M4A, MP4, AAC, OGG, MP3, WAV, FLAC, WebM, Video Notes)
+    if (ffmpegPath) {
+        const pcm = tryFfmpegDecode(ffmpegPath, audioPath);
+        if (pcm) return normalizeQuietPcm(pcm);
+    }
+    const sysPcm = tryFfmpegDecode('ffmpeg', audioPath);
+    if (sysPcm) return normalizeQuietPcm(sysPcm);
+
+    // 2. Zero-ffmpeg pure JS/WASM fallback decoders (WAV, OGG Opus, MP3)
     const buf = fs.readFileSync(audioPath);
 
     // 2a. WAV
     if (buf.length >= 12 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WAVE') {
-        return decodeWavBuffer(buf);
+        return normalizeQuietPcm(decodeWavBuffer(buf));
     }
 
     // 2b. OGG Opus (Telegram Voice Notes .oga/.ogg)
@@ -166,7 +210,9 @@ async function decodeAudioToPcm16k(audioPath) {
         try {
             const chunks = [];
             let totalSamples = 0;
+            const maxSamples = 16000 * MAX_AUDIO_SECONDS;
             for (const pkt of packets) {
+                if (totalSamples >= maxSamples) break;
                 try {
                     const decoded = decoder.decodeFrame(pkt);
                     if (decoded?.channelData?.[0]?.length) {
@@ -183,7 +229,7 @@ async function decodeAudioToPcm16k(audioPath) {
                 off += c.length;
             }
             if (out.length < 400) throw new Error('Decoded Opus audio is empty');
-            return out;
+            return normalizeQuietPcm(out);
         } finally {
             decoder.free();
         }
@@ -200,13 +246,29 @@ async function decodeAudioToPcm16k(audioPath) {
         try {
             const decoded = decoder.decode(new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength));
             if (!decoded?.channelData?.length) throw new Error('MP3 decode returned empty audio');
-            return mixToMonoAndResample(decoded.channelData, decoded.sampleRate || 44100, 16000);
+            return normalizeQuietPcm(mixToMonoAndResample(decoded.channelData, decoded.sampleRate || 44100, 16000));
         } finally {
             decoder.free();
         }
     }
 
-    throw new Error('Unsupported audio format on this server (install ffmpeg for M4A/MP4, or send a Telegram Voice Note / MP3 / WAV).');
+    throw new Error('Could not decode this audio format offline. Please try sending a Voice Note, MP3, M4A, MP4 or WAV.');
+}
+
+async function loadOrDecodePcm(job) {
+    if (job.pcmInPath && fs.existsSync(job.pcmInPath)) {
+        const buf = fs.readFileSync(job.pcmInPath);
+        if (buf.length >= 1600) {
+            return new Float32Array(buf.buffer, buf.byteOffset, Math.floor(buf.byteLength / 4));
+        }
+    }
+    const pcm = await decodeAudioToPcm16k(job.audioPath, job.ffmpegPath || null);
+    if (job.pcmOutPath && pcm.length > 0) {
+        try {
+            fs.writeFileSync(job.pcmOutPath, Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength));
+        } catch {}
+    }
+    return pcm;
 }
 
 // --- TinyASR & TinyLID WASM Helpers ---
@@ -228,7 +290,8 @@ function createWasmInstance(wasmPath) {
     return inst.exports;
 }
 
-function runLanguageId(wasmPath, lidModelPath, pcm) {
+// Official TinyLID + Silero VAD spoken language identification (skips silence/music/noise!)
+function runLanguageId(wasmPath, lidModelPath, vadPath, pcm, candidatesCsv = '') {
     if (!lidModelPath || !fs.existsSync(lidModelPath)) return null;
     const x = createWasmInstance(wasmPath);
     const mem = () => new Uint8Array(x.memory.buffer);
@@ -241,30 +304,94 @@ function runLanguageId(wasmPath, lidModelPath, pcm) {
     if (!h) return null;
 
     try {
+        // Attach Silero VAD so TinyLID listens ONLY to speech (ignores silence, noise & music intros!)
+        let vadAttached = false;
+        if (vadPath && fs.existsSync(vadPath) && typeof x.tinylid_set_vad === 'function') {
+            const vadBytes = fs.readFileSync(vadPath);
+            const vp = x.tinylid_alloc(vadBytes.length);
+            mem().set(vadBytes, vp);
+            const rcVad = x.tinylid_set_vad(h, vp, vadBytes.length);
+            x.tinylid_dealloc(vp, vadBytes.length);
+            vadAttached = rcVad === 0;
+        }
+
+        // 1. Primary: Official `tinylid_detect` on up to first 60s (extracts up to 30s of pure speech via Silero VAD)
+        if (vadAttached && typeof x.tinylid_detect === 'function') {
+            const slice60 = pcm.length > 16000 * 60 ? pcm.subarray(0, 16000 * 60) : pcm;
+            const ap = x.tinylid_alloc(slice60.length * 4);
+            new Float32Array(x.memory.buffer, ap, slice60.length).set(slice60);
+
+            const candBuf = Buffer.from(String(candidatesCsv || '') + '\0', 'utf8');
+            const cp = x.tinylid_alloc(candBuf.length);
+            mem().set(candBuf, cp);
+
+            const langOutPtr = x.tinylid_alloc(32);
+            mem()[langOutPtr] = 0;
+            const probOutPtr = x.tinylid_alloc(4);
+            new Float32Array(x.memory.buffer, probOutPtr, 1)[0] = 0;
+
+            const rc = x.tinylid_detect(h, ap, slice60.length, cp, langOutPtr, 32, probOutPtr);
+            const detectedCode = rc === 1 ? readCString(x.memory, langOutPtr).trim() : '';
+            const detectedProb = rc === 1 ? new Float32Array(x.memory.buffer, probOutPtr, 1)[0] : 0;
+
+            x.tinylid_dealloc(ap, slice60.length * 4);
+            x.tinylid_dealloc(cp, candBuf.length);
+            x.tinylid_dealloc(langOutPtr, 32);
+            x.tinylid_dealloc(probOutPtr, 4);
+
+            if (detectedCode && detectedCode !== 'nospeech' && detectedCode !== 'other') {
+                return {
+                    detectedCode,
+                    confidence: Math.round((detectedProb || 0) * 100),
+                    usedVad: true,
+                    ranked: [{ code: detectedCode, prob: detectedProb || 0 }]
+                };
+            }
+        }
+
+        // 2. Fallback: direct `tinylid_predict` + `tinylid_restrict` on first 25s (if VAD filtered heavy music)
         const n = x.tinylid_num_languages(h);
         const langs = [];
         for (let i = 0; i < n; i++) langs.push(readCString(x.memory, x.tinylid_language(h, i)));
 
-        // Feed up to 20 seconds of speech (max 30s supported by tinylid)
-        const slice = pcm.length > 16000 * 20 ? pcm.subarray(0, 16000 * 20) : pcm;
-        const ap = x.tinylid_alloc(slice.length * 4);
-        new Float32Array(x.memory.buffer, ap, slice.length).set(slice);
+        const slice25 = pcm.length > 16000 * 25 ? pcm.subarray(0, 16000 * 25) : pcm;
+        const ap = x.tinylid_alloc(slice25.length * 4);
+        new Float32Array(x.memory.buffer, ap, slice25.length).set(slice25);
         const op = x.tinylid_alloc(n * 4);
-        const rc = x.tinylid_predict(h, ap, slice.length, 16000, 0, op);
+
+        const rc = x.tinylid_predict(h, ap, slice25.length, 16000, 0, op);
+        if (rc === 0 && candidatesCsv && typeof x.tinylid_restrict === 'function') {
+            const candBuf = Buffer.from(String(candidatesCsv) + '\0', 'utf8');
+            const cp = x.tinylid_alloc(candBuf.length);
+            mem().set(candBuf, cp);
+            x.tinylid_restrict(h, op, cp, op);
+            x.tinylid_dealloc(cp, candBuf.length);
+        }
+
         const probs = rc === 0 ? new Float32Array(x.memory.buffer, op, n).slice() : null;
-        x.tinylid_dealloc(ap, slice.length * 4);
+        x.tinylid_dealloc(ap, slice25.length * 4);
         x.tinylid_dealloc(op, n * 4);
         if (!probs) return null;
-        return langs
+
+        const ranked = langs
             .map((code, i) => ({ code, prob: probs[i] || 0 }))
+            .filter(r => r.code && r.code !== 'nospeech' && r.code !== 'other')
             .sort((a, b) => b.prob - a.prob)
             .slice(0, 5);
+
+        const top = ranked[0];
+        return top ? {
+            detectedCode: top.code,
+            confidence: Math.round((top.prob || 0) * 100),
+            usedVad: false,
+            ranked
+        } : null;
     } finally {
         if (typeof x.tinylid_free === 'function') x.tinylid_free(h);
     }
 }
 
-function runTinyAsr(wasmPath, vadPath, paraPath, modelPath, langCode, pcm, beam = 1) {
+function runTinyAsr(wasmPath, vadPath, paraPath, modelPath, langCode, pcm, beam = 4) {
     const t0 = Date.now();
     const x = createWasmInstance(wasmPath);
     const mem = () => new Uint8Array(x.memory.buffer);
@@ -341,22 +468,32 @@ function runTinyAsr(wasmPath, vadPath, paraPath, modelPath, langCode, pcm, beam 
         const detectedLang = readCString(x.memory, x.tinyasr_file_lang(fh)) || langCode;
         const inferenceMs = Date.now() - tRec;
 
-        // Format paragraphs nicely if tinypar inserted paragraph breaks
+        // Exact official TinyASR word + tinypar paragraph assembly
         const parts = [];
         for (let i = 0; i < words.length; i++) {
             const w = words[i];
-            const txt = String(w.text || w.word || '').trim();
+            const raw = String(w.text ?? w.word ?? '');
+            if (raw === '\n' || raw === '\n\n') {
+                parts.push(raw);
+                continue;
+            }
+            const txt = raw.trim();
             if (!txt) continue;
-            if (i > 0 && w.para) parts.push('\n\n' + txt);
-            else if (i > 0 && !w.join) parts.push(' ' + txt);
+            const prev = parts.length ? parts[parts.length - 1] : '';
+            const afterBreak = !prev || prev.endsWith('\n');
+            if (!afterBreak && w.para) parts.push('\n\n' + txt);
+            else if (!afterBreak && !w.join) parts.push(' ' + txt);
             else parts.push(txt);
         }
-        const text = parts.join('').replace(/[ \t]+\n/g, '\n').trim();
+        const text = parts.join('').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 
         return {
             text,
             language: detectedLang,
-            wordCount: words.length,
+            wordCount: words.filter(w => {
+                const t = String(w.text ?? w.word ?? '').trim();
+                return t.length > 0;
+            }).length,
             loadMs,
             inferenceMs
         };
@@ -370,17 +507,30 @@ function runTinyAsr(wasmPath, vadPath, paraPath, modelPath, langCode, pcm, beam 
 process.on('message', async (job) => {
     try {
         if (job.task === 'detect') {
-            const pcm = await decodeAudioToPcm16k(job.audioPath);
+            const pcm = await loadOrDecodePcm(job);
             const durationSec = Number((pcm.length / 16000).toFixed(2));
             if (durationSec < 0.25) throw new Error('Audio is too short to transcribe.');
-            const ranked = runLanguageId(job.wasmPath, job.lidModelPath, pcm) || [];
-            process.send({ ok: true, durationSec, ranked });
+            const lid = runLanguageId(
+                job.wasmPath,
+                job.lidModelPath,
+                job.vadPath,
+                pcm,
+                job.candidatesCsv || ''
+            );
+            process.send({
+                ok: true,
+                durationSec,
+                detectedCode: lid?.detectedCode || null,
+                confidence: lid?.confidence ?? null,
+                usedVad: Boolean(lid?.usedVad),
+                ranked: lid?.ranked || []
+            });
             process.exit(0);
             return;
         }
 
         if (job.task === 'transcribe') {
-            const pcm = await decodeAudioToPcm16k(job.audioPath);
+            const pcm = await loadOrDecodePcm(job);
             const durationSec = Number((pcm.length / 16000).toFixed(2));
             if (durationSec < 0.25) throw new Error('Audio is too short to transcribe.');
             const result = runTinyAsr(
@@ -390,7 +540,7 @@ process.on('message', async (job) => {
                 job.modelPath,
                 job.langCode,
                 pcm,
-                job.beam || 1
+                job.beam ?? 4
             );
             const rtf = durationSec > 0 ? Number(((result.inferenceMs / 1000) / durationSec).toFixed(3)) : 0;
             process.send({
