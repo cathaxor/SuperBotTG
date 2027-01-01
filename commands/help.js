@@ -136,6 +136,7 @@ const COMMAND_META = {
     img:        { cat: 'dl',    level: 0, usage: '/img (reply photo)', desc: '7-in-1 VIP AI Image Studio (Upscale, Enhance, OCR, Remove BG).', example: 'Reply to photo with /img' },
     upload:     { cat: 'dl',    level: 0, usage: '/upload (reply photo)', desc: 'Upload photo to ImgBB for direct/HTML/BBCode links.', example: 'Reply to photo with /upload' },
     tts:        { cat: 'dl',    level: 0, usage: '/tts <text>', desc: 'Convert Bengali/English text into a voice note.', example: '/tts Hello welcome!' },
+    tinyasr:    { cat: 'ai',    level: 0, usage: '/tinyasr [bn|en|hi|ar] (reply voice/audio)  |  /stt', desc: 'Offline Voice-to-Text powered by Telegram TinyASR WASM (auto-detects বাংলা/English + Translate & Summary).', example: 'Reply to voice note with /tinyasr' },
     text2voice: { cat: 'dl',    level: 0, usage: '/text2voice [lang] (reply .txt)', desc: 'Convert a .txt file into a full MP3 audio.', example: 'Reply .txt with /text2voice bn' },
 
     // --- AI & Generators ---

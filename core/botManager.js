@@ -1015,6 +1015,7 @@ async function startBotInstance({ botId, token, ownerTelegramId, isSubBot, meta 
                 { command: 'tldr', description: 'Summarize YouTube videos & web articles' },
                 { command: 'ocr', description: 'Extract text from any photo (OCR)' },
                 { command: 'solve', description: 'AI step-by-step photo & study solver' },
+                { command: 'tinyasr', description: 'Offline Voice-to-Text (Bangla/English)' },
                 { command: 'file', description: 'Open Smart TG File Store button wizard' },
                 { command: 'topdf', description: 'Convert multiple photos into a clean PDF' },
                 { command: 'song', description: 'Search & download any song by name' },
