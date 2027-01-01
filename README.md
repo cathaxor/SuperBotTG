@@ -1,5 +1,9 @@
 <div align="center">
 
+<img src="./dashboard/public/social-preview.jpg" alt="SuperBotTG — All-in-One Open-Source Telegram Multi-Bot Cloud Platform" width="100%" />
+
+<br/><br/>
+
 # ⚡ SuperBotTG
 
 **Next-Gen Modular Telegram Multi-Bot Platform, Offline AI Voice Engine, Plugin Marketplace & Web Control Plane**
