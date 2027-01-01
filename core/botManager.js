@@ -1,6 +1,7 @@
 process.env.NTBA_FIX_350 = process.env.NTBA_FIX_350 || '1';
 const TelegramBot = require('node-telegram-bot-api');
 const axios = require('axios');
+const https = require('https');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -542,6 +543,8 @@ async function startBotInstance({ botId, token, ownerTelegramId, isSubBot, meta 
     const rt = getOrCreateRuntimeEntry(botId, meta);
 
     if (rt.bot) {
+        if (rt._warmTimer) { clearInterval(rt._warmTimer); rt._warmTimer = null; }
+        if (rt._apiAgent) { try { rt._apiAgent.destroy(); } catch {} rt._apiAgent = null; }
         try { await rt.bot.stopPolling(); } catch {}
         rt.bot = null;
     }
@@ -553,25 +556,60 @@ async function startBotInstance({ botId, token, ownerTelegramId, isSubBot, meta 
         return { ok: false, error: rt.lastError };
     }
 
-    const bot = new TelegramBot(token, {
+    // Dedicated persistent HTTPS pool with TLS session cache + LIFO reuse so replies never wait for cold handshakes
+    const apiAgent = new https.Agent({
+        keepAlive: true,
+        keepAliveMsecs: 25000,
+        maxSockets: 25,
+        maxFreeSockets: 6,
+        maxCachedSessions: 100,
+        scheduling: 'lifo',
+        family: 4
+    });
+
+    const botOpts = {
         polling: {
             autoStart: true,
-            interval: 500,
-            params: { timeout: 10 }
+            interval: 0,
+            params: { timeout: 25 }
         },
         request: {
-            timeout: 25000,
-            forever: true,
-            agentOptions: {
-                keepAlive: true,
-                keepAliveMsecs: 15000,
-                maxSockets: 20,
-                maxFreeSockets: 4,
-                scheduling: 'lifo',
-                family: 4
-            }
+            timeout: 35000,
+            agent: apiAgent
         }
-    });
+    };
+    const customApiBase = (process.env.TELEGRAM_API_BASE || '').trim().replace(/\/+$/, '');
+    if (customApiBase && /^https?:\/\//i.test(customApiBase)) {
+        botOpts.baseApiUrl = customApiBase;
+    }
+
+    const bot = new TelegramBot(token, botOpts);
+    rt._apiAgent = apiAgent;
+    bot.lastApiLatencyMs = 0;
+    bot.lastApiCallAt = 0;
+
+    // Lightweight non-blocking RTT tracker on actual API calls (skips long-poll getUpdates)
+    if (typeof bot._request === 'function') {
+        const origReq = bot._request.bind(bot);
+        bot._request = (_path, options = {}) => {
+            const isPoll = String(_path || '').startsWith('getUpdates');
+            if (isPoll) return origReq(_path, options);
+            const t0 = Date.now();
+            bot.lastApiCallAt = t0;
+            return origReq(_path, options).then((res) => {
+                bot.lastApiLatencyMs = Math.max(1, Date.now() - t0);
+                return res;
+            });
+        };
+    }
+
+    // Keep 1 warm TLS socket free in pool alongside long-polling so replies stay ~200ms even after idle periods
+    rt._warmTimer = setInterval(() => {
+        if (rt.bot !== bot || rt.status !== 'running') return;
+        if (Date.now() - (bot.lastApiCallAt || 0) < 18000) return;
+        bot.getMe().catch(() => {});
+    }, 20000);
+    if (typeof rt._warmTimer.unref === 'function') rt._warmTimer.unref();
     if (typeof bot.setMaxListeners === 'function') bot.setMaxListeners(100);
 
     // Attach isolated per-bot context
@@ -1025,6 +1063,8 @@ async function stopBot(botId) {
     if (!rt) return { ok: false, error: 'Bot not found.' };
 
     if (rt.bot) {
+        if (rt._warmTimer) { clearInterval(rt._warmTimer); rt._warmTimer = null; }
+        if (rt._apiAgent) { try { rt._apiAgent.destroy(); } catch {} rt._apiAgent = null; }
         try { await rt.bot.stopPolling(); } catch {}
         rt.bot = null;
     }

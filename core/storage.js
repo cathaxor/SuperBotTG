@@ -6,6 +6,12 @@ const ROOT_DIR = path.join(__dirname, '..');
 const DATA_DIR = path.join(ROOT_DIR, 'data');
 const BOTS_DIR = path.join(DATA_DIR, 'bots');
 
+// In-memory write-through JSON cache (eliminates repeated synchronous disk reads on ARM/SD-card hosts)
+const jsonCache = new Map();
+const safeClone = (val) => {
+    try { return structuredClone(val); } catch { return JSON.parse(JSON.stringify(val)); }
+};
+
 const ensureDir = (dir) => {
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 };
@@ -47,23 +53,36 @@ function migrateLegacyMainData() {
 migrateLegacyMainData();
 
 function readJsonFile(filePath, defaultVal) {
+    if (jsonCache.has(filePath)) {
+        return safeClone(jsonCache.get(filePath));
+    }
     try {
         if (!fs.existsSync(filePath)) {
             ensureDir(path.dirname(filePath));
-            fs.writeFileSync(filePath, JSON.stringify(defaultVal, null, 2), 'utf8');
-            return JSON.parse(JSON.stringify(defaultVal));
+            const cloned = safeClone(defaultVal);
+            fs.writeFileSync(filePath, JSON.stringify(cloned, null, 2), 'utf8');
+            jsonCache.set(filePath, cloned);
+            return safeClone(cloned);
         }
         const raw = fs.readFileSync(filePath, 'utf8').trim();
-        if (!raw) return JSON.parse(JSON.stringify(defaultVal));
-        return JSON.parse(raw);
+        if (!raw) {
+            const cloned = safeClone(defaultVal);
+            jsonCache.set(filePath, cloned);
+            return safeClone(cloned);
+        }
+        const parsed = JSON.parse(raw);
+        jsonCache.set(filePath, parsed);
+        return safeClone(parsed);
     } catch {
-        return JSON.parse(JSON.stringify(defaultVal));
+        return safeClone(defaultVal);
     }
 }
 
 function writeJsonFile(filePath, data) {
     ensureDir(path.dirname(filePath));
-    fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
+    const cloned = safeClone(data);
+    jsonCache.set(filePath, cloned);
+    fs.writeFileSync(filePath, JSON.stringify(cloned, null, 2), 'utf8');
 }
 
 function readBotJson(botId, fileName, defaultVal) {
@@ -126,6 +145,9 @@ function createBotBackupBuffer(botId) {
 function deleteBotData(botId) {
     if (botId === 'main') return;
     const dir = getBotDataDir(botId);
+    for (const k of jsonCache.keys()) {
+        if (k.startsWith(dir)) jsonCache.delete(k);
+    }
     if (fs.existsSync(dir)) {
         fs.rmSync(dir, { recursive: true, force: true });
     }

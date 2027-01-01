@@ -236,21 +236,24 @@ const renderPingCard = (bot, latencyMs) => {
 // ==========================================
 // 🚀 REGISTER COMMANDS & CALLBACKS
 // ==========================================
+async function measureWarmApiPing(bot) {
+    const t0 = Date.now();
+    try {
+        await bot.getMe();
+        return Math.max(1, Date.now() - t0);
+    } catch {
+        return bot.lastApiLatencyMs || Math.max(1, Date.now() - t0);
+    }
+}
+
 module.exports = (bot) => {
 
-    // ⚡ MODERN PING COMMAND
+    // ⚡ MODERN PING COMMAND (single-message instant response via warm socket)
     bot.onText(/^\/ping$/i, async (msg) => {
-        const start = Date.now();
-        const sent = await bot.sendMessage(
-            msg.chat.id,
-            '🏓 <i>Measuring Telegram API latency...</i>',
-            { parse_mode: 'HTML', reply_to_message_id: msg.message_id }
-        );
-        const latency = Math.max(1, Date.now() - start);
-        await bot.editMessageText(renderPingCard(bot, latency), {
-            chat_id: msg.chat.id,
-            message_id: sent.message_id,
+        const latency = await measureWarmApiPing(bot);
+        await bot.sendMessage(msg.chat.id, renderPingCard(bot, latency), {
             parse_mode: 'HTML',
+            reply_to_message_id: msg.message_id,
             reply_markup: {
                 inline_keyboard: [[
                     { text: '🔄 Re-Ping', callback_data: 'st_reping' },
@@ -260,27 +263,20 @@ module.exports = (bot) => {
         }).catch(() => {});
     });
 
-    // 📊 MODERN INTERACTIVE STATS COMMAND
+    // 📊 MODERN INTERACTIVE STATS COMMAND (no loading flicker, single warm send)
     bot.onText(/^\/stats$/i, async (msg) => {
         const chatId = msg.chat.id;
-        const start = Date.now();
-        const loading = await bot.sendMessage(
-            chatId,
-            '⚡ <i>Collecting live telemetry...</i>',
-            { parse_mode: 'HTML', reply_to_message_id: msg.message_id }
-        );
-        const pingMs = Math.max(1, Date.now() - start);
+        const pingMs = await measureWarmApiPing(bot);
         const metrics = collectMetrics(bot, pingMs);
 
-        await bot.editMessageText(renderOverview(metrics), {
-            chat_id: chatId,
-            message_id: loading.message_id,
+        await bot.sendMessage(chatId, renderOverview(metrics), {
             parse_mode: 'HTML',
+            reply_to_message_id: msg.message_id,
             reply_markup: buildKeyboard('ov')
         }).catch(() => {});
     });
 
-    // 🎛️ INTERACTIVE TELEMETRY BUTTONS
+    // 🎛️ INTERACTIVE TELEMETRY BUTTONS (parallel answer + edit = 2x faster response!)
     bot.on('callback_query', async (query) => {
         const data = query.data || '';
         if (!data.startsWith('st_')) return;
@@ -291,20 +287,21 @@ module.exports = (bot) => {
 
         try {
             if (data === 'st_ping' || data === 'st_reping') {
-                const t0 = Date.now();
-                await bot.answerCallbackQuery(query.id, { text: '🏓 Pinging Telegram API...' }).catch(() => {});
-                const latency = Math.max(1, Date.now() - t0);
-                await bot.editMessageText(renderPingCard(bot, latency), {
-                    chat_id: chatId,
-                    message_id: messageId,
-                    parse_mode: 'HTML',
-                    reply_markup: {
-                        inline_keyboard: [[
-                            { text: '🔄 Re-Ping', callback_data: 'st_reping' },
-                            { text: '📊 Full Stats', callback_data: 'st_ov' }
-                        ]]
-                    }
-                }).catch(() => {});
+                const latency = await measureWarmApiPing(bot);
+                await Promise.all([
+                    bot.editMessageText(renderPingCard(bot, latency), {
+                        chat_id: chatId,
+                        message_id: messageId,
+                        parse_mode: 'HTML',
+                        reply_markup: {
+                            inline_keyboard: [[
+                                { text: '🔄 Re-Ping', callback_data: 'st_reping' },
+                                { text: '📊 Full Stats', callback_data: 'st_ov' }
+                            ]]
+                        }
+                    }).catch(() => {}),
+                    bot.answerCallbackQuery(query.id, { text: `🏓 ${latency}ms` }).catch(() => {})
+                ]);
                 return;
             }
 
@@ -318,17 +315,21 @@ module.exports = (bot) => {
                 toastMsg = '⚡ Live metrics refreshed!';
             }
 
-            const t0 = Date.now();
-            await bot.answerCallbackQuery(query.id, { text: toastMsg || 'Updated!' }).catch(() => {});
-            const pingMs = Math.max(1, Date.now() - t0);
+            // On explicit Refresh, measure live warm API RTT first (no socket collision); on tab switch, reuse latest live RTT for instant swap
+            const pingMs = data.startsWith('st_ref_')
+                ? await measureWarmApiPing(bot)
+                : (bot.lastApiLatencyMs || await measureWarmApiPing(bot));
             const metrics = collectMetrics(bot, pingMs);
 
-            await bot.editMessageText(renderView(tab, metrics), {
-                chat_id: chatId,
-                message_id: messageId,
-                parse_mode: 'HTML',
-                reply_markup: buildKeyboard(tab)
-            }).catch(() => {});
+            await Promise.all([
+                bot.editMessageText(renderView(tab, metrics), {
+                    chat_id: chatId,
+                    message_id: messageId,
+                    parse_mode: 'HTML',
+                    reply_markup: buildKeyboard(tab)
+                }).catch(() => {}),
+                bot.answerCallbackQuery(query.id, { text: toastMsg || 'Updated!' }).catch(() => {})
+            ]);
         } catch {
             bot.answerCallbackQuery(query.id).catch(() => {});
         }

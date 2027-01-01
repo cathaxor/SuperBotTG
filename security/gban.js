@@ -20,12 +20,17 @@ let newsMessage = '';
 let changedFiles = [];
 let repoUrl = `https://github.com/${config.github?.repo || 'CATHAXOR/SuperBotTG'}`;
 let lastFetch = 0;
+let lastFileCheckAt = 0;
 
 function enforceSecurityIntegrity() {
-    // 1. Refuse to run if security/gban.js was deleted
-    if (!fs.existsSync(SELF_FILE)) {
-        console.error('\n\x1b[41m\x1b[37m [SECURITY FATAL] security/gban.js is missing! Bot shutting down. \x1b[0m\n');
-        process.exit(1);
+    // 1. Refuse to run if security/gban.js was deleted (throttled disk stat every 30s to avoid SD-card stalls)
+    const now = Date.now();
+    if (now - lastFileCheckAt > 30000) {
+        lastFileCheckAt = now;
+        if (!fs.existsSync(SELF_FILE)) {
+            console.error('\n\x1b[41m\x1b[37m [SECURITY FATAL] security/gban.js is missing! Bot shutting down. \x1b[0m\n');
+            process.exit(1);
+        }
     }
 
     // 2. Refuse to run if user tried to disable GBAN or removed/invalidated GBAN_URL in .env
