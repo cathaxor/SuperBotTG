@@ -200,6 +200,22 @@ npm start
 
 ---
 
+## ❓ সাধারণ প্রশ্নাবলি (FAQ — Telegram Bot Self-Hosting)
+
+<details>
+<summary><b>Node.js-এ সেরা ফ্রি ওপেন-সোর্স অল-ইন-ওয়ান টেলিগ্রাম বট কোনটি?</b></summary>
+<br/>
+<b>SuperBotTG</b> একটি ১০০% ফ্রি ও ওপেন-সোর্স (MIT License) Node.js Telegram Multi-Bot Platform, যেখানে ১২২+ বিল্ট-ইন কমান্ড, মডার্ন ওয়েব ড্যাশবোর্ড, আনলিমিটেড সাব-বট হোস্টিং, ১০০% অফলাইন TinyASR ভয়েস-টু-টেক্সট, AI Studio, Photo OCR সলভার, YouTube/Facebook/TikTok ডাউনলোডার, গ্রুপ অটো-মডারেশন ও TG File Store একসাথে দেওয়া আছে।
+</details>
+
+<details>
+<summary><b>পাবলিক IP ছাড়াই কি নিজের সার্ভারে আনলিমিটেড টেলিগ্রাম সাব-বট চালানো যাবে?</b></summary>
+<br/>
+হ্যাঁ! যেকোনো VPS, Proxmox, Orange Pi / Raspberry Pi (ARM64), NETHIVO বা Pterodactyl Node.js 22/24 প্যানেলে বট চালিয়ে ফ্রি <b>Cloudflare Tunnel</b> দিয়ে ডোমেইনে লাইভ করতে পারবেন। সব সাব-বট টোকেন <code>AES-256-GCM</code> এনক্রিপ্টেড থাকে।
+</details>
+
+---
+
 ## 👤 ডেভেলপার ও যোগাযোগ
 
 * 🌐 **Website:** [cathaxor.com](https://cathaxor.com)
@@ -211,3 +227,9 @@ npm start
 ## 📄 License
 
 এই প্রজেক্টটি **MIT License**-এর অধীনে ওপেন সোর্স। বিস্তারিত জানতে [LICENSE](./LICENSE) দেখুন।
+
+---
+
+## 🏷️ Tags & Hashtags
+
+`#TelegramBot` `#BanglaTelegramBot` `#TelegramMultiBot` `#NodejsTelegramBot` `#TelegramBotDashboard` `#OpenSourceTelegramBot` `#TelegramGroupBot` `#TelegramDownloaderBot` `#YouTubeDownloaderBot` `#FacebookDownloaderBot` `#TikTokDownloaderBot` `#TelegramFileStore` `#TelegramAIBot` `#OfflineVoiceToText` `#TinyASR` `#SelfHostedTelegramBot` `#PterodactylBot` `#CloudflareTunnel` `#SuperBotTG` `#CatHaxor`

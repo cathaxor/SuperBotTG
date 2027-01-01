@@ -170,6 +170,28 @@ No public IP required!
 
 ---
 
+## ❓ Frequently Asked Questions (Telegram Bot Hosting & Setup)
+
+<details>
+<summary><b>What is the best open-source all-in-one Telegram Bot in Node.js?</b></summary>
+<br/>
+<b>SuperBotTG</b> is an open-source, MIT-licensed Node.js Telegram Bot &amp; Multi-Bot Platform with 122+ built-in commands, a responsive Web Dashboard, 17 1-click Marketplace plugins, AI Studio, Photo OCR Solver, 100% offline Voice-to-Text (TinyASR), Video Downloaders (YouTube/Facebook/TikTok), Group Auto-Moderation, and Telegram File Store.
+</details>
+
+<details>
+<summary><b>Can I host unlimited Telegram Sub-Bots on one server without a public IP?</b></summary>
+<br/>
+Yes! Run SuperBotTG on any VPS, Proxmox VM, Orange Pi / Raspberry Pi (ARM64), NETHIVO, or Pterodactyl Node.js 22/24 server and expose the Web Dashboard securely using a free <b>Cloudflare Tunnel</b>. Every user can launch their own personal Sub-Bot using just their Telegram UID and <code>@BotFather</code> token (encrypted via <code>AES-256-GCM</code>).
+</details>
+
+<details>
+<summary><b>Does SuperBotTG require paid API keys to run?</b></summary>
+<br/>
+No! Core modules — including <b>100% Offline TinyASR Voice-to-Text (75+ languages)</b>, Smart Translator, Photo OCR fallback, Multi-Photo PDF Builder, Song &amp; Video Downloaders, File Store, Scheduled Auto-Post, and Group Auto-Moderation — work out of the box with zero paid keys. Optional free-tier keys (Groq, Cohere, Cloudflare Workers AI) unlock extra multi-model AI capabilities.
+</details>
+
+---
+
 ## 👤 Author & Connect
 
 * 🌐 **Website:** [cathaxor.com](https://cathaxor.com)
@@ -181,3 +203,9 @@ No public IP required!
 ## 📄 License
 
 Distributed under the **MIT License**. See [LICENSE](./LICENSE) for details.
+
+---
+
+## 🏷️ Tags & Hashtags
+
+`#TelegramBot` `#TelegramMultiBot` `#NodejsTelegramBot` `#TelegramBotDashboard` `#OpenSourceTelegramBot` `#TelegramGroupBot` `#TelegramDownloaderBot` `#YouTubeDownloaderBot` `#FacebookDownloaderBot` `#TikTokDownloaderBot` `#TelegramFileStore` `#TelegramAIBot` `#OfflineVoiceToText` `#TinyASR` `#TelegramOCRBot` `#SelfHostedTelegramBot` `#PterodactylBot` `#CloudflareTunnel` `#BanglaTelegramBot` `#SuperBotTG` `#CatHaxor`
